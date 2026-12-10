@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ELITE - البنك</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚜️</text></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="bank">
+
+  <header class="topbar">
+    <a href="account.html" class="topbar-avatar" title="الحساب">
+      <img id="navAvatar" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%23161026' stroke='%23d4af37' stroke-width='4'/%3E%3Ccircle cx='50' cy='38' r='16' fill='%239333ea'/%3E%3Cpath d='M22 82 C22 62, 78 62, 78 82' fill='%239333ea'/%3E%3C/svg%3E" alt="الصورة الشخصية">
+    </a>
+
+    <a href="index.html" class="topbar-title">ELITE</a>
+
+    <button class="menu-toggle" onclick="toggleSidebar()" aria-label="القائمة">☰</button>
+  </header>
+
+  <div id="sidebarOverlay" class="sidebar-overlay" onclick="toggleSidebar()"></div>
+  <aside id="sidebar" class="sidebar">
+    <div class="sidebar-header">
+      <span>أقسام إيليت</span>
+      <button class="close-sidebar" onclick="toggleSidebar()">✕</button>
+    </div>
+    <nav class="sidebar-links">
+      <a href="index.html" class="">🏠 الرئيسية</a>
+      <a href="ranks.html" class="">👑 الرتب</a>
+      <a href="guilds.html" class="">🛡️ النقابات</a>
+      <a href="rules.html" class="">📜 القوانين</a>
+      <a href="bank.html" class="active">💰 البنك</a>
+      <a href="newspaper.html" class="">📰 الصحيفة</a>
+      <a href="bans.html" class="">⛔ المطرودين مدى الحياة</a>
+      <a href="forms.html" id="sideForms" class="hidden ">📝 الاستمارات</a>
+      <a href="admin.html" id="sideAdmin" class="hidden ">⚔️ جروب الأدمن</a>
+      <a href="empire-panel.html" id="sideEmpire" class="hidden gold-link ">🏛️ لوحة تحكم الإمبراطورية</a>
+      <a href="dev-panel.html" id="sideDev" class="hidden neon-link ">💻 لوحة تحكم المطور</a>
+      <hr class="sidebar-sep">
+      <a href="account.html" class="">👤 الحساب وتسجيل الدخول</a>
+    </nav>
+  </aside>
+
+  <main class="page-wrapper">
+    <div class="section-title-bar">
+      <h2>💰 بنك إيليت</h2>
+    </div>
+
+    <div id="officerBankPanel" class="panel-box hidden">
+      <h3>إدارة أرصدة الأعضاء (صلاحية مسؤول الحساب)</h3>
+      <form onsubmit="updateBalance(event)">
+        <label>رقم هاتف العضو</label>
+        <input type="text" id="bPhone" placeholder="أدخل رقم الهاتف" required>
+        <label>المبلغ المضاف أو المخصوم (استخدم - للخصم)</label>
+        <input type="number" id="bAmount" placeholder="مثال: 500 أو -200" required>
+        <button type="submit" class="btn btn-gold">تحديث الرصيد</button>
+      </form>
+    </div>
+
+    <div id="bankAccountsGrid" class="cards-grid"></div>
+
+    <script>
+      function initPageLogic() {
+        const user = getCurrentUser();
+        if (user && (user.isAccountOfficer || Number(user.rankLevel) >= 5)) {
+          document.getElementById("officerBankPanel").classList.remove("hidden");
+        }
+        renderBank();
+      }
+      function updateBalance(e) {
+        e.preventDefault();
+        const phone = document.getElementById("bPhone").value.trim();
+        const amt = Number(document.getElementById("bAmount").value);
+        const users = getUsers();
+        const idx = users.findIndex(u => u.phone === phone);
+        if (idx === -1) {
+          showToast("رقم الهاتف غير مسجل في إيليت.");
+          return;
+        }
+        users[idx].balance = (Number(users[idx].balance) || 0) + amt;
+        saveUsers(users);
+        e.target.reset();
+        showToast("تم تحديث الرصيد بنجاح.");
+        renderBank();
+      }
+      function renderBank() {
+        const users = getUsers();
+        document.getElementById("bankAccountsGrid").innerHTML = users.map(u => `
+          <div class="card">
+            <h3>${u.name}</h3>
+            <p>الرتبة: ${RANK_NAMES[u.rankLevel] || "عضو"}</p>
+            <p style="color: var(--gold); font-weight: bold; margin-top: 6px;">الرصيد: ${u.balance || 0} عملة</p>
+            ${u.isAccountOfficer ? '<span class="rank-tag" style="margin-top:8px;">مسؤول عن الحساب</span>' : ''}
+          </div>
+        `).join("");
+      }
+    </script>
+  </main>
+
+  <footer class="footer">
+    جميع الحقوق محفوظة ELITE EMPIRE
+  </footer>
+
+  <div id="toast" class="toast"></div>
+  <script src="core.js"></script>
+</body>
+</html>

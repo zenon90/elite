@@ -3,348 +3,139 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ELITE EMPIRE ☑</title>
+  <title>ELITE - الرئيسية</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚜️</text></svg>">
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
+<body data-page="home">
 
-  <!-- الشريط العلوي -->
-  <header class="top-bar">
-    <button class="menu-btn" onclick="toggleSidebar()" aria-label="القائمة">☰</button>
-    <div class="empire-title" onclick="showSection('home')">ELITE EMPIRE ☑</div>
-    <div class="user-avatar-box" onclick="handleProfileClick()" title="الحساب">
-      <img id="topAvatar" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%23161224' stroke='%23d4af37' stroke-width='4'/%3E%3Ccircle cx='50' cy='38' r='16' fill='%23a855f7'/%3E%3Cpath d='M22 82 C22 62, 78 62, 78 82' fill='%23a855f7'/%3E%3C/svg%3E" alt="الصورة الشخصية">
-    </div>
+  <header class="topbar">
+    <a href="account.html" class="topbar-avatar" title="الحساب">
+      <img id="navAvatar" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%23161026' stroke='%23d4af37' stroke-width='4'/%3E%3Ccircle cx='50' cy='38' r='16' fill='%239333ea'/%3E%3Cpath d='M22 82 C22 62, 78 62, 78 82' fill='%239333ea'/%3E%3C/svg%3E" alt="الصورة الشخصية">
+    </a>
+
+    <a href="index.html" class="topbar-title">ELITE</a>
+
+    <button class="menu-toggle" onclick="toggleSidebar()" aria-label="القائمة">☰</button>
   </header>
 
-  <!-- القائمة الجانبية -->
   <div id="sidebarOverlay" class="sidebar-overlay" onclick="toggleSidebar()"></div>
   <aside id="sidebar" class="sidebar">
     <div class="sidebar-header">
-      <span>أقسام الإمبراطورية</span>
-      <button class="close-btn" onclick="toggleSidebar()">✕</button>
+      <span>أقسام إيليت</span>
+      <button class="close-sidebar" onclick="toggleSidebar()">✕</button>
     </div>
-    <nav class="sidebar-nav">
-      <button onclick="navigate('home')">🏠 الرئيسية</button>
-      <button onclick="navigate('ranks')">👑 الرتب</button>
-      <button onclick="navigate('guilds')">🛡️ النقابات</button>
-      <button onclick="navigate('rules')">📜 القوانين</button>
-      <button onclick="navigate('bank')">💰 البنك</button>
-      <button onclick="navigate('newspaper')">📰 الصحيفة</button>
-      <button onclick="navigate('bans')">⛔ المحظورين</button>
-      <button id="navForms" class="hidden" onclick="navigate('forms')">📝 الاستمارات</button>
-      <button id="navAdmin" class="hidden" onclick="navigate('admin')">⚔️ جروب الأدمن</button>
-      <button id="navEmpirePanel" class="hidden gold-nav" onclick="navigate('empirePanel')">🏛️ لوحة تحكم الإمبراطورية</button>
-      <button id="navDevPanel" class="hidden neon-nav" onclick="navigate('devPanel')">💻 لوحة تحكم المطور</button>
-      <hr class="nav-divider">
-      <button id="navAuth" onclick="navigate('auth')">🔑 تسجيل الدخول</button>
-      <button id="navAccount" class="hidden" onclick="navigate('account')">👤 ملفي الشخصي</button>
+    <nav class="sidebar-links">
+      <a href="index.html" class="active">🏠 الرئيسية</a>
+      <a href="ranks.html" class="">👑 الرتب</a>
+      <a href="guilds.html" class="">🛡️ النقابات</a>
+      <a href="rules.html" class="">📜 القوانين</a>
+      <a href="bank.html" class="">💰 البنك</a>
+      <a href="newspaper.html" class="">📰 الصحيفة</a>
+      <a href="bans.html" class="">⛔ المطرودين مدى الحياة</a>
+      <a href="forms.html" id="sideForms" class="hidden ">📝 الاستمارات</a>
+      <a href="admin.html" id="sideAdmin" class="hidden ">⚔️ جروب الأدمن</a>
+      <a href="empire-panel.html" id="sideEmpire" class="hidden gold-link ">🏛️ لوحة تحكم الإمبراطورية</a>
+      <a href="dev-panel.html" id="sideDev" class="hidden neon-link ">💻 لوحة تحكم المطور</a>
+      <hr class="sidebar-sep">
+      <a href="account.html" class="">👤 الحساب وتسجيل الدخول</a>
     </nav>
   </aside>
 
-  <!-- المحتوى الرئيسي -->
-  <main class="container">
+  <main class="page-wrapper">
+    <div class="hero-banner">
+      <h1>إمبراطورية إيليت — ELITE</h1>
+      <p id="homeWelcome">أهلاً بك في البوابة الرسمية لإمبراطورية إيليت</p>
+    </div>
 
-    <!-- 1. الرئيسية -->
-    <section id="sec-home" class="page-section active">
-      <div class="hero-card">
-        <h1>مرحباً بك في ELITE EMPIRE ☑</h1>
-        <p id="welcomeStatus">أنت تتصفح كـ زائر (عضو عادي). سجل دخولك للوصول لصلاحياتك.</p>
-      </div>
-
-      <div class="cards-grid">
-        <div class="empire-card" onclick="showSection('ranks')">
+    <div class="cards-grid">
+      <a href="ranks.html" class="card-link">
+        <div class="card">
           <div class="card-icon">👑</div>
           <h3>الرتب</h3>
-          <p>استعراض رتب الإمبراطورية وأصحابها وتصاميمهم</p>
+          <p>استعراض رتب إيليت وتصاميم الشخصيات</p>
         </div>
+      </a>
 
-        <div class="empire-card" onclick="showSection('guilds')">
+      <a href="guilds.html" class="card-link">
+        <div class="card">
           <div class="card-icon">🛡️</div>
           <h3>النقابات</h3>
-          <p>النقابات الرسمية وقادتها وأعضاؤها</p>
+          <p>نقابات إيليت وقادتها وتصنيفاتها</p>
         </div>
+      </a>
 
-        <div class="empire-card" onclick="showSection('rules')">
+      <a href="rules.html" class="card-link">
+        <div class="card">
           <div class="card-icon">📜</div>
           <h3>القوانين</h3>
-          <p>دستور وقوانين الإمبراطورية الملزمة للجميع</p>
+          <p>قوانين ودستور إمبراطورية إيليت</p>
         </div>
+      </a>
 
-        <div class="empire-card" onclick="showSection('bank')">
+      <a href="bank.html" class="card-link">
+        <div class="card">
           <div class="card-icon">💰</div>
           <h3>البنك</h3>
-          <p>أرصدة الأعضاء والنقاط والمكافآت</p>
+          <p>رصيد الأعضاء والعملات والمكافآت</p>
         </div>
+      </a>
 
-        <div class="empire-card" onclick="showSection('newspaper')">
+      <a href="newspaper.html" class="card-link">
+        <div class="card">
           <div class="card-icon">📰</div>
           <h3>الصحيفة</h3>
-          <p>أحدث الأخبار والإعلانات والأحداث</p>
+          <p>أخبار إيليت والإعلانات الرسمية</p>
         </div>
+      </a>
 
-        <div class="empire-card" onclick="showSection('bans')">
+      <a href="bans.html" class="card-link">
+        <div class="card">
           <div class="card-icon">⛔</div>
           <h3>المطرودين مدى الحياة</h3>
-          <p>قائمة القائمة السوداء والمحظورين</p>
+          <p>سجل المحظورين نهائياً من إيليت</p>
         </div>
+      </a>
 
-        <!-- يظهر لجميع الرتب ويخفى عن الأعضاء العاديين -->
-        <div id="cardForms" class="empire-card hidden" onclick="showSection('forms')">
+      <a href="forms.html" id="homeCardForms" class="card-link hidden">
+        <div class="card">
           <div class="card-icon">📝</div>
           <h3>الاستمارات</h3>
-          <p>استمارات التقديم والترقيات والمهام (خاص بالرتب)</p>
+          <p>تقديم الاستمارات والترقيات (للرتب فقط)</p>
         </div>
+      </a>
 
-        <!-- يظهر لحامل بيرق فما فوق فقط -->
-        <div id="cardAdmin" class="empire-card hidden" onclick="showSection('admin')">
+      <a href="admin.html" id="homeCardAdmin" class="card-link hidden">
+        <div class="card">
           <div class="card-icon">⚔️</div>
           <h3>جروب الأدمن</h3>
-          <p>غرفة الإدارة العليا (من حامل بيرق فما فوق)</p>
+          <p>غرفة الإدارة من حامل بيرق فما فوق</p>
         </div>
+      </a>
 
-        <!-- لوحة تحكم الإمبراطورية -->
-        <div id="cardEmpirePanel" class="empire-card gold-border hidden" onclick="showSection('empirePanel')">
+      <a href="empire-panel.html" id="homeCardEmpire" class="card-link hidden">
+        <div class="card gold-card">
           <div class="card-icon">🏛️</div>
           <h3>لوحة تحكم الإمبراطورية</h3>
-          <p>تعيين مسؤول الحساب وإدارة شؤون الإمبراطورية</p>
+          <p>تعيين مسؤول الحساب وإدارة إيليت</p>
         </div>
+      </a>
 
-        <!-- لوحة تحكم المطور -->
-        <div id="cardDevPanel" class="empire-card purple-border hidden" onclick="showSection('devPanel')">
+      <a href="dev-panel.html" id="homeCardDev" class="card-link hidden">
+        <div class="card neon-card">
           <div class="card-icon">💻</div>
           <h3>لوحة تحكم المطور</h3>
-          <p>إنشاء الحسابات برقم الهاتف وكلمة المرور وإدارة النظام</p>
+          <p>تسجيل الحسابات بالرقم وكلمة المرور</p>
         </div>
-      </div>
-    </section>
-
-    <!-- 2. تسجيل الدخول -->
-    <section id="sec-auth" class="page-section">
-      <div class="form-card">
-        <h2>تسجيل الدخول للإمبراطورية</h2>
-        <p class="hint-text">أدخل رقم الهاتف وكلمة المرور المسجلة لك من الإدارة</p>
-        <form onsubmit="loginUser(event)">
-          <label>رقم الهاتف</label>
-          <input type="text" id="loginPhone" placeholder="مثال: 01000000000" required>
-          
-          <label>كلمة المرور</label>
-          <input type="password" id="loginPass" placeholder="••••••••" required>
-          
-          <button type="submit" class="btn-primary">دخول</button>
-        </form>
-        <div class="demo-box">
-          <p>بيانات الدخول الافتراضية للمطور للتجربة الفورية:</p>
-          <small>الرقم: <b>201117092028</b> | كلمة المرور: <b>zenfar135792468</b></small>
-        </div>
-      </div>
-    </section>
-
-    <!-- 3. الرتب -->
-    <section id="sec-ranks" class="page-section">
-      <div class="section-header">
-        <h2>👑 رتب الإمبراطورية</h2>
-      </div>
-      <div id="ranksList" class="cards-grid"></div>
-    </section>
-
-    <!-- 4. النقابات -->
-    <section id="sec-guilds" class="page-section">
-      <div class="section-header">
-        <h2>🛡️ النقابات</h2>
-      </div>
-      <div id="guildsList" class="cards-grid">
-        <div class="empire-card">
-          <h3>نقابة الظلال</h3>
-          <p>القائد: غير محدد</p>
-          <span class="badge">نشطة</span>
-        </div>
-        <div class="empire-card">
-          <h3>نقابة الفرسان</h3>
-          <p>القائد: غير محدد</p>
-          <span class="badge">نشطة</span>
-        </div>
-      </div>
-    </section>
-
-    <!-- 5. القوانين -->
-    <section id="sec-rules" class="page-section">
-      <div class="section-header">
-        <h2>📜 قوانين الإمبراطورية</h2>
-      </div>
-      <div class="info-card">
-        <ul class="clean-list">
-          <li>الاحترام المتبادل بين جميع الأعضاء والرتب داخل الإمبراطورية.</li>
-          <li>يمنع نشر الروابط الخارجية أو السبام في الجروبات.</li>
-          <li>الالتزام بتعليمات قادة النقابات وحاملي البيرق والإدارة العليا.</li>
-          <li>مخالفة القوانين تؤدي إلى خصم النقاط أو الطرد مدى الحياة.</li>
-        </ul>
-      </div>
-    </section>
-
-    <!-- 6. البنك -->
-    <section id="sec-bank" class="page-section">
-      <div class="section-header">
-        <h2>💰 بنك الإمبراطورية</h2>
-      </div>
-      <div id="bankManagerBox" class="form-card hidden">
-        <h3>إدارة أرصدة الأعضاء (مسؤول الحساب / الإدارة)</h3>
-        <form onsubmit="updateMemberBalance(event)" class="inline-form">
-          <input type="text" id="bankTargetPhone" placeholder="رقم هاتف العضو" required>
-          <input type="number" id="bankAmount" placeholder="المبلغ (+ أو -)" required>
-          <button type="submit" class="btn-gold">تحديث الرصيد</button>
-        </form>
-      </div>
-      <div id="bankList" class="cards-grid"></div>
-    </section>
-
-    <!-- 7. الصحيفة -->
-    <section id="sec-newspaper" class="page-section">
-      <div class="section-header">
-        <h2>📰 صحيفة الإمبراطورية</h2>
-      </div>
-      <div id="newsList" class="cards-grid">
-        <div class="empire-card">
-          <span class="badge">إعلان رسمي</span>
-          <h3>افتتاح البوابة الإلكترونية للإمبراطورية</h3>
-          <p>تم إطلاق منصة ELITE EMPIRE ☑ لمتابعة الرتب والبنك والأخبار.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- 8. المحظورين -->
-    <section id="sec-bans" class="page-section">
-      <div class="section-header">
-        <h2>⛔ قائمة الطرد مدى الحياة</h2>
-      </div>
-      <div class="info-card">
-        <p>لا يوجد محظورون مسجلون حالياً.</p>
-      </div>
-    </section>
-
-    <!-- 9. الاستمارات (للرتب فقط) -->
-    <section id="sec-forms" class="page-section">
-      <div class="section-header">
-        <h2>📝 استمارات الرتب</h2>
-      </div>
-      <div class="form-card">
-        <h3>تقديم تقرير أو طلب ترقية</h3>
-        <form onsubmit="submitEmpireForm(event)">
-          <label>نوع الاستمارة</label>
-          <select id="formType">
-            <option>تقرير نشاط يومي</option>
-            <option>طلب ترقية رتبة</option>
-            <option>إجازة إدارية</option>
-          </select>
-          <label>التفاصيل</label>
-          <textarea id="formDetails" rows="4" placeholder="اكتب تفاصيل الاستمارة هنا..." required></textarea>
-          <button type="submit" class="btn-primary">إرسال الاستمارة</button>
-        </form>
-      </div>
-    </section>
-
-    <!-- 10. جروب الأدمن (حامل بيرق فما فوق) -->
-    <section id="sec-admin" class="page-section">
-      <div class="section-header">
-        <h2>⚔️ جروب الأدمن</h2>
-      </div>
-      <div class="chat-card">
-        <div id="adminChatMessages" class="chat-box"></div>
-        <form onsubmit="sendAdminMessage(event)" class="chat-input-row">
-          <input type="text" id="adminMsgInput" placeholder="اكتب رسالة للإدارة..." required>
-          <button type="submit" class="btn-primary">إرسال</button>
-        </form>
-      </div>
-    </section>
-
-    <!-- 11. لوحة تحكم الإمبراطورية -->
-    <section id="sec-empirePanel" class="page-section">
-      <div class="section-header">
-        <h2>🏛️ لوحة تحكم الإمبراطورية</h2>
-      </div>
-
-      <div class="form-card">
-        <h3>تعيين مسؤول عن الحساب (البنك والأرصدة)</h3>
-        <form onsubmit="assignAccountOfficer(event)">
-          <label>رقم هاتف العضو</label>
-          <input type="text" id="officerPhone" placeholder="أدخل رقم الهاتف المسجل" required>
-          <button type="submit" class="btn-gold">تعيين كمسؤول حساب</button>
-        </form>
-        <div id="officersList" class="sub-list"></div>
-      </div>
-
-      <div class="form-card">
-        <h3>نشر خبر في الصحيفة</h3>
-        <form onsubmit="addNewsPost(event)">
-          <label>عنوان الخبر</label>
-          <input type="text" id="newsTitle" placeholder="عنوان الخبر" required>
-          <label>نص الخبر</label>
-          <textarea id="newsBody" rows="3" placeholder="تفاصيل الخبر..." required></textarea>
-          <button type="submit" class="btn-primary">نشر الخبر</button>
-        </form>
-      </div>
-    </section>
-
-    <!-- 12. لوحة تحكم المطور -->
-    <section id="sec-devPanel" class="page-section">
-      <div class="section-header">
-        <h2>💻 لوحة تحكم المطور</h2>
-      </div>
-
-      <div class="form-card">
-        <h3>تسجيل حساب جديد (بالرقم وكلمة المرور)</h3>
-        <p class="hint-text">أنشئ الحساب هنا ليتمكن العضو من الدخول مباشرة دون الحاجة لإنشاء حساب بنفسه.</p>
-        <form onsubmit="createAccountByDev(event)">
-          <label>الاسم / اللقب</label>
-          <input type="text" id="newAccName" placeholder="اسم العضو" required>
-
-          <label>رقم الهاتف (للدخول)</label>
-          <input type="text" id="newAccPhone" placeholder="مثال: 01012345678" required>
-
-          <label>كلمة المرور</label>
-          <input type="text" id="newAccPass" placeholder="كلمة المرور" required>
-
-          <label>الرتبة والصلاحية</label>
-          <select id="newAccRank">
-            <option value="0">عضو عادي (بدون رتبة)</option>
-            <option value="1">عضو مميز (رتبة مبتدئة)</option>
-            <option value="2">مشرف (رتبة متوسطة)</option>
-            <option value="3">حامل بيرق</option>
-            <option value="4">قائد فرقة</option>
-            <option value="5">نائب الإمبراطور</option>
-            <option value="6">الإمبراطور</option>
-            <option value="7">مطور النظام</option>
-          </select>
-
-          <button type="submit" class="btn-primary">تسجيل الحساب الآن</button>
-        </form>
-      </div>
-
-      <div class="form-card">
-        <h3>الحسابات المسجلة في النظام</h3>
-        <div id="registeredUsersList" class="users-table"></div>
-      </div>
-    </section>
-
-    <!-- 13. الملف الشخصي -->
-    <section id="sec-account" class="page-section">
-      <div class="form-card">
-        <h2>👤 ملفي الشخصي</h2>
-        <div id="profileDetails" class="profile-info"></div>
-        <button onclick="logoutUser()" class="btn-danger">تسجيل الخروج</button>
-      </div>
-    </section>
-
+      </a>
+    </div>
   </main>
 
-  <!-- الفوتر -->
   <footer class="footer">
-    جميع الحقوق محفوظة ELITE EMPIRE ☑
+    جميع الحقوق محفوظة ELITE EMPIRE
   </footer>
 
-  <!-- نافذة تنبيه -->
   <div id="toast" class="toast"></div>
-
-  <script src="app.js"></script>
+  <script src="core.js"></script>
 </body>
 </html>
