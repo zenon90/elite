@@ -1,0 +1,14 @@
+{
+  "name": "elite-empire-bot",
+  "version": "1.0.0",
+  "description": "WhatsApp Bot for ELITE EMPIRE connected to Firebase",
+  "main": "bot.js",
+  "scripts": {
+    "start": "node bot.js"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "^6.7.8",
+    "firebase-admin": "^12.0.0",
+    "pino": "^8.19.0"
+  }
+}

@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ELITE EMPIRE ☑</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+</head>
+<body>
+
+    <!-- مشغل الصوت الخفي -->
+    <audio id="bg-music" loop>
+        <source src="audio.mp3" type="audio/mpeg">
+    </audio>
+
+    <!-- زر السماعة العائم -->
+    <button id="music-toggle-btn" class="floating-music-btn" title="تشغيل/إيقاف الموسيقى">
+        <i class="fas fa-headphones"></i>
+    </button>
+
+    <!-- شاشات المصادقة (تظهر أولاً إذا لم يكن مسجلاً) -->
+    <div id="auth-container" class="auth-wrapper">
+        <!-- 1. شاشة تسجيل الدخول -->
+        <div id="login-box" class="auth-card">
+            <h1 class="empire-logo-text">ELITE EMPIRE ☑</h1>
+            <p class="auth-subtitle">بوابة الدخول إلى الإمبراطورية</p>
+            <div class="input-group">
+                <label>رقم الهاتف (مع رمز الدولة بدون +)</label>
+                <input type="text" id="login-phone" placeholder="مثال: 201117092028">
+            </div>
+            <div class="input-group">
+                <label>كلمة المرور</label>
+                <input type="password" id="login-pass" placeholder="••••••••">
+            </div>
+            <button onclick="handleLogin()" class="btn-gold full-width">تسجيل الدخول</button>
+            <div class="auth-links">
+                <p>ليس لديك حساب؟ <a href="#" onclick="switchAuth('register')">إنشاء حساب</a></p>
+                <p>نسيت كلمة المرور؟ <a href="#" onclick="switchAuth('reset')">إعادة تعيين</a></p>
+            </div>
+        </div>
+
+        <!-- 2. شاشة إنشاء حساب -->
+        <div id="register-box" class="auth-card hidden">
+            <h1 class="empire-logo-text">ELITE EMPIRE ☑</h1>
+            <p class="auth-subtitle">إنشاء حساب جديد عبر واتساب</p>
+            <div id="reg-step-1">
+                <div class="input-group">
+                    <label>رقم الهاتف (مع رمز الدولة بدون +)</label>
+                    <input type="text" id="reg-phone" placeholder="مثال: 201000000000">
+                </div>
+                <div class="input-group">
+                    <label>الاسم / اللقب</label>
+                    <input type="text" id="reg-name" placeholder="اكتب لقبك">
+                </div>
+                <button onclick="sendOTP('register')" class="btn-neon full-width">إرسال رمز التحقق عبر واتساب</button>
+            </div>
+            <div id="reg-step-2" class="hidden">
+                <div class="input-group">
+                    <label>رمز التحقق المرسل على واتساب</label>
+                    <input type="text" id="reg-otp" placeholder="أدخل الرمز">
+                </div>
+                <div class="input-group">
+                    <label>إنشاء كلمة مرور</label>
+                    <input type="password" id="reg-pass" placeholder="كلمة مرور قوية">
+                </div>
+                <button onclick="verifyAndRegister()" class="btn-gold full-width">تأكيد وإنشاء الحساب</button>
+            </div>
+            <div class="auth-links">
+                <p>لديك حساب بالفعل؟ <a href="#" onclick="switchAuth('login')">تسجيل الدخول</a></p>
+            </div>
+        </div>
+
+        <!-- 3. شاشة إعادة تعيين كلمة المرور -->
+        <div id="reset-box" class="auth-card hidden">
+            <h1 class="empire-logo-text">ELITE EMPIRE ☑</h1>
+            <p class="auth-subtitle">استعادة كلمة المرور</p>
+            <div id="reset-step-1">
+                <div class="input-group">
+                    <label>رقم الهاتف المسجل</label>
+                    <input type="text" id="reset-phone" placeholder="مثال: 201000000000">
+                </div>
+                <button onclick="sendOTP('reset')" class="btn-neon full-width">إرسال رمز الاستعادة</button>
+            </div>
+            <div id="reset-step-2" class="hidden">
+                <div class="input-group">
+                    <label>رمز التحقق</label>
+                    <input type="text" id="reset-otp" placeholder="أدخل الرمز">
+                </div>
+                <div class="input-group">
+                    <label>كلمة المرور الجديدة</label>
+                    <input type="password" id="reset-new-pass" placeholder="••••••••">
+                </div>
+                <button onclick="verifyAndReset()" class="btn-gold full-width">حفظ كلمة المرور الجديدة</button>
+            </div>
+            <div class="auth-links">
+                <p><a href="#" onclick="switchAuth('login')">العودة لتسجيل الدخول</a></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- واجهة الموقع الرئيسية (مخفية حتى تسجيل الدخول) -->
+    <div id="main-app" class="hidden">
+        <!-- الشريط العلوي -->
+        <header class="top-navbar">
+            <!-- صورة الملف الشخصي على اليمين -->
+            <div class="nav-profile" onclick="openProfileModal()">
+                <img id="nav-user-img" src="https://via.placeholder.com/150/111118/ffd700?text=E" alt="Profile">
+            </div>
+            
+            <!-- اسم الإمبراطورية في الوسط -->
+            <div class="nav-title">ELITE EMPIRE ☑</div>
+
+            <!-- زر القائمة الجانبية على اليسار -->
+            <button class="nav-menu-btn" onclick="toggleSidebar()">
+                <i class="fas fa-bars"></i>
+            </button>
+        </header>
+
+        <!-- القائمة الجانبية -->
+        <aside id="sidebar" class="sidebar">
+            <div class="sidebar-header">
+                <h3>أقسام الإمبراطورية</h3>
+                <button onclick="toggleSidebar()"><i class="fas fa-times"></i></button>
+            </div>
+            <ul class="sidebar-menu">
+                <li onclick="navigate('ranks')"><i class="fas fa-crown"></i> 1. الرتب</li>
+                <li onclick="navigate('guilds')"><i class="fas fa-shield-alt"></i> 2. النقابات</li>
+                <li onclick="navigate('rules')"><i class="fas fa-scroll"></i> 3. القوانين</li>
+                <li onclick="navigate('bank')"><i class="fas fa-coins"></i> 4. البنك</li>
+                <li onclick="navigate('forms')"><i class="fas fa-file-alt"></i> 5. الاستمارات</li>
+                <li onclick="navigate('bans')"><i class="fas fa-ban"></i> 6. المؤبدات</li>
+                <li onclick="navigate('newspaper')"><i class="fas fa-newspaper"></i> 7. الصحيفة</li>
+                <li id="menu-admin-chat" class="hidden" onclick="navigate('adminchat')"><i class="fas fa-user-secret"></i> 8. الأدمن</li>
+                <li id="menu-stats" class="hidden" onclick="navigate('stats')"><i class="fas fa-calculator"></i> 9. الحسب</li>
+                <hr class="neon-divider">
+                <li id="menu-empire-panel" class="hidden gold-text" onclick="navigate('empire-panel')"><i class="fas fa-chess-king"></i> لوحة تحكم الإمبراطورية</li>
+                <li id="menu-dev-panel" class="hidden neon-text" onclick="navigate('dev-panel')"><i class="fas fa-terminal"></i> لوحة تحكم المطور</li>
+                <li onclick="logout()" class="danger-text"><i class="fas fa-sign-out-alt"></i> تسجيل الخروج</li>
+            </ul>
+        </aside>
+
+        <!-- محتوى الصفحات -->
+        <main id="content-area" class="main-container">
+            <!-- يتم حقن المحتوى ديناميكياً بواسطة app.js -->
+        </main>
+
+        <!-- التذييل -->
+        <footer class="app-footer">
+            جميع الحقوق محفوظة ELITE EMPIRE ☑
+        </footer>
+    </div>
+
+    <!-- نافذة عرض تصميم الشخصية الكامل -->
+    <div id="char-modal" class="modal hidden" onclick="closeCharModal(event)">
+        <div class="modal-content card-gold">
+            <span class="close-modal" onclick="document.getElementById('char-modal').classList.add('hidden')">&times;</span>
+            <img id="modal-char-img" src="" alt="تصميم الشخصية" class="full-char-img">
+            <h2 id="modal-char-name" class="gold-text"></h2>
+            <h4 id="modal-char-rank" class="neon-text"></h4>
+            <p id="modal-char-bio"></p>
+        </div>
+    </div>
+
+    <!-- استدعاء مكتبات Firebase -->
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-database-compat.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
