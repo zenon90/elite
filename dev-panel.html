@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ELITE - لوحة تحكم المطور</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚜️</text></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="dev">
+
+  <header class="topbar">
+    <a href="account.html" class="topbar-avatar" title="الحساب">
+      <img id="navAvatar" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%23161026' stroke='%23d4af37' stroke-width='4'/%3E%3Ccircle cx='50' cy='38' r='16' fill='%239333ea'/%3E%3Cpath d='M22 82 C22 62, 78 62, 78 82' fill='%239333ea'/%3E%3C/svg%3E" alt="الصورة الشخصية">
+    </a>
+
+    <a href="index.html" class="topbar-title">ELITE</a>
+
+    <button class="menu-toggle" onclick="toggleSidebar()" aria-label="القائمة">☰</button>
+  </header>
+
+  <div id="sidebarOverlay" class="sidebar-overlay" onclick="toggleSidebar()"></div>
+  <aside id="sidebar" class="sidebar">
+    <div class="sidebar-header">
+      <span>أقسام إيليت</span>
+      <button class="close-sidebar" onclick="toggleSidebar()">✕</button>
+    </div>
+    <nav class="sidebar-links">
+      <a href="index.html" class="">الرئيسية</a>
+      <a href="ranks.html" class="">الرتب</a>
+      <a href="guilds.html" class="">النقابات</a>
+      <a href="rules.html" class="">القوانين</a>
+      <a href="bank.html" class="">البنك</a>
+      <a href="newspaper.html" class="">الصحيفة</a>
+      <a href="bans.html" class="">المطرودين مدى الحياة</a>
+      <a href="forms.html" id="sideForms" class="hidden ">الاستمارات</a>
+      <a href="admin.html" id="sideAdmin" class="hidden ">جروب الأدمن</a>
+      <a href="empire-panel.html" id="sideEmpire" class="hidden gold-link ">لوحة تحكم الإمبراطورية</a>
+      <a href="dev-panel.html" id="sideDev" class="hidden neon-link active">لوحة تحكم المطور</a>
+      <hr class="sidebar-sep">
+      <a href="account.html" class="">الحساب</a>
+    </nav>
+  </aside>
+
+  <main class="page-wrapper">
+    <div class="section-title-bar">
+      <h2>لوحة تحكم المطور</h2>
+    </div>
+
+    <div class="panel-box">
+      <h3>تسجيل حساب جديد</h3>
+      <form onsubmit="devRegisterUser(event)">
+        <label>الاسم</label>
+        <input type="text" id="devName" required>
+
+        <label>رقم الهاتف</label>
+        <input type="text" id="devPhone" required>
+
+        <label>كلمة المرور</label>
+        <input type="text" id="devPass" required>
+
+        <label>الرتبة</label>
+        <select id="devRank">
+          <option value="0">عضو عادي</option>
+          <option value="1">رتبة مبتدئة</option>
+          <option value="2">مشرف</option>
+          <option value="3">حامل بيرق</option>
+          <option value="4">قائد فرقة</option>
+          <option value="5">نائب الإمبراطور</option>
+          <option value="6">الإمبراطور</option>
+          <option value="7">مطور النظام</option>
+        </select>
+
+        <button type="submit" class="btn btn-purple">تسجيل الحساب</button>
+      </form>
+    </div>
+
+    <div class="panel-box">
+      <h3>الحسابات المسجلة</h3>
+      <div id="devUsersContainer"></div>
+    </div>
+
+    <script>
+      function initPageLogic() {
+        renderDevUsers();
+      }
+      function devRegisterUser(e) {
+        e.preventDefault();
+        const name = document.getElementById("devName").value.trim();
+        const phone = document.getElementById("devPhone").value.trim();
+        const pass = document.getElementById("devPass").value.trim();
+        const rankLevel = Number(document.getElementById("devRank").value);
+
+        const users = getUsers();
+        if (users.some(u => u.phone === phone)) {
+          showToast("رقم الهاتف مسجل مسبقاً.");
+          return;
+        }
+        users.push({
+          name,
+          phone,
+          pass,
+          rankLevel,
+          isAccountOfficer: false,
+          balance: 0
+        });
+        saveUsers(users);
+        e.target.reset();
+        showToast("تم تسجيل الحساب.");
+        renderDevUsers();
+      }
+      function devDeleteUser(phone) {
+        if (phone === "201117092028") {
+          showToast("لا يمكن حذف حساب المطور.");
+          return;
+        }
+        saveUsers(getUsers().filter(u => u.phone !== phone));
+        showToast("تم حذف الحساب.");
+        renderDevUsers();
+      }
+      function renderDevUsers() {
+        const users = getUsers();
+        document.getElementById("devUsersContainer").innerHTML = users.map(u => `
+          <div class="list-row">
+            <div>
+              <strong>${u.name}</strong> — ${u.phone} — كلمة المرور: ${u.pass}
+              <br><small style="color: var(--gold);">${RANK_NAMES[u.rankLevel] || "عضو"}</small>
+            </div>
+            <button class="btn btn-danger btn-sm" onclick="devDeleteUser('${u.phone}')">حذف</button>
+          </div>
+        `).join("");
+      }
+    </script>
+  </main>
+
+  <footer class="footer">
+    جميع الحقوق محفوظة ELITE EMPIRE
+  </footer>
+
+  <div id="toast" class="toast"></div>
+  <script src="core.js"></script>
+</body>
+</html>

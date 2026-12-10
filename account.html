@@ -26,45 +26,40 @@
       <button class="close-sidebar" onclick="toggleSidebar()">✕</button>
     </div>
     <nav class="sidebar-links">
-      <a href="index.html" class="">🏠 الرئيسية</a>
-      <a href="ranks.html" class="">👑 الرتب</a>
-      <a href="guilds.html" class="">🛡️ النقابات</a>
-      <a href="rules.html" class="">📜 القوانين</a>
-      <a href="bank.html" class="">💰 البنك</a>
-      <a href="newspaper.html" class="">📰 الصحيفة</a>
-      <a href="bans.html" class="">⛔ المطرودين مدى الحياة</a>
-      <a href="forms.html" id="sideForms" class="hidden ">📝 الاستمارات</a>
-      <a href="admin.html" id="sideAdmin" class="hidden ">⚔️ جروب الأدمن</a>
-      <a href="empire-panel.html" id="sideEmpire" class="hidden gold-link ">🏛️ لوحة تحكم الإمبراطورية</a>
-      <a href="dev-panel.html" id="sideDev" class="hidden neon-link ">💻 لوحة تحكم المطور</a>
+      <a href="index.html" class="">الرئيسية</a>
+      <a href="ranks.html" class="">الرتب</a>
+      <a href="guilds.html" class="">النقابات</a>
+      <a href="rules.html" class="">القوانين</a>
+      <a href="bank.html" class="">البنك</a>
+      <a href="newspaper.html" class="">الصحيفة</a>
+      <a href="bans.html" class="">المطرودين مدى الحياة</a>
+      <a href="forms.html" id="sideForms" class="hidden ">الاستمارات</a>
+      <a href="admin.html" id="sideAdmin" class="hidden ">جروب الأدمن</a>
+      <a href="empire-panel.html" id="sideEmpire" class="hidden gold-link ">لوحة تحكم الإمبراطورية</a>
+      <a href="dev-panel.html" id="sideDev" class="hidden neon-link ">لوحة تحكم المطور</a>
       <hr class="sidebar-sep">
-      <a href="account.html" class="active">👤 الحساب وتسجيل الدخول</a>
+      <a href="account.html" class="active">الحساب</a>
     </nav>
   </aside>
 
   <main class="page-wrapper">
     <div class="section-title-bar">
-      <h2>👤 الحساب وتسجيل الدخول</h2>
+      <h2>الحساب</h2>
     </div>
 
     <div id="loginBox" class="panel-box">
-      <h3>تسجيل الدخول إلى ELITE</h3>
-      <p style="color: var(--text-muted); margin-bottom: 10px;">أدخل رقم الهاتف وكلمة المرور المسجلة لك من المطور.</p>
+      <h3>تسجيل الدخول</h3>
       <form onsubmit="handleLogin(event)">
         <label>رقم الهاتف</label>
-        <input type="text" id="inPhone" placeholder="أدخل رقم الهاتف" required>
+        <input type="text" id="inPhone" required>
         <label>كلمة المرور</label>
-        <input type="password" id="inPass" placeholder="••••••••" required>
+        <input type="password" id="inPass" required>
         <button type="submit" class="btn btn-gold">دخول</button>
       </form>
-      <div style="margin-top: 16px; padding: 12px; border: 1px dashed var(--gold); border-radius: 10px; text-align: center; color: var(--gold);">
-        <p>بيانات الدخول الافتراضية للمطور:</p>
-        <small>الرقم: <b>201117092028</b> | كلمة المرور: <b>zenfar135792468</b></small>
-      </div>
     </div>
 
     <div id="profileBox" class="panel-box hidden">
-      <h3>بيانات حسابك في إيليت</h3>
+      <h3>بيانات الحساب</h3>
       <div id="myProfileContent" style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px;"></div>
       <button class="btn btn-danger btn-sm" onclick="handleLogout()">تسجيل الخروج</button>
     </div>
@@ -79,7 +74,7 @@
             <p><strong>الاسم:</strong> ${user.name}</p>
             <p><strong>رقم الهاتف:</strong> ${user.phone}</p>
             <p><strong>الرتبة:</strong> ${RANK_NAMES[user.rankLevel] || "عضو"}</p>
-            <p><strong>الرصيد في البنك:</strong> ${user.balance || 0} عملة</p>
+            <p><strong>الرصيد في البنك:</strong> ${user.balance || 0}</p>
             <p><strong>مسؤول عن الحساب:</strong> ${user.isAccountOfficer ? "نعم" : "لا"}</p>
           `;
         } else {
@@ -97,8 +92,8 @@
           return;
         }
         localStorage.setItem("elite_current_phone", found.phone);
-        showToast("تم تسجيل الدخول بنجاح.");
-        setTimeout(() => { window.location.href = "index.html"; }, 600);
+        showToast("تم تسجيل الدخول.");
+        setTimeout(() => { window.location.href = "index.html"; }, 500);
       }
       function handleLogout() {
         localStorage.removeItem("elite_current_phone");

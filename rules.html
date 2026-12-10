@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ELITE - القوانين</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚜️</text></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="rules">
+
+  <header class="topbar">
+    <a href="account.html" class="topbar-avatar" title="الحساب">
+      <img id="navAvatar" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%23161026' stroke='%23d4af37' stroke-width='4'/%3E%3Ccircle cx='50' cy='38' r='16' fill='%239333ea'/%3E%3Cpath d='M22 82 C22 62, 78 62, 78 82' fill='%239333ea'/%3E%3C/svg%3E" alt="الصورة الشخصية">
+    </a>
+
+    <a href="index.html" class="topbar-title">ELITE</a>
+
+    <button class="menu-toggle" onclick="toggleSidebar()" aria-label="القائمة">☰</button>
+  </header>
+
+  <div id="sidebarOverlay" class="sidebar-overlay" onclick="toggleSidebar()"></div>
+  <aside id="sidebar" class="sidebar">
+    <div class="sidebar-header">
+      <span>أقسام إيليت</span>
+      <button class="close-sidebar" onclick="toggleSidebar()">✕</button>
+    </div>
+    <nav class="sidebar-links">
+      <a href="index.html" class="">الرئيسية</a>
+      <a href="ranks.html" class="">الرتب</a>
+      <a href="guilds.html" class="">النقابات</a>
+      <a href="rules.html" class="active">القوانين</a>
+      <a href="bank.html" class="">البنك</a>
+      <a href="newspaper.html" class="">الصحيفة</a>
+      <a href="bans.html" class="">المطرودين مدى الحياة</a>
+      <a href="forms.html" id="sideForms" class="hidden ">الاستمارات</a>
+      <a href="admin.html" id="sideAdmin" class="hidden ">جروب الأدمن</a>
+      <a href="empire-panel.html" id="sideEmpire" class="hidden gold-link ">لوحة تحكم الإمبراطورية</a>
+      <a href="dev-panel.html" id="sideDev" class="hidden neon-link ">لوحة تحكم المطور</a>
+      <hr class="sidebar-sep">
+      <a href="account.html" class="">الحساب</a>
+    </nav>
+  </aside>
+
+  <main class="page-wrapper">
+    <div class="section-title-bar">
+      <h2>قوانين إيليت</h2>
+      <button id="addRuleBtn" class="btn btn-gold btn-sm hidden" onclick="toggleAddRule()">+ إضافة قانون</button>
+    </div>
+
+    <div id="addRulePanel" class="panel-box hidden">
+      <h3>إضافة قانون جديد</h3>
+      <form onsubmit="saveNewRule(event)">
+        <label>عنوان القانون</label>
+        <input type="text" id="ruleTitle" required>
+        <label>نص القانون</label>
+        <textarea id="ruleText" rows="3" required></textarea>
+        <button type="submit" class="btn btn-purple">حفظ القانون</button>
+      </form>
+    </div>
+
+    <div id="rulesGrid" class="cards-grid"></div>
+
+    <script>
+      function initPageLogic() {
+        const user = getCurrentUser();
+        if (user && Number(user.rankLevel) >= 5) {
+          document.getElementById("addRuleBtn").classList.remove("hidden");
+        }
+        renderRules();
+      }
+      function toggleAddRule() {
+        document.getElementById("addRulePanel").classList.toggle("hidden");
+      }
+      function saveNewRule(e) {
+        e.preventDefault();
+        const rules = JSON.parse(localStorage.getItem("elite_rules") || "[]");
+        rules.push({
+          title: document.getElementById("ruleTitle").value.trim(),
+          text: document.getElementById("ruleText").value.trim()
+        });
+        localStorage.setItem("elite_rules", JSON.stringify(rules));
+        e.target.reset();
+        toggleAddRule();
+        showToast("تمت إضافة القانون.");
+        renderRules();
+      }
+      function renderRules() {
+        const rules = JSON.parse(localStorage.getItem("elite_rules") || "[]");
+        const grid = document.getElementById("rulesGrid");
+        if (rules.length === 0) {
+          grid.innerHTML = '<p class="empty-state" style="grid-column: 1/-1;">لم يتم إضافة قوانين بعد.</p>';
+          return;
+        }
+        grid.innerHTML = rules.map(r => `
+          <div class="card">
+            <h3>${r.title}</h3>
+            <p>${r.text}</p>
+          </div>
+        `).join("");
+      }
+    </script>
+  </main>
+
+  <footer class="footer">
+    جميع الحقوق محفوظة ELITE EMPIRE
+  </footer>
+
+  <div id="toast" class="toast"></div>
+  <script src="core.js"></script>
+</body>
+</html>

@@ -26,28 +26,28 @@
       <button class="close-sidebar" onclick="toggleSidebar()">✕</button>
     </div>
     <nav class="sidebar-links">
-      <a href="index.html" class="">🏠 الرئيسية</a>
-      <a href="ranks.html" class="">👑 الرتب</a>
-      <a href="guilds.html" class="">🛡️ النقابات</a>
-      <a href="rules.html" class="">📜 القوانين</a>
-      <a href="bank.html" class="">💰 البنك</a>
-      <a href="newspaper.html" class="">📰 الصحيفة</a>
-      <a href="bans.html" class="">⛔ المطرودين مدى الحياة</a>
-      <a href="forms.html" id="sideForms" class="hidden active">📝 الاستمارات</a>
-      <a href="admin.html" id="sideAdmin" class="hidden ">⚔️ جروب الأدمن</a>
-      <a href="empire-panel.html" id="sideEmpire" class="hidden gold-link ">🏛️ لوحة تحكم الإمبراطورية</a>
-      <a href="dev-panel.html" id="sideDev" class="hidden neon-link ">💻 لوحة تحكم المطور</a>
+      <a href="index.html" class="">الرئيسية</a>
+      <a href="ranks.html" class="">الرتب</a>
+      <a href="guilds.html" class="">النقابات</a>
+      <a href="rules.html" class="">القوانين</a>
+      <a href="bank.html" class="">البنك</a>
+      <a href="newspaper.html" class="">الصحيفة</a>
+      <a href="bans.html" class="">المطرودين مدى الحياة</a>
+      <a href="forms.html" id="sideForms" class="hidden active">الاستمارات</a>
+      <a href="admin.html" id="sideAdmin" class="hidden ">جروب الأدمن</a>
+      <a href="empire-panel.html" id="sideEmpire" class="hidden gold-link ">لوحة تحكم الإمبراطورية</a>
+      <a href="dev-panel.html" id="sideDev" class="hidden neon-link ">لوحة تحكم المطور</a>
       <hr class="sidebar-sep">
-      <a href="account.html" class="">👤 الحساب وتسجيل الدخول</a>
+      <a href="account.html" class="">الحساب</a>
     </nav>
   </aside>
 
   <main class="page-wrapper">
     <div class="section-title-bar">
-      <h2>📝 استمارات إيليت (للرتب فقط)</h2>
+      <h2>استمارات إيليت</h2>
     </div>
     <div class="panel-box">
-      <h3>تقديم استمارة جديدة</h3>
+      <h3>تقديم استمارة</h3>
       <form onsubmit="sendForm(event)">
         <label>نوع الاستمارة</label>
         <select id="fType">
@@ -55,16 +55,55 @@
           <option>تقرير نشاط</option>
           <option>طلب إجازة</option>
         </select>
-        <label>تفاصيل الاستمارة</label>
-        <textarea id="fBody" rows="4" placeholder="اكتب التفاصيل هنا..." required></textarea>
-        <button type="submit" class="btn btn-purple">إرسال الاستمارة</button>
+        <label>التفاصيل</label>
+        <textarea id="fBody" rows="4" required></textarea>
+        <button type="submit" class="btn btn-purple">إرسال</button>
       </form>
     </div>
+
+    <div id="formsAdminSection" class="panel-box hidden">
+      <h3>الاستمارات الواردة</h3>
+      <div id="submittedFormsList"></div>
+    </div>
+
     <script>
+      function initPageLogic() {
+        const user = getCurrentUser();
+        if (user && Number(user.rankLevel) >= 5) {
+          document.getElementById("formsAdminSection").classList.remove("hidden");
+          renderForms();
+        }
+      }
       function sendForm(e) {
         e.preventDefault();
+        const user = getCurrentUser();
+        const forms = JSON.parse(localStorage.getItem("elite_forms") || "[]");
+        forms.unshift({
+          sender: user ? user.name : "عضو",
+          type: document.getElementById("fType").value,
+          body: document.getElementById("fBody").value.trim()
+        });
+        localStorage.setItem("elite_forms", JSON.stringify(forms));
         e.target.reset();
-        showToast("تم إرسال الاستمارة بنجاح.");
+        showToast("تم إرسال الاستمارة.");
+        renderForms();
+      }
+      function renderForms() {
+        const container = document.getElementById("submittedFormsList");
+        if (!container) return;
+        const forms = JSON.parse(localStorage.getItem("elite_forms") || "[]");
+        if (forms.length === 0) {
+          container.innerHTML = '<p class="empty-state">لا توجد استمارات واردة.</p>';
+          return;
+        }
+        container.innerHTML = forms.map(f => `
+          <div class="list-row">
+            <div>
+              <strong>${f.sender} — ${f.type}</strong>
+              <p style="color: var(--text-muted);">${f.body}</p>
+            </div>
+          </div>
+        `).join("");
       }
     </script>
   </main>

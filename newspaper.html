@@ -26,33 +26,37 @@
       <button class="close-sidebar" onclick="toggleSidebar()">✕</button>
     </div>
     <nav class="sidebar-links">
-      <a href="index.html" class="">🏠 الرئيسية</a>
-      <a href="ranks.html" class="">👑 الرتب</a>
-      <a href="guilds.html" class="">🛡️ النقابات</a>
-      <a href="rules.html" class="">📜 القوانين</a>
-      <a href="bank.html" class="">💰 البنك</a>
-      <a href="newspaper.html" class="active">📰 الصحيفة</a>
-      <a href="bans.html" class="">⛔ المطرودين مدى الحياة</a>
-      <a href="forms.html" id="sideForms" class="hidden ">📝 الاستمارات</a>
-      <a href="admin.html" id="sideAdmin" class="hidden ">⚔️ جروب الأدمن</a>
-      <a href="empire-panel.html" id="sideEmpire" class="hidden gold-link ">🏛️ لوحة تحكم الإمبراطورية</a>
-      <a href="dev-panel.html" id="sideDev" class="hidden neon-link ">💻 لوحة تحكم المطور</a>
+      <a href="index.html" class="">الرئيسية</a>
+      <a href="ranks.html" class="">الرتب</a>
+      <a href="guilds.html" class="">النقابات</a>
+      <a href="rules.html" class="">القوانين</a>
+      <a href="bank.html" class="">البنك</a>
+      <a href="newspaper.html" class="active">الصحيفة</a>
+      <a href="bans.html" class="">المطرودين مدى الحياة</a>
+      <a href="forms.html" id="sideForms" class="hidden ">الاستمارات</a>
+      <a href="admin.html" id="sideAdmin" class="hidden ">جروب الأدمن</a>
+      <a href="empire-panel.html" id="sideEmpire" class="hidden gold-link ">لوحة تحكم الإمبراطورية</a>
+      <a href="dev-panel.html" id="sideDev" class="hidden neon-link ">لوحة تحكم المطور</a>
       <hr class="sidebar-sep">
-      <a href="account.html" class="">👤 الحساب وتسجيل الدخول</a>
+      <a href="account.html" class="">الحساب</a>
     </nav>
   </aside>
 
   <main class="page-wrapper">
     <div class="section-title-bar">
-      <h2>📰 صحيفة إيليت</h2>
+      <h2>صحيفة إيليت</h2>
     </div>
     <div id="newsContainer" class="cards-grid"></div>
     <script>
       function initPageLogic() {
         const news = JSON.parse(localStorage.getItem("elite_news") || "[]");
-        document.getElementById("newsContainer").innerHTML = news.map(n => `
+        const container = document.getElementById("newsContainer");
+        if (news.length === 0) {
+          container.innerHTML = '<p class="empty-state" style="grid-column: 1/-1;">لا توجد أخبار منشورة حالياً.</p>';
+          return;
+        }
+        container.innerHTML = news.map(n => `
           <div class="card">
-            <span class="rank-tag">خبر رسمي</span>
             <h3>${n.title}</h3>
             <p>${n.body}</p>
           </div>

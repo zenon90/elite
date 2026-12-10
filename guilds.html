@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ELITE - النقابات</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚜️</text></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="guilds">
+
+  <header class="topbar">
+    <a href="account.html" class="topbar-avatar" title="الحساب">
+      <img id="navAvatar" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%23161026' stroke='%23d4af37' stroke-width='4'/%3E%3Ccircle cx='50' cy='38' r='16' fill='%239333ea'/%3E%3Cpath d='M22 82 C22 62, 78 62, 78 82' fill='%239333ea'/%3E%3C/svg%3E" alt="الصورة الشخصية">
+    </a>
+
+    <a href="index.html" class="topbar-title">ELITE</a>
+
+    <button class="menu-toggle" onclick="toggleSidebar()" aria-label="القائمة">☰</button>
+  </header>
+
+  <div id="sidebarOverlay" class="sidebar-overlay" onclick="toggleSidebar()"></div>
+  <aside id="sidebar" class="sidebar">
+    <div class="sidebar-header">
+      <span>أقسام إيليت</span>
+      <button class="close-sidebar" onclick="toggleSidebar()">✕</button>
+    </div>
+    <nav class="sidebar-links">
+      <a href="index.html" class="">الرئيسية</a>
+      <a href="ranks.html" class="">الرتب</a>
+      <a href="guilds.html" class="active">النقابات</a>
+      <a href="rules.html" class="">القوانين</a>
+      <a href="bank.html" class="">البنك</a>
+      <a href="newspaper.html" class="">الصحيفة</a>
+      <a href="bans.html" class="">المطرودين مدى الحياة</a>
+      <a href="forms.html" id="sideForms" class="hidden ">الاستمارات</a>
+      <a href="admin.html" id="sideAdmin" class="hidden ">جروب الأدمن</a>
+      <a href="empire-panel.html" id="sideEmpire" class="hidden gold-link ">لوحة تحكم الإمبراطورية</a>
+      <a href="dev-panel.html" id="sideDev" class="hidden neon-link ">لوحة تحكم المطور</a>
+      <hr class="sidebar-sep">
+      <a href="account.html" class="">الحساب</a>
+    </nav>
+  </aside>
+
+  <main class="page-wrapper">
+    <div class="section-title-bar">
+      <h2>نقابات إيليت</h2>
+      <button id="addGuildBtn" class="btn btn-gold btn-sm hidden" onclick="toggleAddGuild()">+ إضافة نقابة</button>
+    </div>
+
+    <div id="addGuildPanel" class="panel-box hidden">
+      <h3>إضافة نقابة جديدة</h3>
+      <form onsubmit="saveNewGuild(event)">
+        <label>اسم النقابة</label>
+        <input type="text" id="gName" required>
+        <label>قائد النقابة</label>
+        <input type="text" id="gLeader" required>
+        <label>الوصف</label>
+        <textarea id="gDesc" rows="3" required></textarea>
+        <button type="submit" class="btn btn-purple">حفظ النقابة</button>
+      </form>
+    </div>
+
+    <div id="guildsGrid" class="cards-grid"></div>
+
+    <script>
+      function initPageLogic() {
+        const user = getCurrentUser();
+        if (user && Number(user.rankLevel) >= 5) {
+          document.getElementById("addGuildBtn").classList.remove("hidden");
+        }
+        renderGuilds();
+      }
+      function toggleAddGuild() {
+        document.getElementById("addGuildPanel").classList.toggle("hidden");
+      }
+      function saveNewGuild(e) {
+        e.preventDefault();
+        const guilds = JSON.parse(localStorage.getItem("elite_guilds") || "[]");
+        guilds.push({
+          name: document.getElementById("gName").value.trim(),
+          leader: document.getElementById("gLeader").value.trim(),
+          desc: document.getElementById("gDesc").value.trim()
+        });
+        localStorage.setItem("elite_guilds", JSON.stringify(guilds));
+        e.target.reset();
+        toggleAddGuild();
+        showToast("تمت إضافة النقابة.");
+        renderGuilds();
+      }
+      function renderGuilds() {
+        const guilds = JSON.parse(localStorage.getItem("elite_guilds") || "[]");
+        const grid = document.getElementById("guildsGrid");
+        if (guilds.length === 0) {
+          grid.innerHTML = '<p class="empty-state" style="grid-column: 1/-1;">لا توجد نقابات مسجلة حالياً.</p>';
+          return;
+        }
+        grid.innerHTML = guilds.map(g => `
+          <div class="card">
+            <h3>${g.name}</h3>
+            <p style="color: var(--text-main); margin-bottom: 6px;">القائد: ${g.leader}</p>
+            <p>${g.desc}</p>
+          </div>
+        `).join("");
+      }
+    </script>
+  </main>
+
+  <footer class="footer">
+    جميع الحقوق محفوظة ELITE EMPIRE
+  </footer>
+
+  <div id="toast" class="toast"></div>
+  <script src="core.js"></script>
+</body>
+</html>

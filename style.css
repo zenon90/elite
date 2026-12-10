@@ -10,7 +10,6 @@
   --bg-card: #120d1d;
   --bg-card-alt: #191229;
   --gold: #d4af37;
-  --gold-light: #f3d06b;
   --gold-glow: rgba(212, 175, 55, 0.35);
   --purple: #7e22ce;
   --neon-purple: #b84dff;
@@ -263,11 +262,6 @@ body {
   box-shadow: 0 0 14px var(--purple-glow);
 }
 
-.card-icon {
-  font-size: 32px;
-  margin-bottom: 10px;
-}
-
 .card h3 {
   color: var(--gold);
   font-size: 21px;
@@ -471,6 +465,12 @@ input:focus, select:focus, textarea:focus {
   margin-top: 10px;
   flex-wrap: wrap;
   gap: 10px;
+}
+
+.empty-state {
+  color: var(--text-muted);
+  text-align: center;
+  padding: 20px;
 }
 
 .modal {

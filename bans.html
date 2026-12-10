@@ -26,29 +26,84 @@
       <button class="close-sidebar" onclick="toggleSidebar()">✕</button>
     </div>
     <nav class="sidebar-links">
-      <a href="index.html" class="">🏠 الرئيسية</a>
-      <a href="ranks.html" class="">👑 الرتب</a>
-      <a href="guilds.html" class="">🛡️ النقابات</a>
-      <a href="rules.html" class="">📜 القوانين</a>
-      <a href="bank.html" class="">💰 البنك</a>
-      <a href="newspaper.html" class="">📰 الصحيفة</a>
-      <a href="bans.html" class="active">⛔ المطرودين مدى الحياة</a>
-      <a href="forms.html" id="sideForms" class="hidden ">📝 الاستمارات</a>
-      <a href="admin.html" id="sideAdmin" class="hidden ">⚔️ جروب الأدمن</a>
-      <a href="empire-panel.html" id="sideEmpire" class="hidden gold-link ">🏛️ لوحة تحكم الإمبراطورية</a>
-      <a href="dev-panel.html" id="sideDev" class="hidden neon-link ">💻 لوحة تحكم المطور</a>
+      <a href="index.html" class="">الرئيسية</a>
+      <a href="ranks.html" class="">الرتب</a>
+      <a href="guilds.html" class="">النقابات</a>
+      <a href="rules.html" class="">القوانين</a>
+      <a href="bank.html" class="">البنك</a>
+      <a href="newspaper.html" class="">الصحيفة</a>
+      <a href="bans.html" class="active">المطرودين مدى الحياة</a>
+      <a href="forms.html" id="sideForms" class="hidden ">الاستمارات</a>
+      <a href="admin.html" id="sideAdmin" class="hidden ">جروب الأدمن</a>
+      <a href="empire-panel.html" id="sideEmpire" class="hidden gold-link ">لوحة تحكم الإمبراطورية</a>
+      <a href="dev-panel.html" id="sideDev" class="hidden neon-link ">لوحة تحكم المطور</a>
       <hr class="sidebar-sep">
-      <a href="account.html" class="">👤 الحساب وتسجيل الدخول</a>
+      <a href="account.html" class="">الحساب</a>
     </nav>
   </aside>
 
   <main class="page-wrapper">
     <div class="section-title-bar">
-      <h2>⛔ المطرودين مدى الحياة من إيليت</h2>
+      <h2>المطرودين مدى الحياة</h2>
+      <button id="addBanBtn" class="btn btn-gold btn-sm hidden" onclick="toggleAddBan()">+ إضافة محظور</button>
     </div>
-    <div class="panel-box">
-      <p style="color: var(--text-muted);">لا توجد حالات طرد مدى الحياة مسجلة حالياً.</p>
+
+    <div id="addBanPanel" class="panel-box hidden">
+      <h3>تسجيل طرد مدى الحياة</h3>
+      <form onsubmit="saveNewBan(event)">
+        <label>الاسم</label>
+        <input type="text" id="banName" required>
+        <label>رقم الهاتف أو المعرف</label>
+        <input type="text" id="banId" required>
+        <label>السبب</label>
+        <textarea id="banReason" rows="3" required></textarea>
+        <button type="submit" class="btn btn-danger">تسجيل الطرد</button>
+      </form>
     </div>
+
+    <div id="bansGrid" class="cards-grid"></div>
+
+    <script>
+      function initPageLogic() {
+        const user = getCurrentUser();
+        if (user && Number(user.rankLevel) >= 5) {
+          document.getElementById("addBanBtn").classList.remove("hidden");
+        }
+        renderBans();
+      }
+      function toggleAddBan() {
+        document.getElementById("addBanPanel").classList.toggle("hidden");
+      }
+      function saveNewBan(e) {
+        e.preventDefault();
+        const bans = JSON.parse(localStorage.getItem("elite_bans") || "[]");
+        bans.push({
+          name: document.getElementById("banName").value.trim(),
+          id: document.getElementById("banId").value.trim(),
+          reason: document.getElementById("banReason").value.trim()
+        });
+        localStorage.setItem("elite_bans", JSON.stringify(bans));
+        e.target.reset();
+        toggleAddBan();
+        showToast("تم تسجيل الطرد.");
+        renderBans();
+      }
+      function renderBans() {
+        const bans = JSON.parse(localStorage.getItem("elite_bans") || "[]");
+        const grid = document.getElementById("bansGrid");
+        if (bans.length === 0) {
+          grid.innerHTML = '<p class="empty-state" style="grid-column: 1/-1;">لا توجد حالات طرد مسجلة.</p>';
+          return;
+        }
+        grid.innerHTML = bans.map(b => `
+          <div class="card">
+            <h3>${b.name}</h3>
+            <p style="color: var(--text-main); margin-bottom: 4px;">${b.id}</p>
+            <p>${b.reason}</p>
+          </div>
+        `).join("");
+      }
+    </script>
   </main>
 
   <footer class="footer">

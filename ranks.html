@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ELITE - الرتب</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚜️</text></svg>">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-page="ranks">
+
+  <header class="topbar">
+    <a href="account.html" class="topbar-avatar" title="الحساب">
+      <img id="navAvatar" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%23161026' stroke='%23d4af37' stroke-width='4'/%3E%3Ccircle cx='50' cy='38' r='16' fill='%239333ea'/%3E%3Cpath d='M22 82 C22 62, 78 62, 78 82' fill='%239333ea'/%3E%3C/svg%3E" alt="الصورة الشخصية">
+    </a>
+
+    <a href="index.html" class="topbar-title">ELITE</a>
+
+    <button class="menu-toggle" onclick="toggleSidebar()" aria-label="القائمة">☰</button>
+  </header>
+
+  <div id="sidebarOverlay" class="sidebar-overlay" onclick="toggleSidebar()"></div>
+  <aside id="sidebar" class="sidebar">
+    <div class="sidebar-header">
+      <span>أقسام إيليت</span>
+      <button class="close-sidebar" onclick="toggleSidebar()">✕</button>
+    </div>
+    <nav class="sidebar-links">
+      <a href="index.html" class="">الرئيسية</a>
+      <a href="ranks.html" class="active">الرتب</a>
+      <a href="guilds.html" class="">النقابات</a>
+      <a href="rules.html" class="">القوانين</a>
+      <a href="bank.html" class="">البنك</a>
+      <a href="newspaper.html" class="">الصحيفة</a>
+      <a href="bans.html" class="">المطرودين مدى الحياة</a>
+      <a href="forms.html" id="sideForms" class="hidden ">الاستمارات</a>
+      <a href="admin.html" id="sideAdmin" class="hidden ">جروب الأدمن</a>
+      <a href="empire-panel.html" id="sideEmpire" class="hidden gold-link ">لوحة تحكم الإمبراطورية</a>
+      <a href="dev-panel.html" id="sideDev" class="hidden neon-link ">لوحة تحكم المطور</a>
+      <hr class="sidebar-sep">
+      <a href="account.html" class="">الحساب</a>
+    </nav>
+  </aside>
+
+  <main class="page-wrapper">
+    <div class="section-title-bar">
+      <h2>رتب إيليت</h2>
+      <button id="addRankBtn" class="btn btn-gold btn-sm hidden" onclick="toggleAddRank()">+ إضافة رتبة</button>
+    </div>
+
+    <div class="sub-tabs">
+      <button class="sub-tab-btn active" onclick="filterRanks('all', this)">الكل</button>
+      <button class="sub-tab-btn" onclick="filterRanks('leadership', this)">القيادة العليا</button>
+      <button class="sub-tab-btn" onclick="filterRanks('banners', this)">حاملو البيرق</button>
+      <button class="sub-tab-btn" onclick="filterRanks('officers', this)">القادة والمشرفون</button>
+    </div>
+
+    <div id="addRankPanel" class="panel-box hidden">
+      <h3>إضافة رتبة جديدة</h3>
+      <form onsubmit="saveNewRank(event)">
+        <label>اسم الرتبة</label>
+        <input type="text" id="rTitle" required>
+        <label>صاحب الرتبة</label>
+        <input type="text" id="rHolder" required>
+        <label>التصنيف الفرعي</label>
+        <select id="rCat">
+          <option value="leadership" data-name="القيادة العليا">القيادة العليا</option>
+          <option value="banners" data-name="حاملو البيرق">حاملو البيرق</option>
+          <option value="officers" data-name="القادة والمشرفون">القادة والمشرفون</option>
+        </select>
+        <label>رابط صورة التصميم (اختياري)</label>
+        <input type="text" id="rImg">
+        <label>الوصف</label>
+        <textarea id="rDesc" rows="3" required></textarea>
+        <button type="submit" class="btn btn-purple">حفظ الرتبة</button>
+      </form>
+    </div>
+
+    <div id="ranksGrid" class="cards-grid"></div>
+
+    <div id="designModal" class="modal" onclick="closeDesignModal()">
+      <div class="modal-content" onclick="event.stopPropagation()">
+        <img id="modalDesignImg" src="" alt="تصميم الرتبة">
+        <h3 id="modalDesignTitle" style="color: var(--gold); margin-bottom: 6px;"></h3>
+        <p id="modalDesignDesc" style="color: var(--text-muted); margin-bottom: 12px;"></p>
+        <button class="btn btn-gold btn-sm" onclick="closeDesignModal()">إغلاق</button>
+      </div>
+    </div>
+
+    <script>
+      let currentFilter = "all";
+      function initPageLogic() {
+        const user = getCurrentUser();
+        if (user && Number(user.rankLevel) >= 5) {
+          document.getElementById("addRankBtn").classList.remove("hidden");
+        }
+        renderRanks();
+      }
+      function toggleAddRank() {
+        document.getElementById("addRankPanel").classList.toggle("hidden");
+      }
+      function filterRanks(cat, btn) {
+        currentFilter = cat;
+        document.querySelectorAll(".sub-tab-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderRanks();
+      }
+      function saveNewRank(e) {
+        e.preventDefault();
+        const catSel = document.getElementById("rCat");
+        const ranks = JSON.parse(localStorage.getItem("elite_ranks") || "[]");
+        ranks.push({
+          title: document.getElementById("rTitle").value.trim(),
+          holder: document.getElementById("rHolder").value.trim(),
+          category: catSel.value,
+          categoryName: catSel.options[catSel.selectedIndex].getAttribute("data-name"),
+          img: document.getElementById("rImg").value.trim() || "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 240'%3E%3Crect width='400' height='240' fill='%23160f29'/%3E%3Ctext x='50%25' y='52%25' dominant-baseline='middle' text-anchor='middle' fill='%23d4af37' font-size='40'%3E⚜️ ELITE%3C/text%3E%3C/svg%3E",
+          desc: document.getElementById("rDesc").value.trim()
+        });
+        localStorage.setItem("elite_ranks", JSON.stringify(ranks));
+        e.target.reset();
+        toggleAddRank();
+        showToast("تمت إضافة الرتبة.");
+        renderRanks();
+      }
+      function renderRanks() {
+        const ranks = JSON.parse(localStorage.getItem("elite_ranks") || "[]");
+        const filtered = currentFilter === "all" ? ranks : ranks.filter(r => r.category === currentFilter);
+        const grid = document.getElementById("ranksGrid");
+        if (filtered.length === 0) {
+          grid.innerHTML = '<p class="empty-state" style="grid-column: 1/-1;">لا توجد رتب مضافة حالياً.</p>';
+          return;
+        }
+        grid.innerHTML = filtered.map((r, i) => `
+          <div class="rank-card">
+            <img class="rank-card-img" src="${r.img}" alt="${r.title}" onclick="openDesignModal(${i})">
+            <div class="rank-card-body">
+              <span class="rank-tag">${r.categoryName}</span>
+              <h3 style="color: var(--gold);">${r.title}</h3>
+              <p style="color: var(--text-main); margin: 4px 0;">${r.holder}</p>
+              <p style="color: var(--text-muted); font-size: 16px;">${r.desc}</p>
+            </div>
+          </div>
+        `).join("");
+      }
+      function openDesignModal(idx) {
+        const ranks = JSON.parse(localStorage.getItem("elite_ranks") || "[]");
+        const filtered = currentFilter === "all" ? ranks : ranks.filter(r => r.category === currentFilter);
+        const r = filtered[idx];
+        if (!r) return;
+        document.getElementById("modalDesignImg").src = r.img;
+        document.getElementById("modalDesignTitle").textContent = r.title + " — " + r.holder;
+        document.getElementById("modalDesignDesc").textContent = r.desc;
+        document.getElementById("designModal").classList.add("open");
+      }
+      function closeDesignModal() {
+        document.getElementById("designModal").classList.remove("open");
+      }
+    </script>
+  </main>
+
+  <footer class="footer">
+    جميع الحقوق محفوظة ELITE EMPIRE
+  </footer>
+
+  <div id="toast" class="toast"></div>
+  <script src="core.js"></script>
+</body>
+</html>

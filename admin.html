@@ -26,30 +26,30 @@
       <button class="close-sidebar" onclick="toggleSidebar()">✕</button>
     </div>
     <nav class="sidebar-links">
-      <a href="index.html" class="">🏠 الرئيسية</a>
-      <a href="ranks.html" class="">👑 الرتب</a>
-      <a href="guilds.html" class="">🛡️ النقابات</a>
-      <a href="rules.html" class="">📜 القوانين</a>
-      <a href="bank.html" class="">💰 البنك</a>
-      <a href="newspaper.html" class="">📰 الصحيفة</a>
-      <a href="bans.html" class="">⛔ المطرودين مدى الحياة</a>
-      <a href="forms.html" id="sideForms" class="hidden ">📝 الاستمارات</a>
-      <a href="admin.html" id="sideAdmin" class="hidden active">⚔️ جروب الأدمن</a>
-      <a href="empire-panel.html" id="sideEmpire" class="hidden gold-link ">🏛️ لوحة تحكم الإمبراطورية</a>
-      <a href="dev-panel.html" id="sideDev" class="hidden neon-link ">💻 لوحة تحكم المطور</a>
+      <a href="index.html" class="">الرئيسية</a>
+      <a href="ranks.html" class="">الرتب</a>
+      <a href="guilds.html" class="">النقابات</a>
+      <a href="rules.html" class="">القوانين</a>
+      <a href="bank.html" class="">البنك</a>
+      <a href="newspaper.html" class="">الصحيفة</a>
+      <a href="bans.html" class="">المطرودين مدى الحياة</a>
+      <a href="forms.html" id="sideForms" class="hidden ">الاستمارات</a>
+      <a href="admin.html" id="sideAdmin" class="hidden active">جروب الأدمن</a>
+      <a href="empire-panel.html" id="sideEmpire" class="hidden gold-link ">لوحة تحكم الإمبراطورية</a>
+      <a href="dev-panel.html" id="sideDev" class="hidden neon-link ">لوحة تحكم المطور</a>
       <hr class="sidebar-sep">
-      <a href="account.html" class="">👤 الحساب وتسجيل الدخول</a>
+      <a href="account.html" class="">الحساب</a>
     </nav>
   </aside>
 
   <main class="page-wrapper">
     <div class="section-title-bar">
-      <h2>⚔️ جروب الأدمن (حامل بيرق فما فوق)</h2>
+      <h2>جروب الأدمن</h2>
     </div>
     <div class="panel-box">
       <div id="adminChatBox" class="chat-window"></div>
       <form class="chat-form" onsubmit="postAdminMsg(event)">
-        <input type="text" id="adminInput" placeholder="اكتب رسالة للإدارة..." required>
+        <input type="text" id="adminInput" required>
         <button type="submit" class="btn btn-purple">إرسال</button>
       </form>
     </div>
@@ -60,6 +60,10 @@
       function renderMessages() {
         const msgs = JSON.parse(localStorage.getItem("elite_admin_chat") || "[]");
         const box = document.getElementById("adminChatBox");
+        if (msgs.length === 0) {
+          box.innerHTML = '<p class="empty-state">لا توجد رسائل بعد.</p>';
+          return;
+        }
         box.innerHTML = msgs.map(m => `
           <div class="chat-bubble">
             <strong>${m.sender}</strong>
