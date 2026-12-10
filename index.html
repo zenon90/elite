@@ -11,7 +11,7 @@
 
   <header class="topbar">
     <a href="account.html" class="topbar-avatar" title="الحساب">
-      <img id="navAvatar" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%23161026' stroke='%23d4af37' stroke-width='4'/%3E%3Ccircle cx='50' cy='38' r='16' fill='%239333ea'/%3E%3Cpath d='M22 82 C22 62, 78 62, 78 82' fill='%239333ea'/%3E%3C/svg%3E" alt="الصورة الشخصية">
+      <img id="navAvatar" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%23161026' stroke='%23d4af37' stroke-width='4'/%3E%3Ccircle cx='50' cy='38' r='16' fill='%239333ea'/%3E%3Cpath d='M22 82 C22 62, 78 62, 78 82' fill='%239333ea'/%3E%3C/svg%3E" alt="الحساب">
     </a>
 
     <a href="index.html" class="topbar-title">ELITE</a>
@@ -44,8 +44,30 @@
 
   <main class="page-wrapper">
     <div class="hero-banner">
+      <div class="emblem-glow" style="font-size: 68px; line-height: 1.1; margin-bottom: 10px; text-shadow: 0 0 22px var(--gold), 0 0 38px var(--neon-purple);">⚜️</div>
       <h1>ELITE</h1>
-      <p id="homeWelcome">إمبراطورية إيليت</p>
+      <p id="homeWelcome" style="color: var(--gold); margin-bottom: 8px;">إمبراطورية إيليت</p>
+      <p id="empireWelcomeDesc" style="color: var(--text-main); max-width: 680px; margin: 0 auto;"></p>
+    </div>
+
+    <div class="cards-grid" style="margin-bottom: 24px;">
+      <div class="rank-card gold-card" onclick="openLeaderModal('emperor')">
+        <img id="emperorCardImg" class="rank-card-img" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 220'%3E%3Crect width='400' height='220' fill='%23120d1d'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23d4af37' font-size='56'%3E⚜️%3C/text%3E%3C/svg%3E" alt="الإمبراطور">
+        <div class="rank-card-body">
+          <span class="rank-tag">الإمبراطور</span>
+          <h3 id="emperorCardName" style="color: var(--gold);">غير محدد</h3>
+          <p id="emperorCardInfo">اضغط لعرض التصميم الكامل</p>
+        </div>
+      </div>
+
+      <div class="rank-card neon-card" onclick="openLeaderModal('deputy')">
+        <img id="deputyCardImg" class="rank-card-img" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 220'%3E%3Crect width='400' height='220' fill='%23120d1d'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' fill='%23b84dff' font-size='56'%3E⚜️%3C/text%3E%3C/svg%3E" alt="نائب الإمبراطور">
+        <div class="rank-card-body">
+          <span class="rank-tag">نائب الإمبراطور</span>
+          <h3 id="deputyCardName" style="color: var(--gold);">غير محدد</h3>
+          <p id="deputyCardInfo">اضغط لعرض التصميم الكامل</p>
+        </div>
+      </div>
     </div>
 
     <div class="cards-grid">
@@ -108,17 +130,58 @@
       <a href="empire-panel.html" id="homeCardEmpire" class="card-link hidden">
         <div class="card gold-card">
           <h3>لوحة تحكم الإمبراطورية</h3>
-          <p>تعيين مسؤول الحساب وإدارة إيليت</p>
+          <p>إدارة إيليت والقيادة</p>
         </div>
       </a>
 
       <a href="dev-panel.html" id="homeCardDev" class="card-link hidden">
         <div class="card neon-card">
           <h3>لوحة تحكم المطور</h3>
-          <p>تسجيل الحسابات بالرقم وكلمة المرور</p>
+          <p>إدارة الحسابات والنظام</p>
         </div>
       </a>
     </div>
+
+    <div id="leaderModal" class="modal" onclick="closeLeaderModal()">
+      <div class="modal-content" onclick="event.stopPropagation()" oncontextmenu="return false;">
+        <img id="leaderModalImg" src="" alt="التصميم الكامل" style="user-select: none; -webkit-user-drag: none;">
+        <h3 id="leaderModalTitle" style="color: var(--gold); margin-bottom: 6px;"></h3>
+        <p id="leaderModalDesc" style="color: var(--text-muted); margin-bottom: 10px;"></p>
+        <small style="display:block; color: var(--gold); margin-bottom: 12px;">جميع الحقوق محفوظة ELITE EMPIRE</small>
+        <button class="btn btn-gold btn-sm" onclick="closeLeaderModal()">إغلاق</button>
+      </div>
+    </div>
+
+    <script>
+      function initPageLogic() {
+        const desc = localStorage.getItem("elite_welcome_desc") || "";
+        document.getElementById("empireWelcomeDesc").textContent = desc;
+
+        const leaders = JSON.parse(localStorage.getItem("elite_leaders") || "{}");
+        if (leaders.emperor) {
+          document.getElementById("emperorCardName").textContent = leaders.emperor.name || "غير محدد";
+          document.getElementById("emperorCardInfo").textContent = leaders.emperor.desc || "";
+          if (leaders.emperor.thumb) document.getElementById("emperorCardImg").src = leaders.emperor.thumb;
+        }
+        if (leaders.deputy) {
+          document.getElementById("deputyCardName").textContent = leaders.deputy.name || "غير محدد";
+          document.getElementById("deputyCardInfo").textContent = leaders.deputy.desc || "";
+          if (leaders.deputy.thumb) document.getElementById("deputyCardImg").src = leaders.deputy.thumb;
+        }
+      }
+      function openLeaderModal(role) {
+        const leaders = JSON.parse(localStorage.getItem("elite_leaders") || "{}");
+        const data = leaders[role];
+        if (!data || (!data.fullImg && !data.thumb)) return;
+        document.getElementById("leaderModalImg").src = data.fullImg || data.thumb;
+        document.getElementById("leaderModalTitle").textContent = (role === "emperor" ? "الإمبراطور: " : "نائب الإمبراطور: ") + (data.name || "");
+        document.getElementById("leaderModalDesc").textContent = data.desc || "";
+        document.getElementById("leaderModal").classList.add("open");
+      }
+      function closeLeaderModal() {
+        document.getElementById("leaderModal").classList.remove("open");
+      }
+    </script>
   </main>
 
   <footer class="footer">

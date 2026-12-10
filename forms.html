@@ -11,7 +11,7 @@
 
   <header class="topbar">
     <a href="account.html" class="topbar-avatar" title="الحساب">
-      <img id="navAvatar" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%23161026' stroke='%23d4af37' stroke-width='4'/%3E%3Ccircle cx='50' cy='38' r='16' fill='%239333ea'/%3E%3Cpath d='M22 82 C22 62, 78 62, 78 82' fill='%239333ea'/%3E%3C/svg%3E" alt="الصورة الشخصية">
+      <img id="navAvatar" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%23161026' stroke='%23d4af37' stroke-width='4'/%3E%3Ccircle cx='50' cy='38' r='16' fill='%239333ea'/%3E%3Cpath d='M22 82 C22 62, 78 62, 78 82' fill='%239333ea'/%3E%3C/svg%3E" alt="الحساب">
     </a>
 
     <a href="index.html" class="topbar-title">ELITE</a>
@@ -46,64 +46,95 @@
     <div class="section-title-bar">
       <h2>استمارات إيليت</h2>
     </div>
+
     <div class="panel-box">
       <h3>تقديم استمارة</h3>
       <form onsubmit="sendForm(event)">
+        <label>الاسم</label>
+        <input type="text" id="fName" required>
+
         <label>نوع الاستمارة</label>
-        <select id="fType">
-          <option>استمارة ترقية</option>
-          <option>تقرير نشاط</option>
-          <option>طلب إجازة</option>
-        </select>
+        <input type="text" id="fType" required>
+
         <label>التفاصيل</label>
         <textarea id="fBody" rows="4" required></textarea>
-        <button type="submit" class="btn btn-purple">إرسال</button>
+
+        <button type="submit" class="btn btn-purple">إرسال الاستمارة</button>
       </form>
     </div>
 
-    <div id="formsAdminSection" class="panel-box hidden">
-      <h3>الاستمارات الواردة</h3>
+    <div class="panel-box">
+      <h3>الاستمارات المسجلة</h3>
       <div id="submittedFormsList"></div>
     </div>
 
     <script>
       function initPageLogic() {
-        const user = getCurrentUser();
-        if (user && Number(user.rankLevel) >= 5) {
-          document.getElementById("formsAdminSection").classList.remove("hidden");
-          renderForms();
-        }
+        renderForms();
       }
+
       function sendForm(e) {
         e.preventDefault();
         const user = getCurrentUser();
         const forms = JSON.parse(localStorage.getItem("elite_forms") || "[]");
         forms.unshift({
-          sender: user ? user.name : "عضو",
-          type: document.getElementById("fType").value,
-          body: document.getElementById("fBody").value.trim()
+          id: Date.now(),
+          name: document.getElementById("fName").value.trim(),
+          type: document.getElementById("fType").value.trim(),
+          body: document.getElementById("fBody").value.trim(),
+          ownerPhone: user ? user.phone : ""
         });
         localStorage.setItem("elite_forms", JSON.stringify(forms));
         e.target.reset();
         showToast("تم إرسال الاستمارة.");
         renderForms();
       }
-      function renderForms() {
-        const container = document.getElementById("submittedFormsList");
-        if (!container) return;
+
+      function copyFormText(id) {
         const forms = JSON.parse(localStorage.getItem("elite_forms") || "[]");
+        const f = forms.find(item => item.id === id);
+        if (!f) return;
+        const text = `الاسم: ${f.name}\nنوع الاستمارة: ${f.type}\nالتفاصيل: ${f.body}`;
+        navigator.clipboard.writeText(text).then(() => {
+          showToast("تم نسخ الاستمارة.");
+        }).catch(() => {
+          showToast("تعذر النسخ التلقائي.");
+        });
+      }
+
+      function deleteForm(id) {
+        const forms = JSON.parse(localStorage.getItem("elite_forms") || "[]").filter(item => item.id !== id);
+        localStorage.setItem("elite_forms", JSON.stringify(forms));
+        showToast("تم حذف الاستمارة.");
+        renderForms();
+      }
+
+      function renderForms() {
+        const user = getCurrentUser();
+        const isHighCommand = user && Number(user.rankLevel) >= 5;
+        const container = document.getElementById("submittedFormsList");
+        const forms = JSON.parse(localStorage.getItem("elite_forms") || "[]");
+
         if (forms.length === 0) {
-          container.innerHTML = '<p class="empty-state">لا توجد استمارات واردة.</p>';
+          container.innerHTML = '<p class="empty-state">لا توجد استمارات مسجلة.</p>';
           return;
         }
-        container.innerHTML = forms.map(f => `
-          <div class="list-row">
-            <div>
-              <strong>${f.sender} — ${f.type}</strong>
-              <p style="color: var(--text-muted);">${f.body}</p>
+
+        container.innerHTML = forms.map(f => {
+          const canDelete = isHighCommand || (user && f.ownerPhone === user.phone);
+          return `
+            <div class="list-row" style="align-items: flex-start;">
+              <div style="flex:1;">
+                <strong style="color: var(--gold);">${f.name} — ${f.type}</strong>
+                <p style="color: var(--text-main); margin-top: 6px; white-space: pre-line;">${f.body}</p>
+              </div>
+              <div style="display:flex; gap:8px;">
+                <button class="btn btn-gold btn-sm" onclick="copyFormText(${f.id})">نسخ</button>
+                ${canDelete ? `<button class="btn btn-danger btn-sm" onclick="deleteForm(${f.id})">حذف</button>` : ""}
+              </div>
             </div>
-          </div>
-        `).join("");
+          `;
+        }).join("");
       }
     </script>
   </main>
