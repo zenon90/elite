@@ -1,7 +1,20 @@
 const { default: makeWASocket, useMultiFileAuthState, delay, DisconnectReason } = require('@whiskeysockets/baileys');
 const pino = require('pino');
 const admin = require('firebase-admin');
+const http = require('http');
 
+// خادم ويب مصغر لاستيفاء متطلبات منصات الاستضافة (SnapDeploy / Render / UptimeRobot)
+const PORT = process.env.PORT || 3000;
+const server = http.createServer((req, res) => {
+    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('ELITE EMPIRE Bot is Online!');
+});
+
+server.listen(PORT, '0.0.0.0', () => {
+    console.log(`Server is listening on port ${PORT}`);
+});
+
+// تهيئة Firebase
 admin.initializeApp({
     databaseURL: "https://zenon90-20be5-default-rtdb.firebaseio.com/"
 });
@@ -19,6 +32,7 @@ async function startEmpireBot() {
 
     sock.ev.on('creds.update', saveCreds);
 
+    // الاستماع لطلب ربط البوت برقم الهاتف (8 رموز) من الموقع
     db.ref('bot_pairing/request').on('value', async (snap) => {
         if (!snap.exists() || sock.authState.creds.registered) return;
         const { phone } = snap.val();
@@ -57,6 +71,7 @@ async function startEmpireBot() {
         }
     });
 
+    // تسجيل رسائل الجروبات لقسم الحسب
     sock.ev.on('messages.upsert', async ({ messages }) => {
         const msg = messages[0];
         if (!msg.message || msg.key.fromMe) return;
@@ -71,6 +86,7 @@ async function startEmpireBot() {
         }
     });
 
+    // معالجة طابور المهام (إرسال OTP وفحص المؤبدات)
     db.ref('bot_queue').on('child_added', async (snap) => {
         const task = snap.val();
         if (!task) return;
