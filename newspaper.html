@@ -49,9 +49,9 @@
     </div>
 
     <div id="newsPublishPanel" class="panel-box hidden">
-      <h3>نشر خبر أو إعلان جديد</h3>
+      <h3>نشر منشور جديد في الصحيفة</h3>
       <form onsubmit="publishNewsPost(event)">
-        <label>عنوان المنشور</label>
+        <label>العنوان</label>
         <input type="text" id="npTitle" required>
 
         <label>المحتوى</label>
@@ -62,7 +62,7 @@
 
         <label style="display:flex; align-items:center; gap:8px; cursor:pointer; margin-top:12px;">
           <input type="checkbox" id="npViewOnce" style="width:auto;">
-          <span>جعل الصورة للفتح مرة واحدة فقط (مع حماية حقوق الطبع والنشر)</span>
+          <span>جعل الصورة للفتح مرة واحدة مع حماية حقوق الطبع والنشر</span>
         </label>
 
         <div style="border-top: 1px solid var(--border-subtle); margin-top: 14px; padding-top: 12px;">
@@ -75,11 +75,11 @@
           <div id="draftButtonsList" style="margin-top:8px; display:flex; gap:6px; flex-wrap:wrap;"></div>
         </div>
 
-        <button type="submit" class="btn btn-purple">نشر الآن</button>
+        <button type="submit" class="btn btn-purple">نشر</button>
       </form>
     </div>
 
-    <div id="newsContainer" class="cards-grid"></div>
+    <div id="newsContainer" style="display:flex; flex-direction:column; gap:18px;"></div>
 
     <div id="viewOnceModal" class="modal" onclick="closeViewOnce()">
       <div class="modal-content" onclick="event.stopPropagation()" oncontextmenu="return false;" style="user-select:none;">
@@ -95,7 +95,7 @@
 
       function initPageLogic() {
         const user = getCurrentUser();
-        if (user && Number(user.rankLevel) >= 5) {
+        if (hasMod(user, "newspaper")) {
           document.getElementById("togglePublishBtn").classList.remove("hidden");
         }
         renderNews();
@@ -134,8 +134,7 @@
         const title = document.getElementById("npTitle").value.trim();
         const body = document.getElementById("npBody").value.trim();
         const viewOnce = document.getElementById("npViewOnce").checked;
-        const fileInput = document.getElementById("npMediaFile");
-        const file = fileInput.files[0];
+        const file = document.getElementById("npMediaFile").files[0];
 
         const finalizeSave = (mediaData, mediaType) => {
           const news = JSON.parse(localStorage.getItem("elite_news") || "[]");
@@ -147,7 +146,9 @@
             mediaType: mediaType || "",
             viewOnce: Boolean(viewOnce && mediaType === "image"),
             openedBy: [],
-            buttons: [...draftButtons]
+            buttons: [...draftButtons],
+            reactions: {},
+            comments: []
           });
           localStorage.setItem("elite_news", JSON.stringify(news));
           draftButtons = [];
@@ -171,9 +172,60 @@
       }
 
       function deleteNewsPost(id) {
+        if (!confirmDelete("هذا المنشور")) return;
         const news = JSON.parse(localStorage.getItem("elite_news") || "[]").filter(n => n.id !== id);
         localStorage.setItem("elite_news", JSON.stringify(news));
         showToast("تم حذف المنشور.");
+        renderNews();
+      }
+
+      function reactNewsPost(postId, e) {
+        e.preventDefault();
+        const user = getCurrentUser();
+        if (!user) {
+          showToast("سجل الدخول للتفاعل.");
+          return;
+        }
+        const input = document.getElementById("reactInput_" + postId);
+        const val = (input.value || "").trim();
+        const seg = Array.from(val)[0] || "";
+        if (!seg) {
+          showToast("اختر إيموجي من لوحة المفاتيح.");
+          return;
+        }
+        const news = JSON.parse(localStorage.getItem("elite_news") || "[]");
+        const idx = news.findIndex(n => n.id === postId);
+        if (idx === -1) return;
+        if (!news[idx].reactions) news[idx].reactions = {};
+        if (news[idx].reactions[user.phone] === seg) {
+          delete news[idx].reactions[user.phone];
+        } else {
+          news[idx].reactions[user.phone] = seg;
+        }
+        localStorage.setItem("elite_news", JSON.stringify(news));
+        renderNews();
+      }
+
+      function commentNewsPost(postId, e) {
+        e.preventDefault();
+        const user = getCurrentUser();
+        if (!user) {
+          showToast("سجل الدخول للتعليق.");
+          return;
+        }
+        const input = document.getElementById("commInput_" + postId);
+        const text = input.value.trim();
+        if (!text) return;
+        const news = JSON.parse(localStorage.getItem("elite_news") || "[]");
+        const idx = news.findIndex(n => n.id === postId);
+        if (idx === -1) return;
+        if (!Array.isArray(news[idx].comments)) news[idx].comments = [];
+        news[idx].comments.push({
+          sender: user.name,
+          rank: getRankName(user),
+          text
+        });
+        localStorage.setItem("elite_news", JSON.stringify(news));
         renderNews();
       }
 
@@ -183,14 +235,12 @@
         const news = JSON.parse(localStorage.getItem("elite_news") || "[]");
         const idx = news.findIndex(n => n.id === postId);
         if (idx === -1) return;
-
         if (!Array.isArray(news[idx].openedBy)) news[idx].openedBy = [];
         if (news[idx].openedBy.includes(viewerKey)) {
-          showToast("تم فتح هذه الصورة مسبقاً ولا يمكن عرضها مرة أخرى.");
+          showToast("تم فتح هذه الصورة مسبقاً.");
           renderNews();
           return;
         }
-
         news[idx].openedBy.push(viewerKey);
         localStorage.setItem("elite_news", JSON.stringify(news));
         document.getElementById("viewOnceImg").src = news[idx].mediaData;
@@ -206,12 +256,12 @@
       function renderNews() {
         const user = getCurrentUser();
         const viewerKey = user ? user.phone : "guest_session";
-        const canDelete = user && Number(user.rankLevel) >= 5;
+        const canDelete = hasMod(user, "newspaper");
         const news = JSON.parse(localStorage.getItem("elite_news") || "[]");
         const container = document.getElementById("newsContainer");
 
         if (news.length === 0) {
-          container.innerHTML = '<p class="empty-state" style="grid-column: 1/-1;">لا توجد منشورات في الصحيفة حالياً.</p>';
+          container.innerHTML = '<p class="empty-state">لا توجد منشورات في الصحيفة حالياً.</p>';
           return;
         }
 
@@ -225,13 +275,13 @@
               if (alreadyOpened) {
                 mediaHtml = `<div style="padding:12px; border:1px dashed var(--border-subtle); border-radius:10px; margin:10px 0; color:var(--text-muted); text-align:center;">تم فتح الصورة (عرض لمرة واحدة)</div>`;
               } else {
-                mediaHtml = `<button class="btn btn-gold btn-sm" style="margin:10px 0; width:100%;" onclick="openOneTimeImage(${n.id})">عرض الصورة (تُفتح مرة واحدة)</button>`;
+                mediaHtml = `<button class="btn btn-gold btn-sm" style="margin:10px 0;" onclick="openOneTimeImage(${n.id})">عرض الصورة (تُفتح مرة واحدة)</button>`;
               }
             } else {
               mediaHtml = `
-                <div oncontextmenu="return false;" style="position:relative; margin:10px 0; user-select:none;">
-                  <img src="${n.mediaData}" alt="${n.title}" style="width:100%; border-radius:10px; pointer-events:none; -webkit-user-drag:none;">
-                  <small style="display:block; text-align:left; color:var(--gold); font-size:13px;">ELITE EMPIRE</small>
+                <div oncontextmenu="return false;" style="margin:10px 0; user-select:none;">
+                  <img src="${n.mediaData}" alt="${n.title}" style="width:100%; max-height:420px; object-fit:contain; border-radius:10px; pointer-events:none; -webkit-user-drag:none;">
+                  <small style="display:block; color:var(--gold); font-size:13px;">جميع الحقوق محفوظة ELITE EMPIRE</small>
                 </div>`;
             }
           }
@@ -242,13 +292,44 @@
               `</div>`
             : "";
 
+          const counts = {};
+          Object.values(n.reactions || {}).forEach(em => { counts[em] = (counts[em] || 0) + 1; });
+          const reactionsSummary = Object.entries(counts).map(([em, c]) => `<span class="rank-tag">${em} ${c}</span>`).join(" ");
+          const myReaction = user && n.reactions ? (n.reactions[user.phone] || "") : "";
+
+          const commentsHtml = (n.comments || []).map(c => `
+            <div class="chat-bubble" style="margin-top:6px;">
+              <strong>${c.sender} — ${c.rank}</strong>
+              <span>${c.text}</span>
+            </div>
+          `).join("");
+
           return `
-            <div class="card">
-              <h3>${n.title}</h3>
+            <div class="panel-box" style="margin-bottom:0;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <h3 style="margin-bottom:0;">${n.title}</h3>
+                ${canDelete ? `<button class="btn btn-danger btn-sm" onclick="deleteNewsPost(${n.id})">حذف</button>` : ""}
+              </div>
               ${mediaHtml}
-              <p style="color: var(--text-main); white-space: pre-line;">${n.body}</p>
+              <p style="color: var(--text-main); margin-top:8px; white-space: pre-line;">${n.body}</p>
               ${btnsHtml}
-              ${canDelete ? `<button class="btn btn-danger btn-sm" style="margin-top:12px;" onclick="deleteNewsPost(${n.id})">حذف المنشور</button>` : ""}
+
+              <div style="margin-top:14px; padding-top:10px; border-top:1px solid var(--border-subtle);">
+                <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
+                  ${reactionsSummary || '<small style="color:var(--text-muted);">لا توجد تفاعلات بعد</small>'}
+                </div>
+                ${user ? `
+                  <form onsubmit="reactNewsPost(${n.id}, event)" style="display:flex; gap:8px; align-items:center; margin-bottom:10px;">
+                    <input type="text" id="reactInput_${n.id}" value="${myReaction}" placeholder="إيموجي واحد من لوحة المفاتيح" style="max-width:220px;">
+                    <button type="submit" class="btn btn-gold btn-sm">تفاعل</button>
+                  </form>
+                  <form onsubmit="commentNewsPost(${n.id}, event)" style="display:flex; gap:8px;">
+                    <input type="text" id="commInput_${n.id}" placeholder="اكتب تعليقاً..." required>
+                    <button type="submit" class="btn btn-purple btn-sm">تعليق</button>
+                  </form>
+                ` : '<small style="color:var(--text-muted);">سجل الدخول للتفاعل والتعليق.</small>'}
+                <div style="margin-top:8px;">${commentsHtml}</div>
+              </div>
             </div>
           `;
         }).join("");

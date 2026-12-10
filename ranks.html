@@ -50,28 +50,30 @@
 
     <div class="sub-tabs" id="rankSubTabs">
       <button class="sub-tab-btn active" onclick="filterRanks('all', this)">الكل</button>
-      <button class="sub-tab-btn" onclick="filterRanks('emperor', this)">الإمبراطور والقيادة</button>
-      <button class="sub-tab-btn" onclick="filterRanks('banner', this)">حامل بيرق</button>
-      <button class="sub-tab-btn" onclick="filterRanks('leader', this)">قائد فرقة</button>
-      <button class="sub-tab-btn" onclick="filterRanks('mod', this)">مشرف وعضو مميز</button>
+      <button class="sub-tab-btn" onclick="filterRanks('high', this)">الرتب العليا</button>
+      <button class="sub-tab-btn" onclick="filterRanks('gorosei', this)">الرتب الچيروسية</button>
+      <button class="sub-tab-btn" onclick="filterRanks('royal', this)">الرتب الملكية</button>
+      <button class="sub-tab-btn" onclick="filterRanks('ducal', this)">الرتب الدوقية</button>
+      <button class="sub-tab-btn" onclick="filterRanks('guild', this)">رتب النقابة</button>
     </div>
 
     <div id="addRankPanel" class="panel-box hidden">
       <h3>إضافة رتبة جديدة</h3>
       <form onsubmit="saveNewRank(event)">
+        <label>التصنيف</label>
+        <select id="rGroupSelect" onchange="populateRankTitles()">
+          <option value="high">الرتب العليا</option>
+          <option value="gorosei">الرتب الچيروسية</option>
+          <option value="royal">الرتب الملكية</option>
+          <option value="ducal">الرتب الدوقية</option>
+          <option value="guild">رتب النقابة</option>
+        </select>
+
         <label>اسم الرتبة</label>
-        <input type="text" id="rTitle" required>
+        <select id="rTitleSelect"></select>
 
         <label>اسم صاحب الرتبة</label>
         <input type="text" id="rHolder" required>
-
-        <label>القسم الفرعي</label>
-        <select id="rCat">
-          <option value="emperor" data-name="الإمبراطور والقيادة">الإمبراطور والقيادة</option>
-          <option value="banner" data-name="حامل بيرق">حامل بيرق</option>
-          <option value="leader" data-name="قائد فرقة">قائد فرقة</option>
-          <option value="mod" data-name="مشرف وعضو مميز">مشرف وعضو مميز</option>
-        </select>
 
         <label>رابط الصورة المصغرة للبطاقة</label>
         <input type="text" id="rThumb" required>
@@ -89,43 +91,61 @@
     <div id="ranksGrid" class="cards-grid"></div>
 
     <div id="designModal" class="modal" onclick="closeDesignModal()">
-      <div class="modal-content" onclick="event.stopPropagation()">
-        <img id="modalFullImg" src="" alt="التصميم الكامل">
+      <div class="modal-content" onclick="event.stopPropagation()" oncontextmenu="return false;" style="user-select:none;">
+        <img id="modalFullImg" src="" alt="التصميم الكامل" style="pointer-events:none; -webkit-user-drag:none;">
         <h3 id="modalTitle" style="color: var(--gold); margin-bottom: 6px;"></h3>
         <p id="modalHolder" style="color: var(--neon-purple); margin-bottom: 8px;"></p>
-        <p id="modalDesc" style="color: var(--text-muted); margin-bottom: 14px;"></p>
+        <p id="modalDesc" style="color: var(--text-muted); margin-bottom: 10px;"></p>
+        <small style="display:block; color: var(--gold); margin-bottom: 12px;">جميع الحقوق محفوظة ELITE EMPIRE</small>
         <button class="btn btn-gold btn-sm" onclick="closeDesignModal()">إغلاق</button>
       </div>
     </div>
 
     <script>
       let currentRankFilter = "all";
+      const RANKS_BY_GROUP = {
+        high: ["اللورد", "نواب اللورد", "بالاتينا", "نائب بالاتينا", "الماركيز", "نواب الماركيز", "المارشال", "المستشار", "نواب المستشار"],
+        gorosei: ["الچيروسي", "نواب الچيروسي"],
+        royal: ["الملك", "نواب الملك"],
+        ducal: ["الدوق", "نواب الدوق"],
+        guild: ["الأدميرال", "نواب الأدميرال", "عميد", "تشيبوكاي", "ملازم", "حامل بيرق", "حامل راية", "متدرب"]
+      };
+
       function initPageLogic() {
-        const user = getCurrentUser();
-        if (user && Number(user.rankLevel) >= 5) {
+        if (canManageEmpire(getCurrentUser())) {
           document.getElementById("addRankBtn").classList.remove("hidden");
         }
+        populateRankTitles();
         renderRanks();
       }
+
+      function populateRankTitles() {
+        const grp = document.getElementById("rGroupSelect").value;
+        const list = RANKS_BY_GROUP[grp] || [];
+        document.getElementById("rTitleSelect").innerHTML = list.map(name => `<option value="${name}">${name}</option>`).join("");
+      }
+
       function toggleAddRank() {
         document.getElementById("addRankPanel").classList.toggle("hidden");
       }
+
       function filterRanks(cat, btn) {
         currentRankFilter = cat;
         document.querySelectorAll(".sub-tab-btn").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         renderRanks();
       }
+
       function saveNewRank(e) {
         e.preventDefault();
-        const catSel = document.getElementById("rCat");
+        const grp = document.getElementById("rGroupSelect").value;
         const ranks = JSON.parse(localStorage.getItem("elite_ranks") || "[]");
         ranks.push({
           id: Date.now(),
-          title: document.getElementById("rTitle").value.trim(),
+          title: document.getElementById("rTitleSelect").value,
           holder: document.getElementById("rHolder").value.trim(),
-          category: catSel.value,
-          categoryName: catSel.options[catSel.selectedIndex].getAttribute("data-name"),
+          category: grp,
+          categoryName: RANK_GROUPS[grp],
           thumb: document.getElementById("rThumb").value.trim(),
           fullImg: document.getElementById("rFullImg").value.trim(),
           desc: document.getElementById("rDesc").value.trim()
@@ -136,21 +156,23 @@
         showToast("تمت إضافة الرتبة.");
         renderRanks();
       }
+
       function deleteRank(id, e) {
         e.stopPropagation();
+        if (!confirmDelete("هذه الرتبة")) return;
         const ranks = JSON.parse(localStorage.getItem("elite_ranks") || "[]").filter(r => r.id !== id);
         localStorage.setItem("elite_ranks", JSON.stringify(ranks));
         showToast("تم حذف الرتبة.");
         renderRanks();
       }
+
       function renderRanks() {
-        const user = getCurrentUser();
-        const canEdit = user && Number(user.rankLevel) >= 5;
+        const canEdit = canManageEmpire(getCurrentUser());
         const ranks = JSON.parse(localStorage.getItem("elite_ranks") || "[]");
         const filtered = currentRankFilter === "all" ? ranks : ranks.filter(r => r.category === currentRankFilter);
         const grid = document.getElementById("ranksGrid");
         if (filtered.length === 0) {
-          grid.innerHTML = '<p class="empty-state" style="grid-column: 1/-1;">لا توجد رتب مضافة في هذا القسم.</p>';
+          grid.innerHTML = '<p class="empty-state" style="grid-column: 1/-1;">لا توجد رتب مضافة في هذا التصنيف.</p>';
           return;
         }
         grid.innerHTML = filtered.map(r => `
@@ -166,6 +188,7 @@
           </div>
         `).join("");
       }
+
       function openDesignModal(id) {
         const ranks = JSON.parse(localStorage.getItem("elite_ranks") || "[]");
         const r = ranks.find(item => item.id === id);
@@ -176,6 +199,7 @@
         document.getElementById("modalDesc").textContent = r.desc;
         document.getElementById("designModal").classList.add("open");
       }
+
       function closeDesignModal() {
         document.getElementById("designModal").classList.remove("open");
       }

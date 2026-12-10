@@ -103,6 +103,7 @@
       }
 
       function deleteForm(id) {
+        if (!confirmDelete("هذه الاستمارة")) return;
         const forms = JSON.parse(localStorage.getItem("elite_forms") || "[]").filter(item => item.id !== id);
         localStorage.setItem("elite_forms", JSON.stringify(forms));
         showToast("تم حذف الاستمارة.");
@@ -111,7 +112,7 @@
 
       function renderForms() {
         const user = getCurrentUser();
-        const isHighCommand = user && Number(user.rankLevel) >= 5;
+        const isHighCommand = canManageEmpire(user);
         const container = document.getElementById("submittedFormsList");
         const forms = JSON.parse(localStorage.getItem("elite_forms") || "[]");
 

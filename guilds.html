@@ -11,7 +11,7 @@
 
   <header class="topbar">
     <a href="account.html" class="topbar-avatar" title="الحساب">
-      <img id="navAvatar" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%23161026' stroke='%23d4af37' stroke-width='4'/%3E%3Ccircle cx='50' cy='38' r='16' fill='%239333ea'/%3E%3Cpath d='M22 82 C22 62, 78 62, 78 82' fill='%239333ea'/%3E%3C/svg%3E" alt="الصورة الشخصية">
+      <img id="navAvatar" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%23161026' stroke='%23d4af37' stroke-width='4'/%3E%3Ccircle cx='50' cy='38' r='16' fill='%239333ea'/%3E%3Cpath d='M22 82 C22 62, 78 62, 78 82' fill='%239333ea'/%3E%3C/svg%3E" alt="الحساب">
     </a>
 
     <a href="index.html" class="topbar-title">ELITE</a>
@@ -65,8 +65,7 @@
 
     <script>
       function initPageLogic() {
-        const user = getCurrentUser();
-        if (user && Number(user.rankLevel) >= 5) {
+        if (canManageEmpire(getCurrentUser())) {
           document.getElementById("addGuildBtn").classList.remove("hidden");
         }
         renderGuilds();
@@ -78,6 +77,7 @@
         e.preventDefault();
         const guilds = JSON.parse(localStorage.getItem("elite_guilds") || "[]");
         guilds.push({
+          id: Date.now(),
           name: document.getElementById("gName").value.trim(),
           leader: document.getElementById("gLeader").value.trim(),
           desc: document.getElementById("gDesc").value.trim()
@@ -88,7 +88,15 @@
         showToast("تمت إضافة النقابة.");
         renderGuilds();
       }
+      function deleteGuild(id) {
+        if (!confirmDelete("هذه النقابة")) return;
+        const guilds = JSON.parse(localStorage.getItem("elite_guilds") || "[]").filter(g => g.id !== id);
+        localStorage.setItem("elite_guilds", JSON.stringify(guilds));
+        showToast("تم حذف النقابة.");
+        renderGuilds();
+      }
       function renderGuilds() {
+        const canEdit = canManageEmpire(getCurrentUser());
         const guilds = JSON.parse(localStorage.getItem("elite_guilds") || "[]");
         const grid = document.getElementById("guildsGrid");
         if (guilds.length === 0) {
@@ -97,8 +105,11 @@
         }
         grid.innerHTML = guilds.map(g => `
           <div class="card">
-            <h3>${g.name}</h3>
-            <p style="color: var(--text-main); margin-bottom: 6px;">القائد: ${g.leader}</p>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <h3 style="margin-bottom:0;">${g.name}</h3>
+              ${canEdit ? `<button class="btn btn-danger btn-sm" onclick="deleteGuild(${g.id})">حذف</button>` : ""}
+            </div>
+            <p style="color: var(--text-main); margin: 6px 0;">القائد: ${g.leader}</p>
             <p>${g.desc}</p>
           </div>
         `).join("");

@@ -11,7 +11,7 @@
 
   <header class="topbar">
     <a href="account.html" class="topbar-avatar" title="الحساب">
-      <img id="navAvatar" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%23161026' stroke='%23d4af37' stroke-width='4'/%3E%3Ccircle cx='50' cy='38' r='16' fill='%239333ea'/%3E%3Cpath d='M22 82 C22 62, 78 62, 78 82' fill='%239333ea'/%3E%3C/svg%3E" alt="الصورة الشخصية">
+      <img id="navAvatar" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%23161026' stroke='%23d4af37' stroke-width='4'/%3E%3Ccircle cx='50' cy='38' r='16' fill='%239333ea'/%3E%3Cpath d='M22 82 C22 62, 78 62, 78 82' fill='%239333ea'/%3E%3C/svg%3E" alt="الحساب">
     </a>
 
     <a href="index.html" class="topbar-title">ELITE</a>
@@ -46,45 +46,148 @@
     <div class="section-title-bar">
       <h2>جروب الأدمن</h2>
     </div>
+
     <div class="panel-box">
-      <div id="adminChatBox" class="chat-window"></div>
-      <form class="chat-form" onsubmit="postAdminMsg(event)">
-        <input type="text" id="adminInput" required>
-        <button type="submit" class="btn btn-purple">إرسال</button>
+      <h3>نشر منشور في جروب الأدمن</h3>
+      <form onsubmit="postAdminEntry(event)">
+        <label>المحتوى</label>
+        <textarea id="adminPostBody" rows="3" required></textarea>
+        <button type="submit" class="btn btn-purple">نشر</button>
       </form>
     </div>
+
+    <div id="adminPostsContainer" style="display:flex; flex-direction:column; gap:16px;"></div>
+
     <script>
       function initPageLogic() {
-        renderMessages();
+        renderAdminPosts();
       }
-      function renderMessages() {
-        const msgs = JSON.parse(localStorage.getItem("elite_admin_chat") || "[]");
-        const box = document.getElementById("adminChatBox");
-        if (msgs.length === 0) {
-          box.innerHTML = '<p class="empty-state">لا توجد رسائل بعد.</p>';
-          return;
-        }
-        box.innerHTML = msgs.map(m => `
-          <div class="chat-bubble">
-            <strong>${m.sender}</strong>
-            <span>${m.text}</span>
-          </div>
-        `).join("");
-        box.scrollTop = box.scrollHeight;
-      }
-      function postAdminMsg(e) {
+
+      function postAdminEntry(e) {
         e.preventDefault();
         const user = getCurrentUser();
         if (!user) return;
-        const input = document.getElementById("adminInput");
-        const msgs = JSON.parse(localStorage.getItem("elite_admin_chat") || "[]");
-        msgs.push({
-          sender: user.name + " (" + RANK_NAMES[user.rankLevel] + ")",
-          text: input.value.trim()
+        const body = document.getElementById("adminPostBody").value.trim();
+        if (!body) return;
+        const posts = JSON.parse(localStorage.getItem("elite_admin_posts") || "[]");
+        posts.unshift({
+          id: Date.now(),
+          sender: user.name,
+          rank: getRankName(user),
+          ownerPhone: user.phone,
+          body,
+          reactions: {},
+          comments: []
         });
-        localStorage.setItem("elite_admin_chat", JSON.stringify(msgs));
-        input.value = "";
-        renderMessages();
+        localStorage.setItem("elite_admin_posts", JSON.stringify(posts));
+        e.target.reset();
+        showToast("تم النشر.");
+        renderAdminPosts();
+      }
+
+      function deleteAdminPost(id) {
+        if (!confirmDelete("هذا المنشور")) return;
+        const posts = JSON.parse(localStorage.getItem("elite_admin_posts") || "[]").filter(p => p.id !== id);
+        localStorage.setItem("elite_admin_posts", JSON.stringify(posts));
+        showToast("تم الحذف.");
+        renderAdminPosts();
+      }
+
+      function reactAdminPost(postId, e) {
+        e.preventDefault();
+        const user = getCurrentUser();
+        if (!user) return;
+        const input = document.getElementById("admReact_" + postId);
+        const seg = Array.from((input.value || "").trim())[0] || "";
+        if (!seg) {
+          showToast("اختر إيموجي من لوحة المفاتيح.");
+          return;
+        }
+        const posts = JSON.parse(localStorage.getItem("elite_admin_posts") || "[]");
+        const idx = posts.findIndex(p => p.id === postId);
+        if (idx === -1) return;
+        if (!posts[idx].reactions) posts[idx].reactions = {};
+        if (posts[idx].reactions[user.phone] === seg) {
+          delete posts[idx].reactions[user.phone];
+        } else {
+          posts[idx].reactions[user.phone] = seg;
+        }
+        localStorage.setItem("elite_admin_posts", JSON.stringify(posts));
+        renderAdminPosts();
+      }
+
+      function commentAdminPost(postId, e) {
+        e.preventDefault();
+        const user = getCurrentUser();
+        if (!user) return;
+        const input = document.getElementById("admComm_" + postId);
+        const text = input.value.trim();
+        if (!text) return;
+        const posts = JSON.parse(localStorage.getItem("elite_admin_posts") || "[]");
+        const idx = posts.findIndex(p => p.id === postId);
+        if (idx === -1) return;
+        if (!Array.isArray(posts[idx].comments)) posts[idx].comments = [];
+        posts[idx].comments.push({
+          sender: user.name,
+          rank: getRankName(user),
+          text
+        });
+        localStorage.setItem("elite_admin_posts", JSON.stringify(posts));
+        renderAdminPosts();
+      }
+
+      function renderAdminPosts() {
+        const user = getCurrentUser();
+        const isModAdmin = hasMod(user, "admin");
+        const posts = JSON.parse(localStorage.getItem("elite_admin_posts") || "[]");
+        const container = document.getElementById("adminPostsContainer");
+
+        if (posts.length === 0) {
+          container.innerHTML = '<p class="empty-state">لا توجد منشورات في جروب الأدمن بعد.</p>';
+          return;
+        }
+
+        container.innerHTML = posts.map(p => {
+          const canDelete = isModAdmin || (user && p.ownerPhone === user.phone);
+          const counts = {};
+          Object.values(p.reactions || {}).forEach(em => { counts[em] = (counts[em] || 0) + 1; });
+          const reactionsSummary = Object.entries(counts).map(([em, c]) => `<span class="rank-tag">${em} ${c}</span>`).join(" ");
+          const myReaction = user && p.reactions ? (p.reactions[user.phone] || "") : "";
+
+          const commentsHtml = (p.comments || []).map(c => `
+            <div class="chat-bubble" style="margin-top:6px;">
+              <strong>${c.sender} — ${c.rank}</strong>
+              <span>${c.text}</span>
+            </div>
+          `).join("");
+
+          return `
+            <div class="panel-box" style="margin-bottom:0;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <strong style="color: var(--gold);">${p.sender} — ${p.rank}</strong>
+                ${canDelete ? `<button class="btn btn-danger btn-sm" onclick="deleteAdminPost(${p.id})">حذف</button>` : ""}
+              </div>
+              <p style="color: var(--text-main); margin-top:8px; white-space: pre-line;">${p.body}</p>
+
+              <div style="margin-top:14px; padding-top:10px; border-top:1px solid var(--border-subtle);">
+                <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:8px;">
+                  ${reactionsSummary || '<small style="color:var(--text-muted);">لا توجد تفاعلات بعد</small>'}
+                </div>
+                ${user ? `
+                  <form onsubmit="reactAdminPost(${p.id}, event)" style="display:flex; gap:8px; align-items:center; margin-bottom:10px;">
+                    <input type="text" id="admReact_${p.id}" value="${myReaction}" placeholder="إيموجي واحد من لوحة المفاتيح" style="max-width:220px;">
+                    <button type="submit" class="btn btn-gold btn-sm">تفاعل</button>
+                  </form>
+                  <form onsubmit="commentAdminPost(${p.id}, event)" style="display:flex; gap:8px;">
+                    <input type="text" id="admComm_${p.id}" placeholder="اكتب تعليقاً..." required>
+                    <button type="submit" class="btn btn-purple btn-sm">تعليق</button>
+                  </form>
+                ` : ""}
+                <div style="margin-top:8px;">${commentsHtml}</div>
+              </div>
+            </div>
+          `;
+        }).join("");
       }
     </script>
   </main>

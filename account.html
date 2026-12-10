@@ -26,17 +26,17 @@
       <button class="close-sidebar" onclick="toggleSidebar()">✕</button>
     </div>
     <nav class="sidebar-links">
-      <a href="index.html">الرئيسية</a>
-      <a href="ranks.html">الرتب</a>
-      <a href="guilds.html">النقابات</a>
-      <a href="rules.html">القوانين</a>
-      <a href="bank.html">البنك</a>
-      <a href="newspaper.html">الصحيفة</a>
-      <a href="bans.html">المطرودين مدى الحياة</a>
-      <a href="forms.html" id="sideForms" class="hidden">الاستمارات</a>
-      <a href="admin.html" id="sideAdmin" class="hidden">جروب الأدمن</a>
-      <a href="empire-panel.html" id="sideEmpire" class="hidden gold-link">لوحة تحكم الإمبراطورية</a>
-      <a href="dev-panel.html" id="sideDev" class="hidden neon-link">لوحة تحكم المطور</a>
+      <a href="index.html" class="">الرئيسية</a>
+      <a href="ranks.html" class="">الرتب</a>
+      <a href="guilds.html" class="">النقابات</a>
+      <a href="rules.html" class="">القوانين</a>
+      <a href="bank.html" class="">البنك</a>
+      <a href="newspaper.html" class="">الصحيفة</a>
+      <a href="bans.html" class="">المطرودين مدى الحياة</a>
+      <a href="forms.html" id="sideForms" class="hidden ">الاستمارات</a>
+      <a href="admin.html" id="sideAdmin" class="hidden ">جروب الأدمن</a>
+      <a href="empire-panel.html" id="sideEmpire" class="hidden gold-link ">لوحة تحكم الإمبراطورية</a>
+      <a href="dev-panel.html" id="sideDev" class="hidden neon-link ">لوحة تحكم المطور</a>
       <hr class="sidebar-sep">
       <a href="account.html" class="active">الحساب</a>
     </nav>
@@ -47,17 +47,58 @@
       <h2>الحساب</h2>
     </div>
 
-    <div id="loginBox" class="panel-box" style="max-width: 460px; margin: 0 auto;">
-      <h3 style="text-align: center;">تسجيل الدخول — ELITE</h3>
-      <form onsubmit="handleLogin(event)">
-        <label>رقم الهاتف</label>
-        <input type="text" id="inPhone" inputmode="tel" autocomplete="username" required>
+    <div id="authSection" style="max-width: 480px; margin: 0 auto;">
+      <div id="loginBox" class="panel-box">
+        <h3 style="text-align: center;">تسجيل الدخول — ELITE</h3>
+        <form onsubmit="handleLogin(event)">
+          <label>رقم الهاتف</label>
+          <input type="text" id="inPhone" inputmode="tel" required>
 
-        <label>كلمة المرور</label>
-        <input type="password" id="inPass" autocomplete="current-password" required>
+          <label>كلمة المرور</label>
+          <input type="password" id="inPass" required>
 
-        <button type="submit" class="btn btn-gold">دخول</button>
-      </form>
+          <button type="submit" class="btn btn-gold">دخول</button>
+        </form>
+
+        <div style="display: flex; gap: 10px; margin-top: 14px;">
+          <button type="button" class="btn btn-purple" style="margin-top:0; font-size:16px;" onclick="switchAuthTab('register')">إنشاء حساب</button>
+          <button type="button" class="btn btn-sm" style="flex:1; background: rgba(212,175,55,0.12); border: 1px solid var(--gold); color: var(--gold);" onclick="switchAuthTab('reset')">إعادة تعيين كلمة المرور</button>
+        </div>
+      </div>
+
+      <div id="registerBox" class="panel-box hidden">
+        <h3 style="text-align: center;">إنشاء حساب جديد</h3>
+        <form onsubmit="handleRegister(event)">
+          <label>الاسم</label>
+          <input type="text" id="regName" required>
+
+          <label>رقم الهاتف</label>
+          <input type="text" id="regPhone" inputmode="tel" required>
+
+          <label>كلمة المرور</label>
+          <input type="password" id="regPass" required>
+
+          <button type="submit" class="btn btn-purple">إنشاء الحساب</button>
+        </form>
+        <button type="button" class="btn btn-sm" style="margin-top:12px; width:100%; background:transparent; border:1px solid var(--border-subtle); color:var(--text-muted);" onclick="switchAuthTab('login')">العودة لتسجيل الدخول</button>
+      </div>
+
+      <div id="resetBox" class="panel-box hidden">
+        <h3 style="text-align: center;">إعادة تعيين كلمة المرور</h3>
+        <form onsubmit="handleResetPassword(event)">
+          <label>الاسم المسجل</label>
+          <input type="text" id="rstName" required>
+
+          <label>رقم الهاتف المسجل</label>
+          <input type="text" id="rstPhone" inputmode="tel" required>
+
+          <label>كلمة المرور الجديدة</label>
+          <input type="password" id="rstNewPass" required>
+
+          <button type="submit" class="btn btn-gold">تحديث كلمة المرور</button>
+        </form>
+        <button type="button" class="btn btn-sm" style="margin-top:12px; width:100%; background:transparent; border:1px solid var(--border-subtle); color:var(--text-muted);" onclick="switchAuthTab('login')">العودة لتسجيل الدخول</button>
+      </div>
     </div>
 
     <div id="profileBox" class="panel-box hidden" style="max-width: 540px; margin: 0 auto;">
@@ -76,22 +117,27 @@
     </div>
 
     <script>
+      function switchAuthTab(tab) {
+        document.getElementById("loginBox").classList.toggle("hidden", tab !== "login");
+        document.getElementById("registerBox").classList.toggle("hidden", tab !== "register");
+        document.getElementById("resetBox").classList.toggle("hidden", tab !== "reset");
+      }
+
       function initPageLogic() {
         const user = getCurrentUser();
         if (user) {
-          document.getElementById("loginBox").classList.add("hidden");
+          document.getElementById("authSection").classList.add("hidden");
           document.getElementById("profileBox").classList.remove("hidden");
           document.getElementById("editMyName").value = user.name;
           document.getElementById("editMyAvatar").value = user.avatar || "";
           document.getElementById("myProfileContent").innerHTML = `
             <p><strong>الاسم:</strong> ${user.name}</p>
             <p><strong>رقم الهاتف:</strong> ${user.phone}</p>
-            <p><strong>الرتبة:</strong> ${RANK_NAMES[user.rankLevel] || "عضو"}</p>
+            <p><strong>الرتبة:</strong> ${getRankName(user)}</p>
             <p><strong>الرصيد:</strong> ${user.balance || 0}</p>
-            <p><strong>مسؤول عن الحساب:</strong> ${user.isAccountOfficer ? "نعم" : "لا"}</p>
           `;
         } else {
-          document.getElementById("loginBox").classList.remove("hidden");
+          document.getElementById("authSection").classList.remove("hidden");
           document.getElementById("profileBox").classList.add("hidden");
         }
       }
@@ -112,10 +158,59 @@
           showToast("بيانات الدخول غير صحيحة.");
           return;
         }
+        if (found.banned) {
+          showToast("هذا الحساب محظور من الإدارة.");
+          return;
+        }
 
         localStorage.setItem("elite_current_phone", found.phone);
         showToast("تم تسجيل الدخول.");
         setTimeout(() => { window.location.href = "index.html"; }, 350);
+      }
+
+      function handleRegister(e) {
+        e.preventDefault();
+        const name = document.getElementById("regName").value.trim();
+        const phone = normalizePhone(document.getElementById("regPhone").value);
+        const pass = document.getElementById("regPass").value.trim();
+
+        const users = getUsers();
+        if (users.some(u => normalizePhone(u.phone) === phone)) {
+          showToast("رقم الهاتف مسجل مسبقاً.");
+          return;
+        }
+        users.push({
+          name,
+          phone,
+          pass,
+          rankId: "member",
+          mods: { newspaper: false, admin: false, hisba: false, bank: false },
+          banned: false,
+          balance: 0
+        });
+        saveUsers(users);
+        localStorage.setItem("elite_current_phone", phone);
+        showToast("تم إنشاء الحساب وتسجيل الدخول.");
+        setTimeout(() => { window.location.href = "index.html"; }, 400);
+      }
+
+      function handleResetPassword(e) {
+        e.preventDefault();
+        const name = document.getElementById("rstName").value.trim();
+        const phone = normalizePhone(document.getElementById("rstPhone").value);
+        const newPass = document.getElementById("rstNewPass").value.trim();
+
+        const users = getUsers();
+        const idx = users.findIndex(u => normalizePhone(u.phone) === phone && u.name.trim() === name);
+        if (idx === -1) {
+          showToast("الاسم أو رقم الهاتف غير مطابق للسجلات.");
+          return;
+        }
+        users[idx].pass = newPass;
+        saveUsers(users);
+        e.target.reset();
+        showToast("تمت إعادة تعيين كلمة المرور بنجاح.");
+        switchAuthTab("login");
       }
 
       function updateMyProfile(e) {

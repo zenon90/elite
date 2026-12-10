@@ -48,7 +48,32 @@
     </div>
 
     <div class="panel-box">
-      <h3>تسجيل حساب بالرقم وكلمة المرور</h3>
+      <h3>إضافة وتعديل معلومات الإمبراطور ونائب الإمبراطور</h3>
+      <form onsubmit="saveLeaderData(event)">
+        <label>المنصب</label>
+        <select id="leaderRoleSelect" onchange="loadLeaderForm()">
+          <option value="emperor">الإمبراطور</option>
+          <option value="deputy">نائب الإمبراطور</option>
+        </select>
+
+        <label>الاسم</label>
+        <input type="text" id="leaderNameInput" required>
+
+        <label>رابط الصورة المصغرة للبطاقة</label>
+        <input type="text" id="leaderThumbInput">
+
+        <label>رابط صورة التصميم الكامل</label>
+        <input type="text" id="leaderFullInput">
+
+        <label>الوصف</label>
+        <textarea id="leaderDescInput" rows="3" required></textarea>
+
+        <button type="submit" class="btn btn-gold">حفظ بيانات المنصب</button>
+      </form>
+    </div>
+
+    <div class="panel-box">
+      <h3>تسجيل حساب جديد</h3>
       <form onsubmit="devRegisterUser(event)">
         <label>الاسم</label>
         <input type="text" id="devName" required>
@@ -60,64 +85,93 @@
         <input type="text" id="devPass" required>
 
         <label>الرتبة</label>
-        <select id="devRank">
-          <option value="0">عضو عادي</option>
-          <option value="1">عضو مميز</option>
-          <option value="2">مشرف</option>
-          <option value="3">حامل بيرق</option>
-          <option value="4">قائد فرقة</option>
-          <option value="5">نائب الإمبراطور</option>
-          <option value="6">الإمبراطور</option>
-          <option value="7">مطور النظام</option>
-        </select>
+        <select id="devRankSelect"></select>
 
         <button type="submit" class="btn btn-purple">تسجيل الحساب</button>
       </form>
     </div>
 
     <div class="panel-box">
-      <h3>تعديل بيانات حساب مسجل</h3>
-      <form onsubmit="devUpdateUser(event)">
-        <label>رقم الهاتف المسجل</label>
-        <input type="text" id="editPhone" required>
+      <h3>الحسابات المسجلة (إزالة حساب)</h3>
+      <div id="devUsersContainer"></div>
+    </div>
 
-        <label>كلمة المرور الجديدة</label>
-        <input type="text" id="editPass" required>
+    <div class="panel-box">
+      <h3>ربط البوت</h3>
+      <form onsubmit="saveBotConfig(event)">
+        <label>رابط استضافة البوت أو Webhook</label>
+        <input type="url" id="botUrlInput" required>
 
-        <label>الرتبة الجديدة</label>
-        <select id="editRank">
-          <option value="0">عضو عادي</option>
-          <option value="1">عضو مميز</option>
-          <option value="2">مشرف</option>
-          <option value="3">حامل بيرق</option>
-          <option value="4">قائد فرقة</option>
-          <option value="5">نائب الإمبراطور</option>
-          <option value="6">الإمبراطور</option>
-          <option value="7">مطور النظام</option>
+        <label>رمز الربط (Token / Pairing Key)</label>
+        <input type="text" id="botTokenInput" required>
+
+        <label>حالة الربط</label>
+        <select id="botStatusSelect">
+          <option value="connected">متصل ومفعل</option>
+          <option value="disconnected">متوقف</option>
         </select>
 
-        <button type="submit" class="btn btn-gold">حفظ التعديلات</button>
+        <button type="submit" class="btn btn-purple">حفظ إعدادات ربط البوت</button>
       </form>
     </div>
 
     <div class="panel-box">
-      <h3>جميع الحسابات في النظام</h3>
-      <div id="devUsersContainer"></div>
+      <h3>كشف المؤبدات</h3>
+      <form onsubmit="addLifeBan(event)" style="margin-bottom: 14px;">
+        <label>اسم المطرود</label>
+        <input type="text" id="lbName" required>
+        <label>الرقم أو المعرف</label>
+        <input type="text" id="lbId" required>
+        <label>السبب</label>
+        <textarea id="lbReason" rows="2" required></textarea>
+        <button type="submit" class="btn btn-danger">إضافة إلى كشف المؤبدات</button>
+      </form>
+      <div id="devBansList"></div>
     </div>
 
     <script>
       function initPageLogic() {
+        const sel = document.getElementById("devRankSelect");
+        sel.innerHTML = ALL_RANKS.map(r => `<option value="${r.id}">${r.name}</option>`).join("");
+        loadLeaderForm();
+        loadBotForm();
         renderDevUsers();
+        renderDevBans();
       }
+
+      function loadLeaderForm() {
+        const role = document.getElementById("leaderRoleSelect").value;
+        const leaders = JSON.parse(localStorage.getItem("elite_leaders") || "{}");
+        const data = leaders[role] || {};
+        document.getElementById("leaderNameInput").value = data.name || "";
+        document.getElementById("leaderThumbInput").value = data.thumb || "";
+        document.getElementById("leaderFullInput").value = data.fullImg || "";
+        document.getElementById("leaderDescInput").value = data.desc || "";
+      }
+
+      function saveLeaderData(e) {
+        e.preventDefault();
+        const role = document.getElementById("leaderRoleSelect").value;
+        const leaders = JSON.parse(localStorage.getItem("elite_leaders") || "{}");
+        leaders[role] = {
+          name: document.getElementById("leaderNameInput").value.trim(),
+          thumb: document.getElementById("leaderThumbInput").value.trim(),
+          fullImg: document.getElementById("leaderFullInput").value.trim(),
+          desc: document.getElementById("leaderDescInput").value.trim()
+        };
+        localStorage.setItem("elite_leaders", JSON.stringify(leaders));
+        showToast("تم حفظ البيانات.");
+      }
+
       function devRegisterUser(e) {
         e.preventDefault();
         const name = document.getElementById("devName").value.trim();
-        const phone = document.getElementById("devPhone").value.trim();
+        const phone = normalizePhone(document.getElementById("devPhone").value);
         const pass = document.getElementById("devPass").value.trim();
-        const rankLevel = Number(document.getElementById("devRank").value);
+        const rankId = document.getElementById("devRankSelect").value;
 
         const users = getUsers();
-        if (users.some(u => u.phone === phone)) {
+        if (users.some(u => normalizePhone(u.phone) === phone)) {
           showToast("رقم الهاتف مسجل مسبقاً.");
           return;
         }
@@ -125,8 +179,9 @@
           name,
           phone,
           pass,
-          rankLevel,
-          isAccountOfficer: false,
+          rankId,
+          mods: { newspaper: false, admin: false, hisba: false, bank: false },
+          banned: false,
           balance: 0
         });
         saveUsers(users);
@@ -134,43 +189,85 @@
         showToast("تم تسجيل الحساب.");
         renderDevUsers();
       }
-      function devUpdateUser(e) {
-        e.preventDefault();
-        const phone = document.getElementById("editPhone").value.trim();
-        const pass = document.getElementById("editPass").value.trim();
-        const rankLevel = Number(document.getElementById("editRank").value);
 
-        const users = getUsers();
-        const idx = users.findIndex(u => u.phone === phone);
-        if (idx === -1) {
-          showToast("الحساب غير موجود.");
-          return;
-        }
-        users[idx].pass = pass;
-        users[idx].rankLevel = rankLevel;
-        saveUsers(users);
-        e.target.reset();
-        showToast("تم تعديل بيانات الحساب.");
-        renderDevUsers();
-      }
       function devDeleteUser(phone) {
-        if (phone === "201117092028") {
-          showToast("لا يمكن حذف حساب المطور.");
+        if (normalizePhone(phone) === "201117092028") {
+          showToast("لا يمكن إزالة حساب المطور الأساسي.");
           return;
         }
-        saveUsers(getUsers().filter(u => u.phone !== phone));
-        showToast("تم حذف الحساب.");
+        if (!confirmDelete("هذا الحساب")) return;
+        saveUsers(getUsers().filter(u => normalizePhone(u.phone) !== normalizePhone(phone)));
+        showToast("تمت إزالة الحساب.");
         renderDevUsers();
       }
+
       function renderDevUsers() {
         const users = getUsers();
         document.getElementById("devUsersContainer").innerHTML = users.map(u => `
           <div class="list-row">
             <div>
-              <strong>${u.name}</strong> — الرقم: ${u.phone} — كلمة المرور: ${u.pass}
-              <br><small style="color: var(--gold);">${RANK_NAMES[u.rankLevel] || "عضو"}</small>
+              <strong>${u.name}</strong> — ${u.phone} — كلمة المرور: ${u.pass}
+              <br><small style="color: var(--gold);">${getRankName(u)}</small>
             </div>
-            <button class="btn btn-danger btn-sm" onclick="devDeleteUser('${u.phone}')">حذف</button>
+            <button class="btn btn-danger btn-sm" onclick="devDeleteUser('${u.phone}')">إزالة</button>
+          </div>
+        `).join("");
+      }
+
+      function loadBotForm() {
+        const bot = JSON.parse(localStorage.getItem("elite_bot_config") || "{}");
+        document.getElementById("botUrlInput").value = bot.url || "";
+        document.getElementById("botTokenInput").value = bot.token || "";
+        document.getElementById("botStatusSelect").value = bot.status || "disconnected";
+      }
+
+      function saveBotConfig(e) {
+        e.preventDefault();
+        localStorage.setItem("elite_bot_config", JSON.stringify({
+          url: document.getElementById("botUrlInput").value.trim(),
+          token: document.getElementById("botTokenInput").value.trim(),
+          status: document.getElementById("botStatusSelect").value
+        }));
+        showToast("تم حفظ إعدادات ربط البوت.");
+      }
+
+      function addLifeBan(e) {
+        e.preventDefault();
+        const bans = JSON.parse(localStorage.getItem("elite_bans") || "[]");
+        bans.unshift({
+          id: Date.now(),
+          name: document.getElementById("lbName").value.trim(),
+          targetId: document.getElementById("lbId").value.trim(),
+          reason: document.getElementById("lbReason").value.trim()
+        });
+        localStorage.setItem("elite_bans", JSON.stringify(bans));
+        e.target.reset();
+        showToast("تمت الإضافة إلى كشف المؤبدات.");
+        renderDevBans();
+      }
+
+      function removeLifeBan(id) {
+        if (!confirmDelete("هذا السجل من كشف المؤبدات")) return;
+        const bans = JSON.parse(localStorage.getItem("elite_bans") || "[]").filter(b => b.id !== id);
+        localStorage.setItem("elite_bans", JSON.stringify(bans));
+        showToast("تم الحذف من كشف المؤبدات.");
+        renderDevBans();
+      }
+
+      function renderDevBans() {
+        const bans = JSON.parse(localStorage.getItem("elite_bans") || "[]");
+        const container = document.getElementById("devBansList");
+        if (bans.length === 0) {
+          container.innerHTML = '<p class="empty-state">لا توجد سجلات في كشف المؤبدات.</p>';
+          return;
+        }
+        container.innerHTML = bans.map(b => `
+          <div class="list-row">
+            <div>
+              <strong>${b.name}</strong> (${b.targetId})
+              <br><small style="color: var(--text-muted);">${b.reason}</small>
+            </div>
+            <button class="btn btn-danger btn-sm" onclick="removeLifeBan(${b.id})">حذف</button>
           </div>
         `).join("");
       }

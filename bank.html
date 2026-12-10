@@ -11,7 +11,7 @@
 
   <header class="topbar">
     <a href="account.html" class="topbar-avatar" title="الحساب">
-      <img id="navAvatar" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%23161026' stroke='%23d4af37' stroke-width='4'/%3E%3Ccircle cx='50' cy='38' r='16' fill='%239333ea'/%3E%3Cpath d='M22 82 C22 62, 78 62, 78 82' fill='%239333ea'/%3E%3C/svg%3E" alt="الصورة الشخصية">
+      <img id="navAvatar" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%23161026' stroke='%23d4af37' stroke-width='4'/%3E%3Ccircle cx='50' cy='38' r='16' fill='%239333ea'/%3E%3Cpath d='M22 82 C22 62, 78 62, 78 82' fill='%239333ea'/%3E%3C/svg%3E" alt="الحساب">
     </a>
 
     <a href="index.html" class="topbar-title">ELITE</a>
@@ -47,7 +47,7 @@
       <h2>بنك إيليت</h2>
     </div>
 
-    <div id="officerBankPanel" class="panel-box hidden">
+    <div id="bankModPanel" class="panel-box hidden">
       <h3>إدارة أرصدة الأعضاء</h3>
       <form onsubmit="updateBalance(event)">
         <label>رقم هاتف العضو</label>
@@ -63,17 +63,17 @@
     <script>
       function initPageLogic() {
         const user = getCurrentUser();
-        if (user && (user.isAccountOfficer || Number(user.rankLevel) >= 5)) {
-          document.getElementById("officerBankPanel").classList.remove("hidden");
+        if (hasMod(user, "bank") || hasMod(user, "hisba")) {
+          document.getElementById("bankModPanel").classList.remove("hidden");
         }
         renderBank();
       }
       function updateBalance(e) {
         e.preventDefault();
-        const phone = document.getElementById("bPhone").value.trim();
+        const phone = normalizePhone(document.getElementById("bPhone").value);
         const amt = Number(document.getElementById("bAmount").value);
         const users = getUsers();
-        const idx = users.findIndex(u => u.phone === phone);
+        const idx = users.findIndex(u => normalizePhone(u.phone) === phone);
         if (idx === -1) {
           showToast("رقم الهاتف غير مسجل.");
           return;
@@ -91,14 +91,19 @@
           grid.innerHTML = '<p class="empty-state" style="grid-column: 1/-1;">لا توجد حسابات مسجلة في البنك.</p>';
           return;
         }
-        grid.innerHTML = users.map(u => `
-          <div class="card">
-            <h3>${u.name}</h3>
-            <p>${RANK_NAMES[u.rankLevel] || "عضو"}</p>
-            <p style="color: var(--gold); font-weight: bold; margin-top: 6px;">الرصيد: ${u.balance || 0}</p>
-            ${u.isAccountOfficer ? '<span class="rank-tag" style="margin-top:8px;">مسؤول عن الحساب</span>' : ''}
-          </div>
-        `).join("");
+        grid.innerHTML = users.map(u => {
+          const badges = [];
+          if (u.mods && u.mods.bank) badges.push("مشرف بنك");
+          if (u.mods && u.mods.hisba) badges.push("مشرف حسبة");
+          return `
+            <div class="card">
+              <h3>${u.name}</h3>
+              <p>${getRankName(u)}</p>
+              <p style="color: var(--gold); font-weight: bold; margin-top: 6px;">الرصيد: ${u.balance || 0}</p>
+              ${badges.length ? `<span class="rank-tag" style="margin-top:8px;">${badges.join(" • ")}</span>` : ""}
+            </div>
+          `;
+        }).join("");
       }
     </script>
   </main>

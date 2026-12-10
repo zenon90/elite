@@ -11,7 +11,7 @@
 
   <header class="topbar">
     <a href="account.html" class="topbar-avatar" title="الحساب">
-      <img id="navAvatar" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%23161026' stroke='%23d4af37' stroke-width='4'/%3E%3Ccircle cx='50' cy='38' r='16' fill='%239333ea'/%3E%3Cpath d='M22 82 C22 62, 78 62, 78 82' fill='%239333ea'/%3E%3C/svg%3E" alt="الصورة الشخصية">
+      <img id="navAvatar" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%23161026' stroke='%23d4af37' stroke-width='4'/%3E%3Ccircle cx='50' cy='38' r='16' fill='%239333ea'/%3E%3Cpath d='M22 82 C22 62, 78 62, 78 82' fill='%239333ea'/%3E%3C/svg%3E" alt="الحساب">
     </a>
 
     <a href="index.html" class="topbar-title">ELITE</a>
@@ -66,7 +66,7 @@
     <script>
       function initPageLogic() {
         const user = getCurrentUser();
-        if (user && Number(user.rankLevel) >= 5) {
+        if (canManageEmpire(user)) {
           document.getElementById("addBanBtn").classList.remove("hidden");
         }
         renderBans();
@@ -77,9 +77,10 @@
       function saveNewBan(e) {
         e.preventDefault();
         const bans = JSON.parse(localStorage.getItem("elite_bans") || "[]");
-        bans.push({
+        bans.unshift({
+          id: Date.now(),
           name: document.getElementById("banName").value.trim(),
-          id: document.getElementById("banId").value.trim(),
+          targetId: document.getElementById("banId").value.trim(),
           reason: document.getElementById("banReason").value.trim()
         });
         localStorage.setItem("elite_bans", JSON.stringify(bans));
@@ -88,7 +89,15 @@
         showToast("تم تسجيل الطرد.");
         renderBans();
       }
+      function deleteBan(id) {
+        if (!confirmDelete("هذا السجل من المطرودين مدى الحياة")) return;
+        const bans = JSON.parse(localStorage.getItem("elite_bans") || "[]").filter(b => b.id !== id);
+        localStorage.setItem("elite_bans", JSON.stringify(bans));
+        showToast("تم حذف السجل.");
+        renderBans();
+      }
       function renderBans() {
+        const canEdit = canManageEmpire(getCurrentUser());
         const bans = JSON.parse(localStorage.getItem("elite_bans") || "[]");
         const grid = document.getElementById("bansGrid");
         if (bans.length === 0) {
@@ -97,8 +106,11 @@
         }
         grid.innerHTML = bans.map(b => `
           <div class="card">
-            <h3>${b.name}</h3>
-            <p style="color: var(--text-main); margin-bottom: 4px;">${b.id}</p>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <h3 style="margin-bottom:0;">${b.name}</h3>
+              ${canEdit ? `<button class="btn btn-danger btn-sm" onclick="deleteBan(${b.id})">حذف</button>` : ""}
+            </div>
+            <p style="color: var(--text-main); margin: 6px 0;">${b.targetId || b.id}</p>
             <p>${b.reason}</p>
           </div>
         `).join("");

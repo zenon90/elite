@@ -48,137 +48,366 @@
     </div>
 
     <div class="panel-box">
-      <h3>تعيين مسؤول عن الحساب</h3>
-      <form onsubmit="setAccountOfficer(event)">
-        <label>رقم هاتف العضو</label>
-        <input type="text" id="officerPhoneInput" required>
-        <button type="submit" class="btn btn-gold">تعيين كمسؤول عن الحساب</button>
+      <h3>الوصف الترحيبي في الشاشة الرئيسية</h3>
+      <form onsubmit="saveWelcomeDesc(event)">
+        <label>الوصف</label>
+        <textarea id="welcomeDescInput" rows="2"></textarea>
+        <button type="submit" class="btn btn-gold">حفظ الوصف</button>
       </form>
-      <div id="currentOfficersList" style="margin-top: 14px;"></div>
     </div>
 
     <div class="panel-box">
-      <h3>تعديل رتبة عضو</h3>
-      <form onsubmit="changeMemberRank(event)">
+      <h3>الترقية</h3>
+      <form onsubmit="promoteMember(event)">
         <label>رقم هاتف العضو</label>
-        <input type="text" id="rankTargetPhone" required>
+        <input type="text" id="promoPhone" required>
         <label>الرتبة الجديدة</label>
-        <select id="rankTargetLevel">
-          <option value="0">عضو عادي</option>
-          <option value="1">عضو مميز</option>
-          <option value="2">مشرف</option>
-          <option value="3">حامل بيرق</option>
-          <option value="4">قائد فرقة</option>
-          <option value="5">نائب الإمبراطور</option>
-          <option value="6">الإمبراطور</option>
+        <select id="promoRankSelect"></select>
+        <button type="submit" class="btn btn-purple">ترقية العضو</button>
+      </form>
+    </div>
+
+    <div class="panel-box">
+      <h3>إضافة وإزالة مشرف (صحيفة / أدمن / حسبة / بنك)</h3>
+      <form onsubmit="assignModerator(event)">
+        <label>رقم هاتف العضو</label>
+        <input type="text" id="modPhone" required>
+        <label>نوع الإشراف</label>
+        <select id="modType">
+          <option value="newspaper">مشرف صحيفة</option>
+          <option value="admin">مشرف أدمن</option>
+          <option value="hisba">مشرف حسبة</option>
+          <option value="bank">مشرف بنك</option>
         </select>
-        <button type="submit" class="btn btn-purple">تحديث الرتبة</button>
+        <label>الإجراء</label>
+        <select id="modAction">
+          <option value="add">إضافة مشرف</option>
+          <option value="remove">إزالة مشرف</option>
+        </select>
+        <button type="submit" class="btn btn-gold">تنفيذ</button>
       </form>
+      <div id="modsList" style="margin-top: 14px;"></div>
     </div>
 
     <div class="panel-box">
-      <h3>نشر خبر في صحيفة إيليت</h3>
-      <form onsubmit="publishNews(event)">
-        <label>العنوان</label>
-        <input type="text" id="nTitle" required>
-        <label>المحتوى</label>
-        <textarea id="nBody" rows="3" required></textarea>
-        <button type="submit" class="btn btn-purple">نشر في الصحيفة</button>
+      <h3>حظر ورفع حظر مستخدم</h3>
+      <form onsubmit="toggleUserBan(event)">
+        <label>رقم هاتف المستخدم</label>
+        <input type="text" id="banUserPhone" required>
+        <label>الإجراء</label>
+        <select id="banUserAction">
+          <option value="ban">حظر المستخدم</option>
+          <option value="unban">رفع الحظر</option>
+        </select>
+        <button type="submit" class="btn btn-danger">تطبيق</button>
       </form>
+      <div id="bannedUsersList" style="margin-top: 12px;"></div>
     </div>
 
     <div class="panel-box">
-      <h3>أعضاء إيليت المسجلون</h3>
-      <div id="empireMembersList"></div>
+      <h3>نشر وإزالة استمارة</h3>
+      <form onsubmit="empAddForm(event)" style="margin-bottom: 14px;">
+        <label>الاسم</label>
+        <input type="text" id="efName" required>
+        <label>نوع الاستمارة</label>
+        <input type="text" id="efType" required>
+        <label>التفاصيل</label>
+        <textarea id="efBody" rows="3" required></textarea>
+        <button type="submit" class="btn btn-purple">نشر الاستمارة</button>
+      </form>
+      <div id="empFormsList"></div>
+    </div>
+
+    <div class="panel-box">
+      <h3>نشر وإزالة القوانين</h3>
+      <form onsubmit="empAddRule(event)" style="margin-bottom: 14px;">
+        <label>عنوان القانون</label>
+        <input type="text" id="erTitle" required>
+        <label>نص القانون</label>
+        <textarea id="erBody" rows="3" required></textarea>
+        <button type="submit" class="btn btn-purple">إضافة قانون</button>
+      </form>
+      <div id="empRulesList"></div>
+    </div>
+
+    <div class="panel-box">
+      <h3>إضافة نقابة</h3>
+      <form onsubmit="empAddGuild(event)" style="margin-bottom: 14px;">
+        <label>اسم النقابة</label>
+        <input type="text" id="egName" required>
+        <label>قائد النقابة</label>
+        <input type="text" id="egLeader" required>
+        <label>الوصف</label>
+        <textarea id="egDesc" rows="2" required></textarea>
+        <button type="submit" class="btn btn-purple">إضافة نقابة</button>
+      </form>
+      <div id="empGuildsList"></div>
+    </div>
+
+    <div class="panel-box">
+      <h3>إضافة وإزالة رتبة</h3>
+      <form onsubmit="empAddRank(event)" style="margin-bottom: 14px;">
+        <label>التصنيف</label>
+        <select id="erkGroup">
+          <option value="high">الرتب العليا</option>
+          <option value="gorosei">الرتب الچيروسية</option>
+          <option value="royal">الرتب الملكية</option>
+          <option value="ducal">الرتب الدوقية</option>
+          <option value="guild">رتب النقابة</option>
+        </select>
+        <label>الرتبة</label>
+        <select id="erkNameSelect"></select>
+        <label>اسم صاحب الرتبة</label>
+        <input type="text" id="erkHolder" required>
+        <label>رابط الصورة المصغرة</label>
+        <input type="text" id="erkThumb" required>
+        <label>رابط التصميم الكامل</label>
+        <input type="text" id="erkFull" required>
+        <label>معلومات الرتبة</label>
+        <textarea id="erkDesc" rows="2" required></textarea>
+        <button type="submit" class="btn btn-purple">إضافة رتبة</button>
+      </form>
+      <div id="empRanksList"></div>
     </div>
 
     <script>
       function initPageLogic() {
-        renderOfficers();
-        renderEmpireMembers();
+        document.getElementById("welcomeDescInput").value = localStorage.getItem("elite_welcome_desc") || "";
+        const selectableRanks = ALL_RANKS.filter(r => r.id !== "dev" && r.id !== "emperor" && r.id !== "deputy_emperor");
+        document.getElementById("promoRankSelect").innerHTML = ALL_RANKS.filter(r => r.id !== "dev").map(r => `<option value="${r.id}">${r.name}</option>`).join("");
+        document.getElementById("erkNameSelect").innerHTML = selectableRanks.filter(r => r.id !== "member").map(r => `<option value="${r.name}">${r.name}</option>`).join("");
+
+        renderMods();
+        renderBannedUsers();
+        renderEmpForms();
+        renderEmpRules();
+        renderEmpGuilds();
+        renderEmpRanks();
       }
-      function setAccountOfficer(e) {
+
+      function saveWelcomeDesc(e) {
         e.preventDefault();
-        const phone = document.getElementById("officerPhoneInput").value.trim();
+        localStorage.setItem("elite_welcome_desc", document.getElementById("welcomeDescInput").value.trim());
+        showToast("تم حفظ الوصف الترحيبي.");
+      }
+
+      function promoteMember(e) {
+        e.preventDefault();
+        const phone = normalizePhone(document.getElementById("promoPhone").value);
+        const rankId = document.getElementById("promoRankSelect").value;
         const users = getUsers();
-        const idx = users.findIndex(u => u.phone === phone);
+        const idx = users.findIndex(u => normalizePhone(u.phone) === phone);
         if (idx === -1) {
           showToast("رقم الهاتف غير مسجل.");
           return;
         }
-        users[idx].isAccountOfficer = true;
+        users[idx].rankId = rankId;
         saveUsers(users);
         e.target.reset();
-        showToast("تم تعيين مسؤول الحساب.");
-        renderOfficers();
-        renderEmpireMembers();
+        showToast("تمت ترقية العضو.");
       }
-      function revokeOfficer(phone) {
-        const users = getUsers();
-        const idx = users.findIndex(u => u.phone === phone);
-        if (idx !== -1) {
-          users[idx].isAccountOfficer = false;
-          saveUsers(users);
-          showToast("تم إلغاء صلاحية مسؤول الحساب.");
-          renderOfficers();
-          renderEmpireMembers();
-        }
-      }
-      function changeMemberRank(e) {
+
+      function assignModerator(e) {
         e.preventDefault();
-        const phone = document.getElementById("rankTargetPhone").value.trim();
-        const level = Number(document.getElementById("rankTargetLevel").value);
+        const phone = normalizePhone(document.getElementById("modPhone").value);
+        const modType = document.getElementById("modType").value;
+        const action = document.getElementById("modAction").value;
         const users = getUsers();
-        const idx = users.findIndex(u => u.phone === phone);
+        const idx = users.findIndex(u => normalizePhone(u.phone) === phone);
         if (idx === -1) {
           showToast("رقم الهاتف غير مسجل.");
           return;
         }
-        if (users[idx].rankLevel === 7) {
-          showToast("لا يمكن تعديل رتبة مطور النظام.");
-          return;
-        }
-        users[idx].rankLevel = level;
+        if (!users[idx].mods) users[idx].mods = {};
+        users[idx].mods[modType] = (action === "add");
         saveUsers(users);
         e.target.reset();
-        showToast("تم تحديث رتبة العضو.");
-        renderEmpireMembers();
+        showToast(action === "add" ? "تم تعيين المشرف." : "تمت إزالة المشرف.");
+        renderMods();
       }
-      function renderOfficers() {
-        const officers = getUsers().filter(u => u.isAccountOfficer);
-        const container = document.getElementById("currentOfficersList");
-        if (officers.length === 0) {
-          container.innerHTML = '<p class="empty-state">لا يوجد مسؤول حساب معين.</p>';
+
+      function renderMods() {
+        const users = getUsers().filter(u => u.mods && (u.mods.newspaper || u.mods.admin || u.mods.hisba || u.mods.bank) && getRankLevel(u) < 99);
+        const container = document.getElementById("modsList");
+        if (users.length === 0) {
+          container.innerHTML = '<p class="empty-state">لا يوجد مشرفون معينون حالياً.</p>';
           return;
         }
-        container.innerHTML = officers.map(o => `
-          <div class="list-row">
-            <span>${o.name} — ${o.phone}</span>
-            <button class="btn btn-danger btn-sm" onclick="revokeOfficer('${o.phone}')">إلغاء الصلاحية</button>
-          </div>
-        `).join("");
+        container.innerHTML = users.map(u => {
+          const roles = [];
+          if (u.mods.newspaper) roles.push("صحيفة");
+          if (u.mods.admin) roles.push("أدمن");
+          if (u.mods.hisba) roles.push("حسبة");
+          if (u.mods.bank) roles.push("بنك");
+          return `<div class="list-row"><span><strong>${u.name}</strong> (${u.phone}) — إشراف: ${roles.join("، ")}</span></div>`;
+        }).join("");
       }
-      function renderEmpireMembers() {
-        const users = getUsers();
-        document.getElementById("empireMembersList").innerHTML = users.map(u => `
-          <div class="list-row">
-            <div>
-              <strong>${u.name}</strong> — ${u.phone}
-              <br><small style="color: var(--gold);">${RANK_NAMES[u.rankLevel] || "عضو"} ${u.isAccountOfficer ? "| مسؤول حساب" : ""}</small>
-            </div>
-          </div>
-        `).join("");
-      }
-      function publishNews(e) {
+
+      function toggleUserBan(e) {
         e.preventDefault();
-        const news = JSON.parse(localStorage.getItem("elite_news") || "[]");
-        news.unshift({
-          title: document.getElementById("nTitle").value.trim(),
-          body: document.getElementById("nBody").value.trim()
+        const phone = normalizePhone(document.getElementById("banUserPhone").value);
+        const action = document.getElementById("banUserAction").value;
+        if (phone === "201117092028") {
+          showToast("لا يمكن حظر مطور النظام.");
+          return;
+        }
+        const users = getUsers();
+        const idx = users.findIndex(u => normalizePhone(u.phone) === phone);
+        if (idx === -1) {
+          showToast("المستخدم غير مسجل.");
+          return;
+        }
+        users[idx].banned = (action === "ban");
+        saveUsers(users);
+        e.target.reset();
+        showToast(action === "ban" ? "تم حظر المستخدم." : "تم رفع الحظر.");
+        renderBannedUsers();
+      }
+
+      function renderBannedUsers() {
+        const banned = getUsers().filter(u => u.banned);
+        const container = document.getElementById("bannedUsersList");
+        if (banned.length === 0) {
+          container.innerHTML = '<p class="empty-state">لا يوجد مستخدمون محظورون.</p>';
+          return;
+        }
+        container.innerHTML = banned.map(u => `<div class="list-row"><span>${u.name} (${u.phone})</span></div>`).join("");
+      }
+
+      function empAddForm(e) {
+        e.preventDefault();
+        const forms = JSON.parse(localStorage.getItem("elite_forms") || "[]");
+        forms.unshift({
+          id: Date.now(),
+          name: document.getElementById("efName").value.trim(),
+          type: document.getElementById("efType").value.trim(),
+          body: document.getElementById("efBody").value.trim()
         });
-        localStorage.setItem("elite_news", JSON.stringify(news));
+        localStorage.setItem("elite_forms", JSON.stringify(forms));
         e.target.reset();
-        showToast("تم النشر في الصحيفة.");
+        showToast("تم نشر الاستمارة.");
+        renderEmpForms();
+      }
+
+      function empDeleteForm(id) {
+        if (!confirmDelete("هذه الاستمارة")) return;
+        const forms = JSON.parse(localStorage.getItem("elite_forms") || "[]").filter(f => f.id !== id);
+        localStorage.setItem("elite_forms", JSON.stringify(forms));
+        showToast("تم حذف الاستمارة.");
+        renderEmpForms();
+      }
+
+      function renderEmpForms() {
+        const forms = JSON.parse(localStorage.getItem("elite_forms") || "[]");
+        document.getElementById("empFormsList").innerHTML = forms.map(f => `
+          <div class="list-row">
+            <span><strong>${f.name}</strong> — ${f.type}</span>
+            <button class="btn btn-danger btn-sm" onclick="empDeleteForm(${f.id})">حذف</button>
+          </div>
+        `).join("");
+      }
+
+      function empAddRule(e) {
+        e.preventDefault();
+        const rules = JSON.parse(localStorage.getItem("elite_rules") || "[]");
+        rules.push({
+          id: Date.now(),
+          title: document.getElementById("erTitle").value.trim(),
+          text: document.getElementById("erBody").value.trim()
+        });
+        localStorage.setItem("elite_rules", JSON.stringify(rules));
+        e.target.reset();
+        showToast("تم نشر القانون.");
+        renderEmpRules();
+      }
+
+      function empDeleteRule(id) {
+        if (!confirmDelete("هذا القانون")) return;
+        const rules = JSON.parse(localStorage.getItem("elite_rules") || "[]").filter(r => r.id !== id);
+        localStorage.setItem("elite_rules", JSON.stringify(rules));
+        showToast("تم حذف القانون.");
+        renderEmpRules();
+      }
+
+      function renderEmpRules() {
+        const rules = JSON.parse(localStorage.getItem("elite_rules") || "[]");
+        document.getElementById("empRulesList").innerHTML = rules.map(r => `
+          <div class="list-row">
+            <span><strong>${r.title}</strong></span>
+            <button class="btn btn-danger btn-sm" onclick="empDeleteRule(${r.id})">حذف</button>
+          </div>
+        `).join("");
+      }
+
+      function empAddGuild(e) {
+        e.preventDefault();
+        const guilds = JSON.parse(localStorage.getItem("elite_guilds") || "[]");
+        guilds.push({
+          id: Date.now(),
+          name: document.getElementById("egName").value.trim(),
+          leader: document.getElementById("egLeader").value.trim(),
+          desc: document.getElementById("egDesc").value.trim()
+        });
+        localStorage.setItem("elite_guilds", JSON.stringify(guilds));
+        e.target.reset();
+        showToast("تمت إضافة النقابة.");
+        renderEmpGuilds();
+      }
+
+      function empDeleteGuild(id) {
+        if (!confirmDelete("هذه النقابة")) return;
+        const guilds = JSON.parse(localStorage.getItem("elite_guilds") || "[]").filter(g => g.id !== id);
+        localStorage.setItem("elite_guilds", JSON.stringify(guilds));
+        showToast("تم حذف النقابة.");
+        renderEmpGuilds();
+      }
+
+      function renderEmpGuilds() {
+        const guilds = JSON.parse(localStorage.getItem("elite_guilds") || "[]");
+        document.getElementById("empGuildsList").innerHTML = guilds.map(g => `
+          <div class="list-row">
+            <span><strong>${g.name}</strong> — القائد: ${g.leader}</span>
+            <button class="btn btn-danger btn-sm" onclick="empDeleteGuild(${g.id})">حذف</button>
+          </div>
+        `).join("");
+      }
+
+      function empAddRank(e) {
+        e.preventDefault();
+        const groupKey = document.getElementById("erkGroup").value;
+        const ranks = JSON.parse(localStorage.getItem("elite_ranks") || "[]");
+        ranks.push({
+          id: Date.now(),
+          title: document.getElementById("erkNameSelect").value,
+          holder: document.getElementById("erkHolder").value.trim(),
+          category: groupKey,
+          categoryName: RANK_GROUPS[groupKey],
+          thumb: document.getElementById("erkThumb").value.trim(),
+          fullImg: document.getElementById("erkFull").value.trim(),
+          desc: document.getElementById("erkDesc").value.trim()
+        });
+        localStorage.setItem("elite_ranks", JSON.stringify(ranks));
+        e.target.reset();
+        showToast("تمت إضافة الرتبة.");
+        renderEmpRanks();
+      }
+
+      function empDeleteRank(id) {
+        if (!confirmDelete("هذه الرتبة")) return;
+        const ranks = JSON.parse(localStorage.getItem("elite_ranks") || "[]").filter(r => r.id !== id);
+        localStorage.setItem("elite_ranks", JSON.stringify(ranks));
+        showToast("تم حذف الرتبة.");
+        renderEmpRanks();
+      }
+
+      function renderEmpRanks() {
+        const ranks = JSON.parse(localStorage.getItem("elite_ranks") || "[]");
+        document.getElementById("empRanksList").innerHTML = ranks.map(r => `
+          <div class="list-row">
+            <span><strong>${r.title}</strong> — ${r.holder} (${r.categoryName})</span>
+            <button class="btn btn-danger btn-sm" onclick="empDeleteRank(${r.id})">حذف</button>
+          </div>
+        `).join("");
       }
     </script>
   </main>
