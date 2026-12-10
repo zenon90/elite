@@ -11,7 +11,7 @@
 
   <header class="topbar">
     <a href="account.html" class="topbar-avatar" title="الحساب">
-      <img id="navAvatar" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%23161026' stroke='%23d4af37' stroke-width='4'/%3E%3Ccircle cx='50' cy='38' r='16' fill='%239333ea'/%3E%3Cpath d='M22 82 C22 62, 78 62, 78 82' fill='%239333ea'/%3E%3C/svg%3E" alt="الصورة الشخصية">
+      <img id="navAvatar" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%23161026' stroke='%23d4af37' stroke-width='4'/%3E%3Ccircle cx='50' cy='38' r='16' fill='%239333ea'/%3E%3Cpath d='M22 82 C22 62, 78 62, 78 82' fill='%239333ea'/%3E%3C/svg%3E" alt="الحساب">
     </a>
 
     <a href="index.html" class="topbar-title">ELITE</a>
@@ -58,19 +58,44 @@
     </div>
 
     <div class="panel-box">
-      <h3>نشر في صحيفة إيليت</h3>
+      <h3>تعديل رتبة عضو</h3>
+      <form onsubmit="changeMemberRank(event)">
+        <label>رقم هاتف العضو</label>
+        <input type="text" id="rankTargetPhone" required>
+        <label>الرتبة الجديدة</label>
+        <select id="rankTargetLevel">
+          <option value="0">عضو عادي</option>
+          <option value="1">عضو مميز</option>
+          <option value="2">مشرف</option>
+          <option value="3">حامل بيرق</option>
+          <option value="4">قائد فرقة</option>
+          <option value="5">نائب الإمبراطور</option>
+          <option value="6">الإمبراطور</option>
+        </select>
+        <button type="submit" class="btn btn-purple">تحديث الرتبة</button>
+      </form>
+    </div>
+
+    <div class="panel-box">
+      <h3>نشر خبر في صحيفة إيليت</h3>
       <form onsubmit="publishNews(event)">
         <label>العنوان</label>
         <input type="text" id="nTitle" required>
         <label>المحتوى</label>
         <textarea id="nBody" rows="3" required></textarea>
-        <button type="submit" class="btn btn-purple">نشر</button>
+        <button type="submit" class="btn btn-purple">نشر في الصحيفة</button>
       </form>
+    </div>
+
+    <div class="panel-box">
+      <h3>أعضاء إيليت المسجلون</h3>
+      <div id="empireMembersList"></div>
     </div>
 
     <script>
       function initPageLogic() {
         renderOfficers();
+        renderEmpireMembers();
       }
       function setAccountOfficer(e) {
         e.preventDefault();
@@ -84,8 +109,9 @@
         users[idx].isAccountOfficer = true;
         saveUsers(users);
         e.target.reset();
-        showToast("تم التعيين بنجاح.");
+        showToast("تم تعيين مسؤول الحساب.");
         renderOfficers();
+        renderEmpireMembers();
       }
       function revokeOfficer(phone) {
         const users = getUsers();
@@ -93,21 +119,53 @@
         if (idx !== -1) {
           users[idx].isAccountOfficer = false;
           saveUsers(users);
-          showToast("تم إلغاء الصلاحية.");
+          showToast("تم إلغاء صلاحية مسؤول الحساب.");
           renderOfficers();
+          renderEmpireMembers();
         }
+      }
+      function changeMemberRank(e) {
+        e.preventDefault();
+        const phone = document.getElementById("rankTargetPhone").value.trim();
+        const level = Number(document.getElementById("rankTargetLevel").value);
+        const users = getUsers();
+        const idx = users.findIndex(u => u.phone === phone);
+        if (idx === -1) {
+          showToast("رقم الهاتف غير مسجل.");
+          return;
+        }
+        if (users[idx].rankLevel === 7) {
+          showToast("لا يمكن تعديل رتبة مطور النظام.");
+          return;
+        }
+        users[idx].rankLevel = level;
+        saveUsers(users);
+        e.target.reset();
+        showToast("تم تحديث رتبة العضو.");
+        renderEmpireMembers();
       }
       function renderOfficers() {
         const officers = getUsers().filter(u => u.isAccountOfficer);
         const container = document.getElementById("currentOfficersList");
         if (officers.length === 0) {
-          container.innerHTML = '<p class="empty-state">لا يوجد مسؤول حساب معين حالياً.</p>';
+          container.innerHTML = '<p class="empty-state">لا يوجد مسؤول حساب معين.</p>';
           return;
         }
         container.innerHTML = officers.map(o => `
           <div class="list-row">
-            <span>${o.name} (${o.phone})</span>
-            <button class="btn btn-danger btn-sm" onclick="revokeOfficer('${o.phone}')">إلغاء</button>
+            <span>${o.name} — ${o.phone}</span>
+            <button class="btn btn-danger btn-sm" onclick="revokeOfficer('${o.phone}')">إلغاء الصلاحية</button>
+          </div>
+        `).join("");
+      }
+      function renderEmpireMembers() {
+        const users = getUsers();
+        document.getElementById("empireMembersList").innerHTML = users.map(u => `
+          <div class="list-row">
+            <div>
+              <strong>${u.name}</strong> — ${u.phone}
+              <br><small style="color: var(--gold);">${RANK_NAMES[u.rankLevel] || "عضو"} ${u.isAccountOfficer ? "| مسؤول حساب" : ""}</small>
+            </div>
           </div>
         `).join("");
       }

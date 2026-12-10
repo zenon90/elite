@@ -11,7 +11,7 @@
 
   <header class="topbar">
     <a href="account.html" class="topbar-avatar" title="الحساب">
-      <img id="navAvatar" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%23161026' stroke='%23d4af37' stroke-width='4'/%3E%3Ccircle cx='50' cy='38' r='16' fill='%239333ea'/%3E%3Cpath d='M22 82 C22 62, 78 62, 78 82' fill='%239333ea'/%3E%3C/svg%3E" alt="الصورة الشخصية">
+      <img id="navAvatar" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%23161026' stroke='%23d4af37' stroke-width='4'/%3E%3Ccircle cx='50' cy='38' r='16' fill='%239333ea'/%3E%3Cpath d='M22 82 C22 62, 78 62, 78 82' fill='%239333ea'/%3E%3C/svg%3E" alt="الحساب">
     </a>
 
     <a href="index.html" class="topbar-title">ELITE</a>
@@ -44,15 +44,16 @@
 
   <main class="page-wrapper">
     <div class="section-title-bar">
-      <h2>رتب إيليت</h2>
+      <h2>الرتب</h2>
       <button id="addRankBtn" class="btn btn-gold btn-sm hidden" onclick="toggleAddRank()">+ إضافة رتبة</button>
     </div>
 
-    <div class="sub-tabs">
+    <div class="sub-tabs" id="rankSubTabs">
       <button class="sub-tab-btn active" onclick="filterRanks('all', this)">الكل</button>
-      <button class="sub-tab-btn" onclick="filterRanks('leadership', this)">القيادة العليا</button>
-      <button class="sub-tab-btn" onclick="filterRanks('banners', this)">حاملو البيرق</button>
-      <button class="sub-tab-btn" onclick="filterRanks('officers', this)">القادة والمشرفون</button>
+      <button class="sub-tab-btn" onclick="filterRanks('emperor', this)">الإمبراطور والقيادة</button>
+      <button class="sub-tab-btn" onclick="filterRanks('banner', this)">حامل بيرق</button>
+      <button class="sub-tab-btn" onclick="filterRanks('leader', this)">قائد فرقة</button>
+      <button class="sub-tab-btn" onclick="filterRanks('mod', this)">مشرف وعضو مميز</button>
     </div>
 
     <div id="addRankPanel" class="panel-box hidden">
@@ -60,18 +61,27 @@
       <form onsubmit="saveNewRank(event)">
         <label>اسم الرتبة</label>
         <input type="text" id="rTitle" required>
-        <label>صاحب الرتبة</label>
+
+        <label>اسم صاحب الرتبة</label>
         <input type="text" id="rHolder" required>
-        <label>التصنيف الفرعي</label>
+
+        <label>القسم الفرعي</label>
         <select id="rCat">
-          <option value="leadership" data-name="القيادة العليا">القيادة العليا</option>
-          <option value="banners" data-name="حاملو البيرق">حاملو البيرق</option>
-          <option value="officers" data-name="القادة والمشرفون">القادة والمشرفون</option>
+          <option value="emperor" data-name="الإمبراطور والقيادة">الإمبراطور والقيادة</option>
+          <option value="banner" data-name="حامل بيرق">حامل بيرق</option>
+          <option value="leader" data-name="قائد فرقة">قائد فرقة</option>
+          <option value="mod" data-name="مشرف وعضو مميز">مشرف وعضو مميز</option>
         </select>
-        <label>رابط صورة التصميم (اختياري)</label>
-        <input type="text" id="rImg">
-        <label>الوصف</label>
+
+        <label>رابط الصورة المصغرة للبطاقة</label>
+        <input type="text" id="rThumb" required>
+
+        <label>رابط صورة التصميم الكامل للشخصية</label>
+        <input type="text" id="rFullImg" required>
+
+        <label>معلومات الرتبة</label>
         <textarea id="rDesc" rows="3" required></textarea>
+
         <button type="submit" class="btn btn-purple">حفظ الرتبة</button>
       </form>
     </div>
@@ -80,15 +90,16 @@
 
     <div id="designModal" class="modal" onclick="closeDesignModal()">
       <div class="modal-content" onclick="event.stopPropagation()">
-        <img id="modalDesignImg" src="" alt="تصميم الرتبة">
-        <h3 id="modalDesignTitle" style="color: var(--gold); margin-bottom: 6px;"></h3>
-        <p id="modalDesignDesc" style="color: var(--text-muted); margin-bottom: 12px;"></p>
+        <img id="modalFullImg" src="" alt="التصميم الكامل">
+        <h3 id="modalTitle" style="color: var(--gold); margin-bottom: 6px;"></h3>
+        <p id="modalHolder" style="color: var(--neon-purple); margin-bottom: 8px;"></p>
+        <p id="modalDesc" style="color: var(--text-muted); margin-bottom: 14px;"></p>
         <button class="btn btn-gold btn-sm" onclick="closeDesignModal()">إغلاق</button>
       </div>
     </div>
 
     <script>
-      let currentFilter = "all";
+      let currentRankFilter = "all";
       function initPageLogic() {
         const user = getCurrentUser();
         if (user && Number(user.rankLevel) >= 5) {
@@ -100,7 +111,7 @@
         document.getElementById("addRankPanel").classList.toggle("hidden");
       }
       function filterRanks(cat, btn) {
-        currentFilter = cat;
+        currentRankFilter = cat;
         document.querySelectorAll(".sub-tab-btn").forEach(b => b.classList.remove("active"));
         btn.classList.add("active");
         renderRanks();
@@ -110,11 +121,13 @@
         const catSel = document.getElementById("rCat");
         const ranks = JSON.parse(localStorage.getItem("elite_ranks") || "[]");
         ranks.push({
+          id: Date.now(),
           title: document.getElementById("rTitle").value.trim(),
           holder: document.getElementById("rHolder").value.trim(),
           category: catSel.value,
           categoryName: catSel.options[catSel.selectedIndex].getAttribute("data-name"),
-          img: document.getElementById("rImg").value.trim() || "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 240'%3E%3Crect width='400' height='240' fill='%23160f29'/%3E%3Ctext x='50%25' y='52%25' dominant-baseline='middle' text-anchor='middle' fill='%23d4af37' font-size='40'%3E⚜️ ELITE%3C/text%3E%3C/svg%3E",
+          thumb: document.getElementById("rThumb").value.trim(),
+          fullImg: document.getElementById("rFullImg").value.trim(),
           desc: document.getElementById("rDesc").value.trim()
         });
         localStorage.setItem("elite_ranks", JSON.stringify(ranks));
@@ -123,34 +136,44 @@
         showToast("تمت إضافة الرتبة.");
         renderRanks();
       }
+      function deleteRank(id, e) {
+        e.stopPropagation();
+        const ranks = JSON.parse(localStorage.getItem("elite_ranks") || "[]").filter(r => r.id !== id);
+        localStorage.setItem("elite_ranks", JSON.stringify(ranks));
+        showToast("تم حذف الرتبة.");
+        renderRanks();
+      }
       function renderRanks() {
+        const user = getCurrentUser();
+        const canEdit = user && Number(user.rankLevel) >= 5;
         const ranks = JSON.parse(localStorage.getItem("elite_ranks") || "[]");
-        const filtered = currentFilter === "all" ? ranks : ranks.filter(r => r.category === currentFilter);
+        const filtered = currentRankFilter === "all" ? ranks : ranks.filter(r => r.category === currentRankFilter);
         const grid = document.getElementById("ranksGrid");
         if (filtered.length === 0) {
-          grid.innerHTML = '<p class="empty-state" style="grid-column: 1/-1;">لا توجد رتب مضافة حالياً.</p>';
+          grid.innerHTML = '<p class="empty-state" style="grid-column: 1/-1;">لا توجد رتب مضافة في هذا القسم.</p>';
           return;
         }
-        grid.innerHTML = filtered.map((r, i) => `
-          <div class="rank-card">
-            <img class="rank-card-img" src="${r.img}" alt="${r.title}" onclick="openDesignModal(${i})">
+        grid.innerHTML = filtered.map(r => `
+          <div class="rank-card" onclick="openDesignModal(${r.id})">
+            <img class="rank-card-img" src="${r.thumb}" alt="${r.title}">
             <div class="rank-card-body">
               <span class="rank-tag">${r.categoryName}</span>
               <h3 style="color: var(--gold);">${r.title}</h3>
               <p style="color: var(--text-main); margin: 4px 0;">${r.holder}</p>
               <p style="color: var(--text-muted); font-size: 16px;">${r.desc}</p>
+              ${canEdit ? `<button class="btn btn-danger btn-sm" style="margin-top:10px;" onclick="deleteRank(${r.id}, event)">حذف</button>` : ''}
             </div>
           </div>
         `).join("");
       }
-      function openDesignModal(idx) {
+      function openDesignModal(id) {
         const ranks = JSON.parse(localStorage.getItem("elite_ranks") || "[]");
-        const filtered = currentFilter === "all" ? ranks : ranks.filter(r => r.category === currentFilter);
-        const r = filtered[idx];
+        const r = ranks.find(item => item.id === id);
         if (!r) return;
-        document.getElementById("modalDesignImg").src = r.img;
-        document.getElementById("modalDesignTitle").textContent = r.title + " — " + r.holder;
-        document.getElementById("modalDesignDesc").textContent = r.desc;
+        document.getElementById("modalFullImg").src = r.fullImg || r.thumb;
+        document.getElementById("modalTitle").textContent = r.title;
+        document.getElementById("modalHolder").textContent = r.holder + " — " + r.categoryName;
+        document.getElementById("modalDesc").textContent = r.desc;
         document.getElementById("designModal").classList.add("open");
       }
       function closeDesignModal() {

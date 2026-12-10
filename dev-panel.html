@@ -11,7 +11,7 @@
 
   <header class="topbar">
     <a href="account.html" class="topbar-avatar" title="الحساب">
-      <img id="navAvatar" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%23161026' stroke='%23d4af37' stroke-width='4'/%3E%3Ccircle cx='50' cy='38' r='16' fill='%239333ea'/%3E%3Cpath d='M22 82 C22 62, 78 62, 78 82' fill='%239333ea'/%3E%3C/svg%3E" alt="الصورة الشخصية">
+      <img id="navAvatar" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%23161026' stroke='%23d4af37' stroke-width='4'/%3E%3Ccircle cx='50' cy='38' r='16' fill='%239333ea'/%3E%3Cpath d='M22 82 C22 62, 78 62, 78 82' fill='%239333ea'/%3E%3C/svg%3E" alt="الحساب">
     </a>
 
     <a href="index.html" class="topbar-title">ELITE</a>
@@ -48,7 +48,7 @@
     </div>
 
     <div class="panel-box">
-      <h3>تسجيل حساب جديد</h3>
+      <h3>تسجيل حساب بالرقم وكلمة المرور</h3>
       <form onsubmit="devRegisterUser(event)">
         <label>الاسم</label>
         <input type="text" id="devName" required>
@@ -62,7 +62,7 @@
         <label>الرتبة</label>
         <select id="devRank">
           <option value="0">عضو عادي</option>
-          <option value="1">رتبة مبتدئة</option>
+          <option value="1">عضو مميز</option>
           <option value="2">مشرف</option>
           <option value="3">حامل بيرق</option>
           <option value="4">قائد فرقة</option>
@@ -76,7 +76,32 @@
     </div>
 
     <div class="panel-box">
-      <h3>الحسابات المسجلة</h3>
+      <h3>تعديل بيانات حساب مسجل</h3>
+      <form onsubmit="devUpdateUser(event)">
+        <label>رقم الهاتف المسجل</label>
+        <input type="text" id="editPhone" required>
+
+        <label>كلمة المرور الجديدة</label>
+        <input type="text" id="editPass" required>
+
+        <label>الرتبة الجديدة</label>
+        <select id="editRank">
+          <option value="0">عضو عادي</option>
+          <option value="1">عضو مميز</option>
+          <option value="2">مشرف</option>
+          <option value="3">حامل بيرق</option>
+          <option value="4">قائد فرقة</option>
+          <option value="5">نائب الإمبراطور</option>
+          <option value="6">الإمبراطور</option>
+          <option value="7">مطور النظام</option>
+        </select>
+
+        <button type="submit" class="btn btn-gold">حفظ التعديلات</button>
+      </form>
+    </div>
+
+    <div class="panel-box">
+      <h3>جميع الحسابات في النظام</h3>
       <div id="devUsersContainer"></div>
     </div>
 
@@ -109,6 +134,25 @@
         showToast("تم تسجيل الحساب.");
         renderDevUsers();
       }
+      function devUpdateUser(e) {
+        e.preventDefault();
+        const phone = document.getElementById("editPhone").value.trim();
+        const pass = document.getElementById("editPass").value.trim();
+        const rankLevel = Number(document.getElementById("editRank").value);
+
+        const users = getUsers();
+        const idx = users.findIndex(u => u.phone === phone);
+        if (idx === -1) {
+          showToast("الحساب غير موجود.");
+          return;
+        }
+        users[idx].pass = pass;
+        users[idx].rankLevel = rankLevel;
+        saveUsers(users);
+        e.target.reset();
+        showToast("تم تعديل بيانات الحساب.");
+        renderDevUsers();
+      }
       function devDeleteUser(phone) {
         if (phone === "201117092028") {
           showToast("لا يمكن حذف حساب المطور.");
@@ -123,7 +167,7 @@
         document.getElementById("devUsersContainer").innerHTML = users.map(u => `
           <div class="list-row">
             <div>
-              <strong>${u.name}</strong> — ${u.phone} — كلمة المرور: ${u.pass}
+              <strong>${u.name}</strong> — الرقم: ${u.phone} — كلمة المرور: ${u.pass}
               <br><small style="color: var(--gold);">${RANK_NAMES[u.rankLevel] || "عضو"}</small>
             </div>
             <button class="btn btn-danger btn-sm" onclick="devDeleteUser('${u.phone}')">حذف</button>

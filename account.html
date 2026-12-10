@@ -11,7 +11,7 @@
 
   <header class="topbar">
     <a href="account.html" class="topbar-avatar" title="الحساب">
-      <img id="navAvatar" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%23161026' stroke='%23d4af37' stroke-width='4'/%3E%3Ccircle cx='50' cy='38' r='16' fill='%239333ea'/%3E%3Cpath d='M22 82 C22 62, 78 62, 78 82' fill='%239333ea'/%3E%3C/svg%3E" alt="الصورة الشخصية">
+      <img id="navAvatar" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='48' fill='%23161026' stroke='%23d4af37' stroke-width='4'/%3E%3Ccircle cx='50' cy='38' r='16' fill='%239333ea'/%3E%3Cpath d='M22 82 C22 62, 78 62, 78 82' fill='%239333ea'/%3E%3C/svg%3E" alt="الحساب">
     </a>
 
     <a href="index.html" class="topbar-title">ELITE</a>
@@ -47,20 +47,31 @@
       <h2>الحساب</h2>
     </div>
 
-    <div id="loginBox" class="panel-box">
-      <h3>تسجيل الدخول</h3>
+    <div id="loginBox" class="panel-box" style="max-width: 460px; margin: 0 auto;">
+      <h3 style="text-align: center;">تسجيل الدخول — ELITE</h3>
       <form onsubmit="handleLogin(event)">
         <label>رقم الهاتف</label>
         <input type="text" id="inPhone" required>
+
         <label>كلمة المرور</label>
         <input type="password" id="inPass" required>
+
         <button type="submit" class="btn btn-gold">دخول</button>
       </form>
     </div>
 
-    <div id="profileBox" class="panel-box hidden">
-      <h3>بيانات الحساب</h3>
-      <div id="myProfileContent" style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px;"></div>
+    <div id="profileBox" class="panel-box hidden" style="max-width: 540px; margin: 0 auto;">
+      <h3>الملف الشخصي</h3>
+      <div id="myProfileContent" style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px;"></div>
+
+      <form onsubmit="updateMyProfile(event)" style="border-top: 1px solid var(--border-subtle); padding-top: 14px; margin-bottom: 16px;">
+        <label>تعديل الاسم</label>
+        <input type="text" id="editMyName" required>
+        <label>رابط الصورة الشخصية (اختياري)</label>
+        <input type="text" id="editMyAvatar">
+        <button type="submit" class="btn btn-purple">حفظ التعديلات</button>
+      </form>
+
       <button class="btn btn-danger btn-sm" onclick="handleLogout()">تسجيل الخروج</button>
     </div>
 
@@ -70,11 +81,13 @@
         if (user) {
           document.getElementById("loginBox").classList.add("hidden");
           document.getElementById("profileBox").classList.remove("hidden");
+          document.getElementById("editMyName").value = user.name;
+          document.getElementById("editMyAvatar").value = user.avatar || "";
           document.getElementById("myProfileContent").innerHTML = `
             <p><strong>الاسم:</strong> ${user.name}</p>
             <p><strong>رقم الهاتف:</strong> ${user.phone}</p>
             <p><strong>الرتبة:</strong> ${RANK_NAMES[user.rankLevel] || "عضو"}</p>
-            <p><strong>الرصيد في البنك:</strong> ${user.balance || 0}</p>
+            <p><strong>الرصيد:</strong> ${user.balance || 0}</p>
             <p><strong>مسؤول عن الحساب:</strong> ${user.isAccountOfficer ? "نعم" : "لا"}</p>
           `;
         } else {
@@ -88,17 +101,31 @@
         const pass = document.getElementById("inPass").value.trim();
         const found = getUsers().find(u => u.phone === phone && u.pass === pass);
         if (!found) {
-          showToast("رقم الهاتف أو كلمة المرور غير صحيحة.");
+          showToast("بيانات الدخول غير صحيحة.");
           return;
         }
         localStorage.setItem("elite_current_phone", found.phone);
         showToast("تم تسجيل الدخول.");
-        setTimeout(() => { window.location.href = "index.html"; }, 500);
+        setTimeout(() => { window.location.href = "index.html"; }, 400);
+      }
+      function updateMyProfile(e) {
+        e.preventDefault();
+        const user = getCurrentUser();
+        if (!user) return;
+        const users = getUsers();
+        const idx = users.findIndex(u => u.phone === user.phone);
+        if (idx !== -1) {
+          users[idx].name = document.getElementById("editMyName").value.trim();
+          users[idx].avatar = document.getElementById("editMyAvatar").value.trim();
+          saveUsers(users);
+          showToast("تم تحديث الملف الشخصي.");
+          initPageLogic();
+        }
       }
       function handleLogout() {
         localStorage.removeItem("elite_current_phone");
         showToast("تم تسجيل الخروج.");
-        setTimeout(() => { window.location.href = "index.html"; }, 500);
+        setTimeout(() => { window.location.href = "index.html"; }, 400);
       }
     </script>
   </main>
