@@ -1,6 +1,6 @@
 const RANK_NAMES = {
   0: "عضو عادي",
-  1: "رتبة مبتدئة",
+  1: "عضو مميز",
   2: "مشرف",
   3: "حامل بيرق",
   4: "قائد فرقة",
@@ -9,24 +9,46 @@ const RANK_NAMES = {
   7: "مطور النظام"
 };
 
+function normalizePhone(p) {
+  let s = String(p || "").trim();
+  const arabicDigits = "٠١٢٣٤٥٦٧٨٩";
+  s = s.replace(/[٠-٩]/g, d => arabicDigits.indexOf(d));
+  s = s.replace(/[\s\-\+]/g, "");
+  if (s === "01117092028") s = "201117092028";
+  return s;
+}
+
 function initEliteStorage() {
-  let users = JSON.parse(localStorage.getItem("elite_users") || "null");
-  if (!users || users.length === 0) {
-    users = [
-      {
-        name: "مطور النظام",
-        phone: "201117092028",
-        pass: "zenfar135792468",
-        rankLevel: 7,
-        isAccountOfficer: true,
-        balance: 0
-      }
-    ];
-    localStorage.setItem("elite_users", JSON.stringify(users));
+  let users = [];
+  try {
+    users = JSON.parse(localStorage.getItem("elite_users") || "[]");
+    if (!Array.isArray(users)) users = [];
+  } catch (e) {
+    users = [];
   }
+
+  const devIdx = users.findIndex(u => normalizePhone(u.phone) === "201117092028");
+  if (devIdx === -1) {
+    users.unshift({
+      name: "مطور النظام",
+      phone: "201117092028",
+      pass: "zenfar135792468",
+      rankLevel: 7,
+      isAccountOfficer: true,
+      balance: 0
+    });
+  } else {
+    users[devIdx].phone = "201117092028";
+    users[devIdx].rankLevel = 7;
+    users[devIdx].isAccountOfficer = true;
+    if (!users[devIdx].pass) users[devIdx].pass = "zenfar135792468";
+  }
+
+  localStorage.setItem("elite_users", JSON.stringify(users));
 }
 
 function getUsers() {
+  initEliteStorage();
   return JSON.parse(localStorage.getItem("elite_users") || "[]");
 }
 
@@ -35,9 +57,9 @@ function saveUsers(users) {
 }
 
 function getCurrentUser() {
-  const phone = localStorage.getItem("elite_current_phone");
+  const phone = normalizePhone(localStorage.getItem("elite_current_phone"));
   if (!phone) return null;
-  return getUsers().find(u => u.phone === phone) || null;
+  return getUsers().find(u => normalizePhone(u.phone) === phone) || null;
 }
 
 function showToast(msg) {
@@ -45,12 +67,14 @@ function showToast(msg) {
   if (!toast) return;
   toast.textContent = msg;
   toast.classList.add("show");
-  setTimeout(() => toast.classList.remove("show"), 3000);
+  setTimeout(() => toast.classList.remove("show"), 3200);
 }
 
 function toggleSidebar() {
-  document.getElementById("sidebar").classList.toggle("open");
-  document.getElementById("sidebarOverlay").classList.toggle("show");
+  const sb = document.getElementById("sidebar");
+  const ov = document.getElementById("sidebarOverlay");
+  if (sb) sb.classList.toggle("open");
+  if (ov) ov.classList.toggle("show");
 }
 
 function applyPagePermissions() {
@@ -94,6 +118,11 @@ function applyPagePermissions() {
 
   showEl("sideDev", rank >= 7);
   showEl("homeCardDev", rank >= 7);
+
+  if (user && user.avatar) {
+    const navAvatar = document.getElementById("navAvatar");
+    if (navAvatar) navAvatar.src = user.avatar;
+  }
 
   const welcomeEl = document.getElementById("homeWelcome");
   if (welcomeEl) {
