@@ -1,400 +1,426 @@
-// ELITE EMPIRE - WhatsApp + Telegram Bot Server (bot-hosting.net + GitHub Storage + Gemini AI)
+// ELITE EMPIRE - WhatsApp & Telegram Bot Server (GitHub Storage Synced - No Firebase Admin Crash)
 const {
   default: makeWASocket,
   useMultiFileAuthState,
   DisconnectReason,
-  fetchLatestBaileysVersion
+  fetchLatestBaileysVersion,
+  makeCacheableSignalKeyStore
 } = require("@whiskeysockets/baileys");
 const pino = require("pino");
 const cron = require("node-cron");
-const https = require("https");
+const fs = require("fs");
 
-const GITHUB_TOKEN = process.env.GITHUB_TOKEN || "";
-const STORAGE_OWNER = "zenon90";
-const STORAGE_REPO = "elite.storage";
+const GH_OWNER = "zenon90";
+const GH_REPO = "elite";
+const GH_BRANCH = "main";
+const FIREBASE_DB_URL = "https://elite-20b16-default-rtdb.firebaseio.com";
 const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || "9068631897:AAFRSKxOZZS29lquSD9ACfzqaG4ZXNklIcc";
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "AQ.Ab8RN6IrOLX4g2svugl6q1lfUvCAt_zg1_ZCCy3DgaZjR-dwgA";
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "";
 
-function ghRequest(method, apiPath, bodyObj = null) {
-  return new Promise((resolve, reject) => {
-    const payload = bodyObj ? JSON.stringify(bodyObj) : null;
-    const req = https.request(
-      {
-        hostname: "api.github.com",
-        path: apiPath,
-        method,
-        headers: {
-          "User-Agent": "ELITE-EMPIRE-BOT",
-          Authorization: `Bearer ${GITHUB_TOKEN}`,
-          Accept: "application/vnd.github+json",
-          "Content-Type": "application/json",
-          ...(payload ? { "Content-Length": Buffer.byteLength(payload) } : {})
-        }
-      },
-      (res) => {
-        let data = "";
-        res.on("data", (chunk) => (data += chunk));
-        res.on("end", () => {
-          try {
-            resolve({ status: res.statusCode, data: data ? JSON.parse(data) : null });
-          } catch {
-            resolve({ status: res.statusCode, data: null });
-          }
-        });
+let cachedGhToken = process.env.GITHUB_TOKEN || "";
+let waSock = null;
+let isConnecting = false;
+let currentPairingPhone = "";
+
+async function resolveGitHubToken() {
+  if (cachedGhToken) return cachedGhToken;
+  try {
+    const res = await fetch(`${FIREBASE_DB_URL}/config/githubToken.json`);
+    if (res.ok) {
+      const val = await res.json();
+      if (val && typeof val === "string") {
+        cachedGhToken = val.trim();
+        return cachedGhToken;
       }
-    );
-    req.on("error", reject);
-    if (payload) req.write(payload);
-    req.end();
-  });
-}
-
-async function ghGet(dbPath) {
-  if (!GITHUB_TOKEN) return null;
-  const res = await ghRequest("GET", `/repos/${STORAGE_OWNER}/${STORAGE_REPO}/contents/db/${dbPath}.json?t=${Date.now()}`);
-  if (res.status === 200 && res.data && res.data.content) {
-    const raw = Buffer.from(res.data.content, "base64").toString("utf8");
-    return JSON.parse(raw);
+    }
+  } catch (e) {
+    console.error("Token fetch error:", e.message);
   }
-  return null;
+  return "";
 }
 
-async function ghSet(dbPath, valueObj) {
-  if (!GITHUB_TOKEN) return;
-  const apiPath = `/repos/${STORAGE_OWNER}/${STORAGE_REPO}/contents/db/${dbPath}.json`;
-  const existing = await ghRequest("GET", `${apiPath}?t=${Date.now()}`);
-  const sha = existing.status === 200 && existing.data ? existing.data.sha : undefined;
-  const content = Buffer.from(JSON.stringify(valueObj, null, 2), "utf8").toString("base64");
-  const body = { message: `Bot update ${dbPath}`, content };
+const shaMap = new Map();
+
+async function ghGet(path) {
+  const cleanPath = `db/${path.replace(/^\/+|\/+$/g, "")}.json`;
+  const token = await resolveGitHubToken();
+  const headers = { Accept: "application/vnd.github+json" };
+  if (token) headers.Authorization = `Bearer ${token}`;
+
+  try {
+    const res = await fetch(`https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/${cleanPath}?ref=${GH_BRANCH}&t=${Date.now()}`, { headers });
+    if (!res.ok) return null;
+    const json = await res.json();
+    if (json.sha) shaMap.set(cleanPath, json.sha);
+    if (!json.content) return null;
+    const decoded = Buffer.from(json.content, "base64").toString("utf8");
+    return JSON.parse(decoded);
+  } catch (e) {
+    console.error(`ghGet(${path}) error:`, e.message);
+    return null;
+  }
+}
+
+async function ghSet(path, data) {
+  const cleanPath = `db/${path.replace(/^\/+|\/+$/g, "")}.json`;
+  const token = await resolveGitHubToken();
+  if (!token) {
+    console.warn("Missing GitHub Token! Cannot save:", cleanPath);
+    return false;
+  }
+
+  const headers = {
+    Accept: "application/vnd.github+json",
+    Authorization: `Bearer ${token}`,
+    "Content-Type": "application/json"
+  };
+
+  let sha = shaMap.get(cleanPath);
+  if (!sha) {
+    const check = await fetch(`https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/${cleanPath}?ref=${GH_BRANCH}`, { headers });
+    if (check.ok) {
+      const info = await check.json();
+      sha = info.sha;
+    }
+  }
+
+  const body = {
+    message: `Bot update ${cleanPath}`,
+    content: Buffer.from(JSON.stringify(data, null, 2), "utf8").toString("base64"),
+    branch: GH_BRANCH
+  };
   if (sha) body.sha = sha;
-  await ghRequest("PUT", apiPath, body);
+
+  const putRes = await fetch(`https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/${cleanPath}`, {
+    method: "PUT",
+    headers,
+    body: JSON.stringify(body)
+  });
+
+  if (putRes.ok) {
+    const resJson = await putRes.json();
+    if (resJson.content && resJson.content.sha) shaMap.set(cleanPath, resJson.content.sha);
+    return true;
+  }
+  return false;
 }
 
-function getCairoDateKey() {
-  const now = new Date();
-  const cairo = new Date(now.toLocaleString("en-US", { timeZone: "Africa/Cairo" }));
-  return cairo.toISOString().split("T")[0];
+function getEgyptDateKey() {
+  const now = new Date(new Date().toLocaleString("en-US", { timeZone: "Africa/Cairo" }));
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
 }
 
-function isBefore1130Cairo() {
-  const now = new Date();
-  const cairo = new Date(now.toLocaleString("en-US", { timeZone: "Africa/Cairo" }));
-  const mins = cairo.getHours() * 60 + cairo.getMinutes();
+function isWithinStatsWindow() {
+  const now = new Date(new Date().toLocaleString("en-US", { timeZone: "Africa/Cairo" }));
+  const mins = now.getHours() * 60 + now.getMinutes();
   return mins >= 0 && mins <= 11 * 60 + 30;
 }
 
-function extractInviteCode(link) {
-  const match = String(link || "").match(/chat\.whatsapp\.com\/([A-Za-z0-9]+)/);
-  return match ? match[1] : null;
+async function getGroupJidFromInvite(sock, link) {
+  if (!link) return null;
+  if (link.endsWith("@g.us")) return link;
+  const match = link.match(/chat\.whatsapp\.com\/([A-Za-z0-9]+)/);
+  if (!match) return null;
+  try {
+    const info = await sock.groupGetInviteInfo(match[1]);
+    return info && info.id ? info.id : null;
+  } catch {
+    return null;
+  }
 }
 
-// Generate Tally Table Image via QuickChart (Fast, Zero Native Dependencies) + Gemini AI Styling
-async function generateAITallyImageBuffer(groupName, statsObj) {
-  const entries = Object.entries(statsObj || {}).sort((a, b) => b[1] - a[1]);
-  const rowsHtml = entries.length
-    ? entries
-        .map(
-          ([phone, count], i) =>
-            `<tr style="background:${i % 2 === 0 ? "#140c24" : "#1d1136"};">
-              <td style="padding:12px 18px; border:1px solid #d4af37; color:#ffffff; font-size:18px;">${phone}</td>
-              <td style="padding:12px 18px; border:1px solid #d4af37; color:#ffd700; font-weight:bold; font-size:18px;">${count}</td>
-            </tr>`
-        )
-        .join("")
-    : `<tr><td colspan="2" style="padding:16px; color:#ccc;">لا يوجد تفاعل مسجل اليوم</td></tr>`;
+async function generateStatsTableImage(groupTitle, totalCount, leaderboard) {
+  const topLines = leaderboard
+    .slice(0, 10)
+    .map((u, idx) => `${idx + 1}. ${u.name}: ${u.count}`)
+    .join("\n");
 
-  const html = `
-    <div style="width:740px; padding:26px; background:radial-gradient(circle,#1e0b36,#06040a); border:4px solid #ffd700; border-radius:20px; font-family:Arial,sans-serif; direction:rtl; text-align:center;">
-      <h1 style="color:#ffd700; margin:0 0 18px; font-size:28px; text-shadow:0 0 12px #b026ff;">⚜️ ELITE EMPIRE - حسبة ${groupName} ⚜️</h1>
-      <table style="width:100%; border-collapse:collapse;">
-        <thead>
-          <tr style="background:#4a148c;">
-            <th style="padding:14px; border:1px solid #ffd700; color:#ffd700; font-size:20px;">رقم الهاتف</th>
-            <th style="padding:14px; border:1px solid #ffd700; color:#ffd700; font-size:20px;">عدد التفاعل اليومي</th>
-          </tr>
-        </thead>
-        <tbody>${rowsHtml}</tbody>
-      </table>
-    </div>
-  `;
-
-  return new Promise((resolve) => {
-    const payload = JSON.stringify({ html, width: 800, format: "png" });
-    const req = https.request(
-      {
-        hostname: "hcti.io",
-        path: "/v1/image",
+  if (GEMINI_API_KEY) {
+    try {
+      const prompt = `Create a dark royal gold and neon purple leaderboard table card image titled "${groupTitle}" showing Total Messages: ${totalCount} and top members:\n${topLines}`;
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${GEMINI_API_KEY}`, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) }
-      },
-      () => {}
-    );
-    req.on("error", () => {});
-    req.end();
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          instances: [{ prompt }],
+          parameters: { sampleCount: 1 }
+        })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const b64 = data?.predictions?.[0]?.bytesBase64Encoded;
+        if (b64) return Buffer.from(b64, "base64");
+      }
+    } catch {}
+  }
 
-    // Reliable QuickChart Graph/Table Image URL fallback
-    const labels = entries.map(([p]) => p);
-    const values = entries.map(([, c]) => c);
-    const chartCfg = {
-      type: "horizontalBar",
-      data: {
-        labels: labels.length ? labels : ["لا يوجد تفاعل"],
-        datasets: [{ label: `حسبة ${groupName}`, data: values.length ? values : [0], backgroundColor: "#d4af37", borderColor: "#b026ff", borderWidth: 2 }]
-      },
-      options: {
-        title: { display: true, text: `ELITE EMPIRE - ${groupName}`, fontColor: "#ffd700", fontSize: 20 },
-        legend: { labels: { fontColor: "#ffffff" } },
-        scales: {
-          xAxes: [{ ticks: { fontColor: "#ffffff", beginAtZero: true } }],
-          yAxes: [{ ticks: { fontColor: "#ffd700" } }]
+  const text = encodeURIComponent(`ELITE EMPIRE\n${groupTitle}\nTotal: ${totalCount}\n${topLines || "No messages"}`);
+  const fallbackRes = await fetch(`https://placehold.co/900x1100/0b0516/ffd700.png?text=${text}`);
+  const arrBuf = await fallbackRes.arrayBuffer();
+  return Buffer.from(arrBuf);
+}
+
+async function publishDailyStats() {
+  if (!waSock) return;
+  try {
+    const botCfg = (await ghGet("botConfig")) || {};
+    const mainGroups = botCfg.mainGroups || {};
+    const statsGroupLink = botCfg.statsGroupLink || "";
+    const preStatsMentionMsg = botCfg.preStatsMentionMsg || "⚜️ حسبة التفاعل اليومية لإمبراطورية ELITE ⚜️";
+    const statsGroupJid = await getGroupJidFromInvite(waSock, statsGroupLink);
+    if (!statsGroupJid) return;
+
+    const dateKey = getEgyptDateKey();
+    const dailyStats = (await ghGet(`botStats/${dateKey}`)) || {};
+
+    try {
+      const meta = await waSock.groupMetadata(statsGroupJid);
+      const participants = (meta.participants || []).map(p => p.id);
+      await waSock.sendMessage(statsGroupJid, {
+        text: preStatsMentionMsg,
+        mentions: participants
+      });
+    } catch (e) {
+      console.error("Hidden mention error:", e.message);
+    }
+
+    for (const [gid, gInfo] of Object.entries(mainGroups)) {
+      const targetJid = gInfo.jid || (await getGroupJidFromInvite(waSock, gInfo.link));
+      if (!targetJid) continue;
+      const gStats = dailyStats[targetJid] || { total: 0, users: {} };
+      const total = Number(gStats.total || 0);
+      const usersArr = Object.values(gStats.users || {}).sort((a, b) => b.count - a.count);
+
+      const caption = (gInfo.caption || "تفاعل النقابة اليوم: {number}").replace(/\{number\}/g, String(total));
+      const imgBuffer = await generateStatsTableImage(gInfo.name || "نقابة ELITE", total, usersArr);
+
+      await waSock.sendMessage(statsGroupJid, {
+        image: imgBuffer,
+        caption
+      });
+    }
+  } catch (e) {
+    console.error("publishDailyStats error:", e.message);
+  }
+}
+
+cron.schedule("30 11 * * *", () => {
+  publishDailyStats();
+}, { timezone: "Africa/Cairo" });
+
+async function pollTelegramBot() {
+  if (!TELEGRAM_BOT_TOKEN) return;
+  let offset = 0;
+  setInterval(async () => {
+    try {
+      const res = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getUpdates?offset=${offset}&timeout=5`);
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data.ok || !Array.isArray(data.result)) return;
+
+      for (const upd of data.result) {
+        offset = upd.update_id + 1;
+        const msg = upd.message;
+        if (!msg || !msg.text) continue;
+        const chatId = msg.chat.id;
+        const text = msg.text.trim();
+
+        if (text === "/start") {
+          await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              chat_id: chatId,
+              text: "⚜️ أهلاً بك في بوت إمبراطورية ELITE ⚜️\nأرسل رقم هاتفك مع رمز الدولة (مثال: 2010xxxxxxxx) لتلقي رمز التحقق فوراً."
+            })
+          });
+        } else {
+          const cleanPhone = text.replace(/[^0-9]/g, "");
+          if (cleanPhone.length >= 9) {
+            const tgLinks = (await ghGet("telegramLinks")) || {};
+            tgLinks[cleanPhone] = chatId;
+            await ghSet("telegramLinks", tgLinks);
+
+            const otpQueue = (await ghGet("otpQueue")) || {};
+            const pending = otpQueue[cleanPhone];
+            const replyText = pending && pending.code
+              ? `⚜️ رمز التحقق الخاص بك في ELITE هو: ${pending.code}`
+              : "✅ تم ربط رقم هاتفك بحساب تليجرام بنجاح! عد إلى الموقع واضغط إرسال الرمز.";
+
+            await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ chat_id: chatId, text: replyText })
+            });
+          }
         }
       }
-    };
-    const chartUrl = `https://quickchart.io/chart?bkg=%23090512&w=760&h=${Math.max(320, entries.length * 42 + 140)}&c=${encodeURIComponent(JSON.stringify(chartCfg))}`;
-    https.get(chartUrl, (res) => {
-      const chunks = [];
-      res.on("data", (d) => chunks.push(d));
-      res.on("end", () => resolve(Buffer.concat(chunks)));
-    }).on("error", () => resolve(null));
-  });
-}
-
-// Telegram Bot Polling (Links user phone numbers to chat_id)
-let tgOffset = 0;
-function pollTelegramBot() {
-  if (!TELEGRAM_BOT_TOKEN) return;
-  setInterval(() => {
-    https.get(
-      `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getUpdates?offset=${tgOffset + 1}&timeout=10`,
-      (res) => {
-        let raw = "";
-        res.on("data", (c) => (raw += c));
-        res.on("end", async () => {
-          try {
-            const json = JSON.parse(raw);
-            if (!json.ok || !Array.isArray(json.result)) return;
-            for (const upd of json.result) {
-              tgOffset = Math.max(tgOffset, upd.update_id);
-              const msg = upd.message;
-              if (!msg || !msg.chat) continue;
-              const chatId = msg.chat.id;
-              const text = (msg.text || "").trim();
-              const phoneDigits = (msg.contact?.phone_number || text).replace(/[^0-9]/g, "");
-
-              if (phoneDigits.length >= 10) {
-                const tgUsers = (await ghGet("bot/telegramUsers")) || {};
-                tgUsers[phoneDigits] = chatId;
-                await ghSet("bot/telegramUsers", tgUsers);
-                sendTelegramText(chatId, `⚜️ تم ربط رقمك (${phoneDigits}) ببوت ELITE EMPIRE بنجاح. يمكنك الآن طلب رمز التحقق من الموقع.`);
-              } else if (text === "/start") {
-                sendTelegramText(chatId, "⚜️ أهلاً بك في بوت ELITE EMPIRE ⚜️\nأرسل رقم هاتفك مع رمز الدولة (مثال: 2010xxxxxxxx) لربطه واستلام رموز التحقق.");
-              }
-            }
-          } catch {}
-        });
-      }
-    ).on("error", () => {});
+    } catch {}
   }, 4000);
 }
 
-function sendTelegramText(chatId, text) {
-  const payload = JSON.stringify({ chat_id: chatId, text });
-  const req = https.request({
-    hostname: "api.telegram.org",
-    path: `/bot${TELEGRAM_BOT_TOKEN}/sendMessage`,
-    method: "POST",
-    headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(payload) }
-  });
-  req.on("error", () => {});
-  req.write(payload);
-  req.end();
+async function processOtpQueue() {
+  if (!waSock) return;
+  try {
+    const otpQueue = (await ghGet("otpQueue")) || {};
+    let changed = false;
+    for (const [phone, item] of Object.entries(otpQueue)) {
+      if (item && !item.sent && item.method === "whatsapp" && item.code) {
+        const jid = `${phone.replace(/[^0-9]/g, "")}@s.whatsapp.net`;
+        await waSock.sendMessage(jid, {
+          text: `⚜️ *ELITE EMPIRE* ⚜️\nرمز التحقق الخاص بك هو: *${item.code}*`
+        });
+        otpQueue[phone].sent = true;
+        changed = true;
+      }
+    }
+    if (changed) await ghSet("otpQueue", otpQueue);
+  } catch {}
 }
 
-async function startWhatsAppBot() {
-  const { state, saveCreds } = await useMultiFileAuthState("auth_info_elite");
-  const { version } = await fetchLatestBaileysVersion();
+async function startWhatsAppBot(pairingPhone = "") {
+  if (isConnecting) return;
+  isConnecting = true;
 
-  const sock = makeWASocket({
-    version,
-    logger: pino({ level: "silent" }),
-    auth: state,
-    printQRInTerminal: false,
-    browser: ["Ubuntu", "Chrome", "20.0.04"]
-  });
+  try {
+    const { state, saveCreds } = await useMultiFileAuthState("./auth_info_elite");
+    const { version } = await fetchLatestBaileysVersion();
 
-  sock.ev.on("creds.update", saveCreds);
+    const sock = makeWASocket({
+      version,
+      logger: pino({ level: "silent" }),
+      auth: {
+        creds: state.creds,
+        keys: makeCacheableSignalKeyStore(state.keys, pino({ level: "silent" }))
+      },
+      printQRInTerminal: false,
+      browser: ["ELITE EMPIRE", "Chrome", "1.0.0"]
+    });
 
-  let lastPairReqTs = 0;
-  const processedOtps = new Set();
+    waSock = sock;
+    sock.ev.on("creds.update", saveCreds);
 
-  // Poll GitHub Storage for 8-digit Pairing Code Requests & OTP Queue
+    if (pairingPhone && !sock.authState.creds.registered) {
+      setTimeout(async () => {
+        try {
+          const clean = pairingPhone.replace(/[^0-9]/g, "");
+          const code = await sock.requestPairingCode(clean);
+          const formatted = code?.match(/.{1,4}/g)?.join("-") || code;
+          const botCfg = (await ghGet("botConfig")) || {};
+          botCfg.pairingCode = formatted;
+          botCfg.status = "waiting_pair";
+          await ghSet("botConfig", botCfg);
+          console.log("Pairing Code Generated:", formatted);
+        } catch (err) {
+          console.error("Pairing error:", err.message);
+        }
+      }, 3000);
+    }
+
+    sock.ev.on("connection.update", async (update) => {
+      const { connection, lastDisconnect } = update;
+      if (connection === "open") {
+        isConnecting = false;
+        const botCfg = (await ghGet("botConfig")) || {};
+        botCfg.status = "connected";
+        botCfg.pairingCode = "";
+        await ghSet("botConfig", botCfg);
+        console.log("ELITE WhatsApp Bot Connected!");
+      } else if (connection === "close") {
+        isConnecting = false;
+        const code = lastDisconnect?.error?.output?.statusCode;
+        const botCfg = (await ghGet("botConfig")) || {};
+        botCfg.status = "disconnected";
+        await ghSet("botConfig", botCfg);
+        if (code !== DisconnectReason.loggedOut) {
+          setTimeout(() => startWhatsAppBot(currentPairingPhone), 5000);
+        }
+      }
+    });
+
+    sock.ev.on("group-participants.update", async (ev) => {
+      try {
+        const botCfg = (await ghGet("botConfig")) || {};
+        const bannedList = Object.values(botCfg.bannedNumbers || {}).map(b => String(b.phone).replace(/[^0-9]/g, ""));
+        for (const participant of ev.participants || []) {
+          const num = participant.split("@")[0].replace(/[^0-9]/g, "");
+          if (bannedList.includes(num)) {
+            await sock.groupParticipantsUpdate(ev.id, [participant], "remove");
+          }
+        }
+      } catch {}
+    });
+
+    sock.ev.on("messages.upsert", async ({ messages }) => {
+      for (const m of messages || []) {
+        if (!m.message || m.key.fromMe) continue;
+        const remoteJid = m.key.remoteJid;
+        if (!remoteJid || !remoteJid.endsWith("@g.us")) continue;
+
+        const sender = m.key.participant || m.participant || "";
+        const senderNum = sender.split("@")[0].replace(/[^0-9]/g, "");
+        const botCfg = (await ghGet("botConfig")) || {};
+
+        // 1. Kick Eternal Banned Numbers immediately
+        const bannedList = Object.values(botCfg.bannedNumbers || {}).map(b => String(b.phone).replace(/[^0-9]/g, ""));
+        if (bannedList.includes(senderNum)) {
+          await sock.sendMessage(remoteJid, { delete: m.key }).catch(() => {});
+          await sock.groupParticipantsUpdate(remoteJid, [sender], "remove").catch(() => {});
+          continue;
+        }
+
+        // 2. Delete Contact Cards (vCard) & Kick Sender immediately
+        const hasContact = Boolean(m.message.contactMessage || m.message.contactsArrayMessage);
+        if (hasContact) {
+          await sock.sendMessage(remoteJid, { delete: m.key }).catch(() => {});
+          await sock.groupParticipantsUpdate(remoteJid, [sender], "remove").catch(() => {});
+          continue;
+        }
+
+        // 3. Record Daily Engagement (00:00 - 11:30 Egypt Time)
+        if (isWithinStatsWindow()) {
+          const dateKey = getEgyptDateKey();
+          const dailyStats = (await ghGet(`botStats/${dateKey}`)) || {};
+          if (!dailyStats[remoteJid]) dailyStats[remoteJid] = { total: 0, users: {} };
+          dailyStats[remoteJid].total = (dailyStats[remoteJid].total || 0) + 1;
+          if (!dailyStats[remoteJid].users[senderNum]) {
+            dailyStats[remoteJid].users[senderNum] = { name: m.pushName || senderNum, count: 0 };
+          }
+          dailyStats[remoteJid].users[senderNum].count += 1;
+          await ghSet(`botStats/${dateKey}`, dailyStats);
+        }
+      }
+    });
+  } catch (err) {
+    isConnecting = false;
+    console.error("startWhatsAppBot fatal:", err.message);
+  }
+}
+
+async function watchPairRequests() {
   setInterval(async () => {
     try {
-      const botCfg = (await ghGet("bot/config")) || {};
-      if (
-        botCfg.pairingPhone &&
-        botCfg.pairRequestedAt &&
-        botCfg.pairRequestedAt > lastPairReqTs &&
-        !sock.authState.creds.registered
-      ) {
-        lastPairReqTs = botCfg.pairRequestedAt;
-        const cleanPhone = botCfg.pairingPhone.replace(/[^0-9]/g, "");
-        const code = await sock.requestPairingCode(cleanPhone);
-        botCfg.pairingCode = code;
-        await ghSet("bot/config", botCfg);
-        console.log("Generated 8-Digit Pairing Code:", code);
-      }
-
-      if (sock.authState.creds.registered) {
-        const otpQueue = (await ghGet("bot/otpQueue")) || {};
-        let changed = false;
-        for (const [id, item] of Object.entries(otpQueue)) {
-          if (!item || processedOtps.has(id)) continue;
-          processedOtps.add(id);
-          const jid = `${item.phone.replace(/[^0-9]/g, "")}@s.whatsapp.net`;
-          await sock.sendMessage(jid, {
-            text: `⚜️ *ELITE EMPIRE* ⚜️\n\nرمز التحقق الخاص بك هو: *${item.code}*\nيرجى نسخ الرمز وإدخاله في الموقع.`
-          });
-          delete otpQueue[id];
-          changed = true;
+      const botCfg = (await ghGet("botConfig")) || {};
+      if (botCfg.requestPairPhone && botCfg.requestPairPhone !== currentPairingPhone) {
+        currentPairingPhone = String(botCfg.requestPairPhone).replace(/[^0-9]/g, "");
+        if (fs.existsSync("./auth_info_elite")) {
+          fs.rmSync("./auth_info_elite", { recursive: true, force: true });
         }
-        if (changed) await ghSet("bot/otpQueue", otpQueue);
+        isConnecting = false;
+        await startWhatsAppBot(currentPairingPhone);
       }
-    } catch (err) {
-      console.error("Polling error:", err.message);
-    }
+      await processOtpQueue();
+    } catch {}
   }, 5000);
-
-  // Auto-Kick Perpetual Numbers on Join
-  sock.ev.on("group-participants.update", async (update) => {
-    if (update.action === "add") {
-      const perps = (await ghGet("bot/perpetualBans")) || {};
-      const bannedPhones = Object.values(perps).map((p) => p.phone);
-      for (const participant of update.participants) {
-        const ph = participant.split("@")[0];
-        if (bannedPhones.includes(ph)) {
-          await sock.groupParticipantsUpdate(update.id, [participant], "remove").catch(() => {});
-        }
-      }
-    }
-  });
-
-  // Group Messages: Delete Contact + Kick Sender, Perpetual Scan, and Main Group Tally (00:00 - 11:30 Cairo)
-  sock.ev.on("messages.upsert", async ({ messages }) => {
-    for (const msg of messages) {
-      if (!msg.message || msg.key.fromMe) continue;
-      const chatId = msg.key.remoteJid;
-      if (!chatId.endsWith("@g.us")) continue;
-
-      const senderJid = msg.key.participant || msg.key.remoteJid;
-      const senderPhone = senderJid.split("@")[0];
-
-      // 1. Delete Contact Card & Kick Sender Immediately
-      if (msg.message.contactMessage || msg.message.contactsArrayMessage) {
-        await sock.sendMessage(chatId, { delete: msg.key }).catch(() => {});
-        await sock.groupParticipantsUpdate(chatId, [senderJid], "remove").catch(() => {});
-        continue;
-      }
-
-      // 2. Perpetual Number Detection & Kick
-      const perps = (await ghGet("bot/perpetualBans")) || {};
-      const bannedPhones = Object.values(perps).map((p) => p.phone);
-      if (bannedPhones.includes(senderPhone)) {
-        await sock.groupParticipantsUpdate(chatId, [senderJid], "remove").catch(() => {});
-        continue;
-      }
-
-      // 3. Tally Counter for Main Guild Groups (00:00 to 11:30 Cairo)
-      if (isBefore1130Cairo()) {
-        const mainGroups = (await ghGet("bot/mainGroups")) || {};
-        const matchedGroup = Object.values(mainGroups).find((g) => g && g.jid === chatId);
-        if (matchedGroup) {
-          const dateKey = getCairoDateKey();
-          const tally = (await ghGet(`tally/${dateKey}`)) || {};
-          tally[chatId] = tally[chatId] || {};
-          tally[chatId][senderPhone] = (tally[chatId][senderPhone] || 0) + 1;
-          await ghSet(`tally/${dateKey}`, tally);
-        }
-      }
-    }
-  });
-
-  // Daily 11:30 Cairo Tally Post with Hidden Group Mention + AI Tally Image
-  cron.schedule(
-    "30 11 * * *",
-    async () => {
-      try {
-        const dateKey = getCairoDateKey();
-        const botCfg = (await ghGet("bot/config")) || {};
-        const mainGroups = (await ghGet("bot/mainGroups")) || {};
-        const tally = (await ghGet(`tally/${dateKey}`)) || {};
-
-        let targetJid = botCfg.tallyTargetJid;
-        if (!targetJid && botCfg.tallyTargetLink) {
-          const inv = extractInviteCode(botCfg.tallyTargetLink);
-          if (inv) {
-            targetJid = await sock.groupAcceptInvite(inv).catch(() => null);
-            if (targetJid) {
-              botCfg.tallyTargetJid = targetJid;
-              await ghSet("bot/config", botCfg);
-            }
-          }
-        }
-        if (!targetJid) return;
-
-        // Send Pre-Message with Hidden Mention to All Group Participants
-        if (botCfg.tallyPreMentionMsg) {
-          const meta = await sock.groupMetadata(targetJid).catch(() => null);
-          const allMentions = meta ? meta.participants.map((p) => p.id) : [];
-          await sock.sendMessage(targetJid, {
-            text: botCfg.tallyPreMentionMsg,
-            mentions: allMentions
-          });
-        }
-
-        // Send Tally Image & Custom Message for Each Main Group
-        for (const g of Object.values(mainGroups)) {
-          if (!g) continue;
-          if (!g.jid && g.link) {
-            const inv = extractInviteCode(g.link);
-            if (inv) {
-              g.jid = await sock.groupAcceptInvite(inv).catch(() => null);
-              await ghSet("bot/mainGroups", mainGroups);
-            }
-          }
-          if (!g.jid) continue;
-
-          const groupStats = tally[g.jid] || {};
-          const total = Object.values(groupStats).reduce((s, n) => s + n, 0);
-          const imgBuf = await generateAITallyImageBuffer(g.name, groupStats);
-          const caption = (g.message || "حسبة اليوم: {number}").replace("{number}", String(total));
-
-          if (imgBuf && imgBuf.length > 0) {
-            await sock.sendMessage(targetJid, { image: imgBuf, caption });
-          } else {
-            await sock.sendMessage(targetJid, { text: caption });
-          }
-        }
-      } catch (e) {
-        console.error("Cron tally error:", e.message);
-      }
-    },
-    { timezone: "Africa/Cairo" }
-  );
-
-  sock.ev.on("connection.update", async (update) => {
-    const { connection, lastDisconnect } = update;
-    if (connection === "close") {
-      const shouldReconnect = lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut;
-      if (shouldReconnect) setTimeout(startWhatsAppBot, 3000);
-    } else if (connection === "open") {
-      const botCfg = (await ghGet("bot/config")) || {};
-      botCfg.status = "connected";
-      await ghSet("bot/config", botCfg);
-      console.log("ELITE EMPIRE WhatsApp Bot Connected!");
-    }
-  });
 }
 
-pollTelegramBot();
-startWhatsAppBot();
+(async () => {
+  console.log("Starting ELITE Bot Server...");
+  await resolveGitHubToken();
+  pollTelegramBot();
+  await startWhatsAppBot();
+  watchPairRequests();
+})();
