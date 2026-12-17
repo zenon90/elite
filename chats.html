@@ -3,140 +3,125 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>ELITE - المحادثات الخاصة</title>
+  <title>ELITE | المحادثات الخاصة</title>
   <link rel="stylesheet" href="style.css">
   <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#090512">
   <style>
-    .chat-layout {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
     .status-strip {
       display: flex;
-      gap: 12px;
+      align-items: center;
+      gap: 14px;
       overflow-x: auto;
-      padding: 8px 4px 12px;
+      padding: 12px 6px;
+      margin-bottom: 12px;
       scrollbar-width: none;
     }
     .status-strip::-webkit-scrollbar { display: none; }
-    .status-item {
+    .status-bubble-item {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 6px;
       min-width: 68px;
       cursor: pointer;
-      text-align: center;
+      gap: 6px;
+      flex-shrink: 0;
     }
     .status-ring {
-      position: relative;
-      width: 58px;
-      height: 58px;
+      width: 60px;
+      height: 60px;
       border-radius: 50%;
-      padding: 2px;
-      background: linear-gradient(135deg, var(--gold-main), var(--neon-purple));
-      box-shadow: 0 0 12px rgba(255, 215, 0, 0.35);
+      padding: 3px;
+      background: linear-gradient(135deg, #ffd700, #b026ff);
       display: flex;
       align-items: center;
       justify-content: center;
+      position: relative;
+      box-shadow: 0 0 12px rgba(255, 215, 0, 0.35);
     }
-    .status-ring img {
+    .status-ring.viewed {
+      background: rgba(255, 255, 255, 0.25);
+      box-shadow: none;
+    }
+    .status-ring img, .status-ring .status-fallback {
       width: 100%;
       height: 100%;
       border-radius: 50%;
       object-fit: cover;
-      border: 2px solid #090512;
-      background: #140c24;
+      background: #120924;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #ffd700;
+      font-weight: 700;
     }
     .status-add-plus {
       position: absolute;
       bottom: -2px;
       right: -2px;
-      width: 20px;
-      height: 20px;
+      width: 22px;
+      height: 22px;
       border-radius: 50%;
-      background: var(--gold-main);
+      background: #ffd700;
       color: #090512;
       font-weight: 900;
-      font-size: 14px;
+      font-size: 16px;
       display: flex;
       align-items: center;
       justify-content: center;
       border: 2px solid #090512;
     }
     .status-name {
-      font-size: 11px;
+      font-size: 12px;
       color: var(--text-main);
       max-width: 68px;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      text-align: center;
     }
-    .user-row {
+    .user-chat-row {
       display: flex;
       align-items: center;
-      justify-content: space-between;
       gap: 12px;
-      padding: 12px;
-      border-radius: 14px;
-      background: rgba(20, 12, 36, 0.85);
-      border: 1px solid rgba(255, 215, 0, 0.18);
+      padding: 12px 14px;
+      margin-bottom: 10px;
       cursor: pointer;
-      transition: transform 0.18s ease, box-shadow 0.2s ease, border-color 0.2s ease;
     }
-    .user-row:hover, .user-row:active {
-      border-color: var(--gold-main);
-      box-shadow: 0 0 16px rgba(255, 215, 0, 0.28);
-      transform: translateY(-1px);
-    }
-    .user-row-avatar {
-      width: 48px;
-      height: 48px;
+    .user-chat-avatar {
+      width: 50px;
+      height: 50px;
       border-radius: 50%;
       object-fit: cover;
       border: 2px solid var(--gold-main);
-      background: #120822;
+      background: #120924;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       flex-shrink: 0;
+      color: #ffd700;
+      font-weight: bold;
     }
-    .chat-room-card {
+    .chat-room-container {
       display: flex;
       flex-direction: column;
-      height: calc(100dvh - 155px);
-      min-height: 480px;
+      height: calc(100dvh - 140px);
+      min-height: 460px;
       border-radius: 18px;
       overflow: hidden;
       border: 1px solid rgba(255, 215, 0, 0.3);
-      background: #0c0618;
-      box-shadow: 0 0 24px rgba(176, 38, 255, 0.2);
+      background: rgba(14, 7, 28, 0.92);
+      background-size: cover;
+      background-position: center;
+      position: relative;
     }
     .chat-room-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
       padding: 10px 14px;
-      background: rgba(18, 10, 34, 0.96);
+      background: rgba(9, 5, 18, 0.92);
       border-bottom: 1px solid rgba(255, 215, 0, 0.25);
-      position: relative;
       z-index: 5;
-    }
-    .chat-peer-info {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      cursor: pointer;
-      flex: 1;
-      min-width: 0;
-    }
-    .chat-peer-info img {
-      width: 42px;
-      height: 42px;
-      border-radius: 50%;
-      object-fit: cover;
-      border: 1.5px solid var(--gold-main);
-      flex-shrink: 0;
     }
     .chat-messages-area {
       flex: 1;
@@ -145,476 +130,342 @@
       display: flex;
       flex-direction: column;
       gap: 10px;
-      background-size: cover;
-      background-position: center;
     }
     .msg-bubble {
       max-width: 80%;
-      padding: 10px 13px;
+      padding: 10px 14px;
       border-radius: 16px;
-      font-size: 14px;
-      line-height: 1.5;
       position: relative;
       word-break: break-word;
-      user-select: none;
-      transition: transform 0.15s ease;
+      font-size: 14px;
+      line-height: 1.5;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
     }
     .msg-bubble.sent {
       align-self: flex-start;
-      background: linear-gradient(135deg, rgba(176, 38, 255, 0.38), rgba(95, 20, 150, 0.55));
-      border: 1px solid rgba(212, 107, 255, 0.55);
+      background: linear-gradient(135deg, #4b1280, #2c0952);
       color: #fff;
+      border: 1px solid rgba(212, 107, 255, 0.45);
     }
     .msg-bubble.received {
       align-self: flex-end;
-      background: rgba(25, 16, 44, 0.92);
+      background: rgba(26, 15, 48, 0.95);
+      color: #fff;
       border: 1px solid rgba(255, 215, 0, 0.35);
-      color: #f6f2ff;
     }
-    .msg-bubble.style-2 { border-radius: 4px 18px 4px 18px; }
-    .msg-bubble.style-3 { border-radius: 22px; box-shadow: 0 0 12px rgba(255,215,0,0.22); }
-    .msg-bubble.style-4 { border-width: 2px; border-style: double; }
-    .msg-bubble.style-5 { border-radius: 10px; border-right: 4px solid var(--gold-main); }
-    .msg-meta {
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
-      gap: 6px;
-      font-size: 10px;
-      color: rgba(255, 255, 255, 0.68);
-      margin-top: 4px;
-    }
+    /* 20 Bubble Styles */
+    .b-style-2 { border-radius: 4px 18px 4px 18px; }
+    .b-style-3 { border-radius: 18px 4px 18px 4px; }
+    .b-style-4 { border-radius: 24px; border-width: 2px; }
+    .b-style-5 { border-radius: 6px; border-right: 4px solid #ffd700; }
+    .b-style-6 { border-radius: 6px; border-left: 4px solid #d46bff; }
+    .b-style-7 { border-radius: 18px 18px 18px 2px; }
+    .b-style-8 { border-radius: 18px 18px 2px 18px; }
+    .b-style-9 { box-shadow: 0 0 14px rgba(255, 215, 0, 0.35); }
+    .b-style-10 { box-shadow: 0 0 14px rgba(176, 38, 255, 0.45); }
+    .b-style-11 { border-style: dashed; }
+    .b-style-12 { border-style: double; border-width: 3px; }
+    .b-style-13 { border-radius: 0 20px 20px 20px; }
+    .b-style-14 { border-radius: 20px 0 20px 20px; }
+    .b-style-15 { backdrop-filter: blur(10px); }
+    .b-style-16 { border-radius: 12px; transform: skewX(-2deg); }
+    .b-style-17 { border-radius: 28px 8px 28px 8px; }
+    .b-style-18 { border-radius: 8px 28px 8px 28px; }
+    .b-style-19 { border-top: 2px solid #ffd700; border-bottom: 2px solid #b026ff; }
+    .b-style-20 { border-radius: 16px; outline: 1px solid rgba(255, 215, 0, 0.4); outline-offset: 2px; }
+
     .chat-input-bar {
       display: flex;
       align-items: center;
       gap: 8px;
-      padding: 10px 12px;
-      background: rgba(16, 9, 30, 0.98);
+      padding: 10px;
+      background: rgba(9, 5, 18, 0.95);
       border-top: 1px solid rgba(255, 215, 0, 0.25);
     }
-    .chat-input-bar input[type="text"] {
-      flex: 1;
-      margin: 0;
-      border-radius: 22px;
-      padding: 10px 14px;
-    }
-    .icon-action-btn {
-      width: 40px;
-      height: 40px;
-      border-radius: 50%;
-      border: 1px solid rgba(255, 215, 0, 0.45);
-      background: rgba(34, 18, 62, 0.9);
-      color: var(--gold-main);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      flex-shrink: 0;
-      font-size: 16px;
-      transition: all 0.2s ease;
-    }
-    .icon-action-btn:hover {
-      box-shadow: 0 0 14px rgba(255, 215, 0, 0.5);
-      border-color: var(--gold-main);
-    }
-    .dropdown-menu-box {
+    .dots-dropdown {
       position: absolute;
       top: 56px;
-      left: 12px;
-      width: 210px;
-      background: #140b28;
+      left: 14px;
+      background: #130926;
       border: 1px solid var(--gold-main);
       border-radius: 14px;
-      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.85), 0 0 16px rgba(255, 215, 0, 0.25);
+      padding: 6px;
       z-index: 30;
-      overflow: hidden;
+      min-width: 195px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.75);
     }
-    .dropdown-item-btn {
+    .dots-dropdown button {
       width: 100%;
       text-align: right;
-      padding: 11px 14px;
       background: transparent;
       border: none;
-      border-bottom: 1px solid rgba(255, 215, 0, 0.12);
       color: var(--text-main);
-      font-family: inherit;
+      padding: 10px 12px;
+      border-radius: 10px;
       font-size: 13px;
       cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
+      display: block;
     }
-    .dropdown-item-btn:hover {
-      background: rgba(255, 215, 0, 0.12);
-      color: var(--gold-main);
-    }
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(5, 2, 12, 0.88);
-      backdrop-filter: blur(8px);
-      z-index: 999;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-    }
-    .modal-backdrop.hidden { display: none !important; }
-    .modal-card {
-      width: 100%;
-      max-width: 440px;
-      max-height: 86vh;
-      overflow-y: auto;
-      background: #120924;
-      border: 1px solid var(--gold-main);
-      border-radius: 18px;
-      padding: 18px;
-      box-shadow: 0 0 30px rgba(176, 38, 255, 0.35);
-    }
-    .reply-banner {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 6px 12px;
-      background: rgba(255, 215, 0, 0.12);
-      border-top: 1px solid rgba(255, 215, 0, 0.3);
-      font-size: 12px;
-      color: var(--gold-main);
+    .dots-dropdown button:hover {
+      background: rgba(255, 215, 0, 0.14);
+      color: #ffd700;
     }
   </style>
 </head>
 <body>
-  <main class="container chat-layout">
+  <main class="page-wrap">
     <!-- List View -->
     <section id="chatListView">
-      <div class="glass-card" style="padding:14px;">
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;">
-          <h2 style="margin:0; font-size:18px; color:var(--gold-main);">المحادثات الخاصة</h2>
-          <button type="button" id="openNotesBtn" class="btn-neon btn-gold" style="padding:7px 14px; font-size:12px;">الملاحظات المحفوظة</button>
-        </div>
-
-        <!-- 24h Status Bar -->
-        <div class="status-strip" id="statusStrip"></div>
-
-        <!-- Search Input -->
-        <input type="text" id="userSearchInput" placeholder="ابحث باسم المستخدم أو الاسم لبدء محادثة..." style="margin-top:6px;">
+      <div class="elite-card" style="display:flex; align-items:center; justify-content:space-between; padding:14px 16px;">
+        <h2 style="margin:0; font-size:18px; color:var(--gold-main);">المحادثات الخاصة</h2>
+        <button type="button" id="openSavedNotesBtn" class="btn-neon btn-gold" style="padding:8px 14px; font-size:13px;">الملاحظات المحفوظة</button>
       </div>
 
-      <div id="usersListContainer" style="display:flex; flex-direction:column; gap:10px; margin-top:12px;"></div>
+      <!-- Status Strip (WhatsApp-style) -->
+      <div class="elite-card" style="padding:10px 12px;">
+        <div style="font-size:12px; color:var(--text-muted); margin-bottom:4px;">الحالات (24 ساعة)</div>
+        <div class="status-strip" id="statusStripContainer"></div>
+      </div>
+
+      <!-- Search Bar -->
+      <div style="margin-bottom:14px;">
+        <input type="text" id="chatUserSearchInput" class="elite-input" placeholder="ابحث باسم المستخدم أو الاسم لبدء محادثة...">
+      </div>
+
+      <!-- All Users List -->
+      <div id="allUsersChatList"></div>
     </section>
 
-    <!-- Active Chat View -->
-    <section id="activeChatView" class="hidden">
-      <div class="chat-room-card">
+    <!-- Active Chat Room View -->
+    <section id="chatRoomView" class="hidden">
+      <div class="chat-room-container" id="chatRoomBox">
         <div class="chat-room-header">
-          <button type="button" id="backToChatsBtn" class="icon-action-btn" title="رجوع">→</button>
-          <div class="chat-peer-info" id="peerProfileTrigger">
-            <img id="peerAvatar" src="" alt="avatar">
-            <div style="min-width:0;">
-              <div id="peerName" style="font-weight:700; font-size:15px; color:var(--gold-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;"></div>
-              <div id="peerPresence" style="font-size:11px; color:var(--text-muted);"></div>
+          <div style="display:flex; align-items:center; gap:10px;">
+            <button type="button" id="backToChatListBtn" class="btn-neon" style="padding:6px 10px; font-size:13px;">رجوع</button>
+            <div id="peerHeaderClickable" style="display:flex; align-items:center; gap:10px; cursor:pointer;">
+              <img id="peerAvatarImg" src="" alt="" style="width:40px; height:40px; border-radius:50%; object-fit:cover; border:1.5px solid var(--gold-main); display:none;">
+              <div id="peerAvatarFallback" style="width:40px; height:40px; border-radius:50%; background:#1b0e36; border:1.5px solid var(--gold-main); display:flex; align-items:center; justify-content:center; color:#ffd700; font-weight:bold;">⚜️</div>
+              <div>
+                <div id="peerDisplayName" style="font-weight:700; font-size:14px; color:var(--gold-main);">عضو ELITE</div>
+                <div id="peerPresenceStatus" style="font-size:11px; color:var(--text-muted);"></div>
+              </div>
             </div>
           </div>
-          <div style="font-size:11px; color:#5cff9d;" title="مشفرة بين الطرفين">🔒 مشفرة</div>
-          <button type="button" id="chatMenuBtn" class="icon-action-btn" title="خيارات الدردشة">⋮</button>
-
-          <!-- Three Dots Menu -->
-          <div id="chatDropdownMenu" class="dropdown-menu-box hidden">
-            <button type="button" class="dropdown-item-btn" id="menuMediaBtn"><span>الوسائط والروابط</span><span>🖼️</span></button>
-            <button type="button" class="dropdown-item-btn" id="menuClearBtn"><span>مسح محتوى الدردشة</span><span>🧹</span></button>
-            <button type="button" class="dropdown-item-btn" id="menuMuteBtn"><span id="muteLabel">كتم الإشعارات</span><span>🔔</span></button>
-            <button type="button" class="dropdown-item-btn" id="menuThemeBtn" style="border-bottom:none;"><span>السمة</span><span>🎨</span></button>
+          <div style="position:relative;">
+            <button type="button" id="chatDotsMenuBtn" class="btn-neon" style="padding:6px 12px; font-size:18px; line-height:1;">⋮</button>
+            <div id="chatDotsDropdown" class="dots-dropdown hidden">
+              <button type="button" id="optMediaLinksBtn">الوسائط والروابط</button>
+              <button type="button" id="optClearChatBtn">مسح محتوى الدردشة</button>
+              <button type="button" id="optToggleMuteBtn">كتم / تفعيل الإشعارات</button>
+              <button type="button" id="optChatThemeBtn">السمة</button>
+            </div>
           </div>
         </div>
 
-        <div class="chat-messages-area" id="chatMessagesArea"></div>
-
-        <div id="replyPreviewBar" class="reply-banner hidden">
-          <span id="replyPreviewText"></span>
-          <button type="button" id="cancelReplyBtn" style="background:none; border:none; color:#ff6b6b; font-weight:bold; cursor:pointer;">✕</button>
+        <!-- Reply Preview Banner -->
+        <div id="replyPreviewBar" class="hidden" style="background:rgba(255,215,0,0.12); padding:6px 12px; font-size:12px; display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid rgba(255,215,0,0.2);">
+          <span id="replyPreviewText" style="color:var(--gold-main);"></span>
+          <button type="button" id="cancelReplyBtn" style="background:none; border:none; color:#ff6b6b; cursor:pointer; font-weight:bold;">✕</button>
         </div>
 
-        <div id="pendingMediaBar" class="reply-banner hidden">
-          <span id="pendingMediaName"></span>
-          <label style="display:inline-flex; align-items:center; gap:4px; font-size:11px; color:#fff; cursor:pointer;">
-            <input type="checkbox" id="viewOnceCheck"> مشاهدة مرة واحدة ①
+        <!-- Messages Stream -->
+        <div class="chat-messages-area" id="chatMessagesStream"></div>
+
+        <!-- Media Pending Preview -->
+        <div id="pendingMediaBar" class="hidden" style="background:rgba(176,38,255,0.15); padding:8px 12px; font-size:12px; display:flex; justify-content:space-between; align-items:center;">
+          <span id="pendingMediaName" style="color:#fff;">ملف مرفق</span>
+          <label style="display:flex; align-items:center; gap:4px; color:#ffd700; cursor:pointer;">
+            <input type="checkbox" id="viewOnceCheckbox"> مشاهدة مرة واحدة ①
           </label>
-          <button type="button" id="cancelMediaBtn" style="background:none; border:none; color:#ff6b6b; font-weight:bold; cursor:pointer;">✕</button>
+          <button type="button" id="cancelPendingMediaBtn" style="background:none; border:none; color:#ff6b6b; cursor:pointer;">✕</button>
         </div>
 
-        <form class="chat-input-bar" id="chatSendForm">
-          <input type="file" id="chatFileInput" accept="image/*,video/*,audio/*" class="hidden">
-          <button type="button" id="attachMediaBtn" class="icon-action-btn" title="إرفاق وسائط">📎</button>
-          <input type="text" id="chatMessageInput" placeholder="اكتب رسالتك المشفرة هنا..." autocomplete="off">
-          <button type="submit" id="sendMsgBtn" class="btn-neon btn-gold" style="padding:9px 16px; border-radius:20px;">إرسال</button>
-        </form>
+        <!-- Input Bar -->
+        <div class="chat-input-bar">
+          <label class="btn-neon" style="padding:8px 10px; cursor:pointer; margin:0;" title="إرفاق صورة أو فيديو أو صوت">
+            📎
+            <input type="file" id="chatMediaInput" accept="image/*,video/*,audio/*" style="display:none;">
+          </label>
+          <input type="text" id="chatMessageInput" class="elite-input" placeholder="اكتب رسالتك هنا..." style="margin:0; flex:1;">
+          <button type="button" id="sendChatMsgBtn" class="btn-neon btn-gold" style="padding:8px 16px;">إرسال</button>
+        </div>
       </div>
     </section>
   </main>
 
   <!-- Add Status Modal -->
   <div id="addStatusModal" class="modal-backdrop hidden">
-    <div class="modal-card">
-      <h3 style="margin-top:0; color:var(--gold-main);">إضافة حالة جديدة (24 ساعة)</h3>
-      <label>نوع الحالة</label>
-      <select id="statusTypeSelect">
+    <div class="elite-card" style="width:92%; max-width:420px; margin:auto;">
+      <h3 style="color:var(--gold-main); margin-top:0;">إضافة حالة جديدة (24 ساعة)</h3>
+      <label style="font-size:13px; color:var(--text-muted);">نوع الحالة</label>
+      <select id="statusTypeSelect" class="elite-input">
         <option value="text">حالة نصية ملونة</option>
-        <option value="media">صورة أو فيديو من الهاتف</option>
+        <option value="media">صورة أو فيديو من المعرض</option>
       </select>
       <div id="statusTextFields">
-        <label>نص الحالة</label>
-        <textarea id="statusTextInput" rows="3" placeholder="اكتب نص الحالة..."></textarea>
-        <label>لون الخلفية</label>
-        <input type="color" id="statusColorInput" value="#2a0e4d" style="height:44px; padding:4px;">
+        <label style="font-size:13px; color:var(--text-muted);">نص الحالة</label>
+        <textarea id="statusTextContent" class="elite-input" rows="3" placeholder="اكتب نص الحالة..."></textarea>
+        <label style="font-size:13px; color:var(--text-muted);">لون الخلفية</label>
+        <input type="color" id="statusBgColor" class="elite-input" value="#2b0c54" style="height:44px; padding:4px;">
       </div>
       <div id="statusMediaFields" class="hidden">
-        <label>اختر صورة أو فيديو</label>
-        <input type="file" id="statusFileInput" accept="image/*,video/*">
-        <label>تعليق اختياري</label>
-        <input type="text" id="statusCaptionInput" placeholder="تعليق على الحالة...">
+        <label style="font-size:13px; color:var(--text-muted);">اختر صورة أو فيديو</label>
+        <input type="file" id="statusMediaFile" class="elite-input" accept="image/*,video/*">
+        <input type="text" id="statusCaptionInput" class="elite-input" placeholder="تعليق اختياري...">
       </div>
-      <div style="display:flex; gap:10px; margin-top:14px;">
+      <div style="display:flex; gap:10px; margin-top:12px;">
         <button type="button" id="publishStatusBtn" class="btn-neon btn-gold" style="flex:1;">نشر الحالة</button>
-        <button type="button" class="btn-neon close-modal-btn" data-target="addStatusModal" style="flex:1;">إغلاق</button>
+        <button type="button" id="closeAddStatusModalBtn" class="btn-neon" style="flex:1;">إغلاق</button>
       </div>
     </div>
   </div>
 
   <!-- View Status Modal -->
   <div id="viewStatusModal" class="modal-backdrop hidden">
-    <div class="modal-card" style="text-align:center;">
-      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;">
-        <strong id="viewerStatusOwner" style="color:var(--gold-main);"></strong>
-        <button type="button" class="btn-neon close-modal-btn" data-target="viewStatusModal" style="padding:4px 10px;">✕</button>
-      </div>
-      <div id="viewerStatusContent" style="min-height:220px; border-radius:14px; display:flex; align-items:center; justify-content:center; padding:16px; overflow:hidden;"></div>
-      <div id="viewerStatusCaption" style="margin-top:8px; font-size:13px; color:var(--text-main);"></div>
-      <div id="viewerViewsInfo" style="margin-top:10px; font-size:12px; color:var(--gold-main);"></div>
-      <div id="viewerReplyBox" style="display:flex; gap:8px; margin-top:12px;">
-        <input type="text" id="statusReplyInput" placeholder="الرد على الحالة في الخاص..." style="margin:0;">
-        <button type="button" id="sendStatusReplyBtn" class="btn-neon btn-gold">رد</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Message Actions Modal -->
-  <div id="msgActionsModal" class="modal-backdrop hidden">
-    <div class="modal-card">
-      <h4 style="margin-top:0; color:var(--gold-main);">خيارات الرسالة</h4>
-      <div style="display:flex; flex-direction:column; gap:8px;">
-        <button type="button" id="actCopyMsg" class="btn-neon">نسخ النص</button>
-        <button type="button" id="actReplyMsg" class="btn-neon">رد / اقتباس</button>
-        <button type="button" id="actForwardMsg" class="btn-neon">إعادة توجيه</button>
-        <button type="button" id="actSaveNoteMsg" class="btn-neon btn-gold">حفظ في الملاحظات</button>
-        <button type="button" id="actReportMsg" class="btn-neon" style="border-color:#ff9f43; color:#ff9f43;">إبلاغ للإدارة</button>
-        <button type="button" id="actDeleteMsg" class="btn-neon" style="border-color:#ff5252; color:#ff5252;">حذف الرسالة</button>
-        <button type="button" class="btn-neon close-modal-btn" data-target="msgActionsModal">إلغاء</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Media & Links Modal -->
-  <div id="mediaLinksModal" class="modal-backdrop hidden">
-    <div class="modal-card">
+    <div class="elite-card" style="width:94%; max-width:440px; margin:auto; text-align:center;">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-        <h3 style="margin:0; color:var(--gold-main);">الوسائط والروابط</h3>
-        <button type="button" class="btn-neon close-modal-btn" data-target="mediaLinksModal" style="padding:4px 10px;">✕</button>
+        <strong id="viewerStatusAuthor" style="color:var(--gold-main);"></strong>
+        <button type="button" id="closeViewStatusBtn" class="btn-neon" style="padding:4px 10px;">✕</button>
       </div>
-      <div style="display:flex; gap:8px; margin-bottom:12px;">
-        <button type="button" id="tabMediaBtn" class="btn-neon btn-gold" style="flex:1;">الوسائط</button>
-        <button type="button" id="tabLinksBtn" class="btn-neon" style="flex:1;">الروابط</button>
-      </div>
-      <div id="mediaTabContent" style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px;"></div>
-      <div id="linksTabContent" class="hidden" style="display:flex; flex-direction:column; gap:8px;"></div>
-    </div>
-  </div>
-
-  <!-- Chat Theme Modal -->
-  <div id="chatThemeModal" class="modal-backdrop hidden">
-    <div class="modal-card">
-      <h3 style="margin-top:0; color:var(--gold-main);">تخصيص سمة الدردشة</h3>
-      <label>خلفية المحادثة (من المعرض)</label>
-      <input type="file" id="themeBgFileInput" accept="image/*">
-      <label>لون الفقاعات الصادرة</label>
-      <input type="color" id="themeSentColor" value="#6a1b9a" style="height:42px; padding:4px;">
-      <label>لون الفقاعات الواردة</label>
-      <input type="color" id="themeRecvColor" value="#1e1233" style="height:42px; padding:4px;">
-      <label>تصميم الفقاعات (20 تصميماً)</label>
-      <select id="themeBubbleStyle"></select>
-      <label>تطبيق السمة على:</label>
-      <select id="themeScopeSelect">
-        <option value="self">طرف واحد (عندي فقط)</option>
-        <option value="both">كلا الطرفين (عندي وعند الطرف الآخر)</option>
-      </select>
-      <div style="display:flex; gap:8px; margin-top:14px;">
-        <button type="button" id="saveChatThemeBtn" class="btn-neon btn-gold" style="flex:1;">حفظ السمة</button>
-        <button type="button" id="resetChatThemeBtn" class="btn-neon" style="flex:1;">افتراضي</button>
-        <button type="button" class="btn-neon close-modal-btn" data-target="chatThemeModal">إغلاق</button>
+      <div id="viewerStatusContent" style="min-height:240px; border-radius:14px; display:flex; align-items:center; justify-content:center; padding:18px; overflow:hidden;"></div>
+      <div id="viewerStatusCaption" style="margin-top:8px; font-size:13px; color:var(--text-main);"></div>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px; gap:8px;">
+        <span id="viewerStatusViews" style="font-size:12px; color:var(--text-muted);">👁 0 مشاهدة</span>
+        <button type="button" id="deleteMyStatusBtn" class="btn-neon hidden" style="color:#ff6b6b; padding:6px 12px; font-size:12px;">حذف الحالة</button>
+        <button type="button" id="replyToStatusBtn" class="btn-neon btn-gold" style="padding:6px 12px; font-size:12px;">رد في الخاص</button>
       </div>
     </div>
   </div>
 
   <!-- Saved Notes Modal -->
-  <div id="notesModal" class="modal-backdrop hidden">
-    <div class="modal-card">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-        <h3 style="margin:0; color:var(--gold-main);">الملاحظات والرسائل المحفوظة</h3>
-        <button type="button" class="btn-neon close-modal-btn" data-target="notesModal" style="padding:4px 10px;">✕</button>
+  <div id="savedNotesModal" class="modal-backdrop hidden">
+    <div class="elite-card" style="width:94%; max-width:460px; margin:auto; max-height:80dvh; overflow-y:auto;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 style="margin:0; color:var(--gold-main);">الملاحظات المحفوظة</h3>
+        <button type="button" id="closeSavedNotesBtn" class="btn-neon" style="padding:4px 10px;">✕</button>
       </div>
-      <div id="savedNotesList" style="display:flex; flex-direction:column; gap:10px;"></div>
+      <div id="savedNotesList"></div>
     </div>
   </div>
 
-  <!-- View Once Protection Modal -->
-  <div id="viewOnceModal" class="modal-backdrop hidden" oncontextmenu="return false;">
-    <div class="modal-card" style="text-align:center;">
-      <div style="color:var(--gold-main); font-size:13px; margin-bottom:8px;">صورة للمشاهدة مرة واحدة ① (محمية)</div>
-      <canvas id="viewOnceCanvas" style="max-width:100%; border-radius:12px; border:1px solid var(--gold-main);"></canvas>
-      <button type="button" id="closeViewOnceBtn" class="btn-neon btn-gold" style="margin-top:12px; width:100%;">إغلاق وحذف نهائياً</button>
+  <!-- Media & Links Modal -->
+  <div id="mediaLinksModal" class="modal-backdrop hidden">
+    <div class="elite-card" style="width:94%; max-width:460px; margin:auto; max-height:80dvh; overflow-y:auto;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h3 style="margin:0; color:var(--gold-main);">الوسائط والروابط</h3>
+        <button type="button" id="closeMediaLinksBtn" class="btn-neon" style="padding:4px 10px;">✕</button>
+      </div>
+      <div style="display:flex; gap:8px; margin-bottom:12px;">
+        <button type="button" id="tabMediaBtn" class="btn-neon btn-gold" style="flex:1;">الوسائط</button>
+        <button type="button" id="tabLinksBtn" class="btn-neon" style="flex:1;">الروابط</button>
+      </div>
+      <div id="mediaLinksBody"></div>
+    </div>
+  </div>
+
+  <!-- Chat Theme Modal -->
+  <div id="chatThemeModal" class="modal-backdrop hidden">
+    <div class="elite-card" style="width:94%; max-width:440px; margin:auto; max-height:85dvh; overflow-y:auto;">
+      <h3 style="margin-top:0; color:var(--gold-main);">سمة المحادثة</h3>
+      <label style="font-size:13px; color:var(--text-muted);">خلفية الدردشة (من المعرض)</label>
+      <input type="file" id="chatBgUploadInput" class="elite-input" accept="image/*">
+      <div style="display:flex; gap:10px;">
+        <div style="flex:1;">
+          <label style="font-size:12px; color:var(--text-muted);">لون فقاعتي</label>
+          <input type="color" id="sentBubbleColorInput" class="elite-input" value="#4b1280" style="height:40px; padding:3px;">
+        </div>
+        <div style="flex:1;">
+          <label style="font-size:12px; color:var(--text-muted);">لون فقاعة الطرف الآخر</label>
+          <input type="color" id="recvBubbleColorInput" class="elite-input" value="#1a0f30" style="height:40px; padding:3px;">
+        </div>
+      </div>
+      <label style="font-size:13px; color:var(--text-muted);">تصميم الفقاعات (1 إلى 20)</label>
+      <select id="chatBubbleStyleSelect" class="elite-input"></select>
+
+      <label style="font-size:13px; color:var(--text-muted);">نطاق التطبيق</label>
+      <select id="themeScopeSelect" class="elite-input">
+        <option value="self">في طرف واحد (عندي فقط)</option>
+        <option value="both">في كلا الطرفين</option>
+      </select>
+
+      <div style="display:flex; gap:10px; margin-top:12px;">
+        <button type="button" id="saveChatThemeBtn" class="btn-neon btn-gold" style="flex:1;">تطبيق السمة</button>
+        <button type="button" id="closeChatThemeBtn" class="btn-neon" style="flex:1;">إلغاء</button>
+      </div>
     </div>
   </div>
 
   <script type="module">
     import {
-      initLayout, getCurrentUser, isDeveloperUser, ghGet, ghSet,
-      uploadMediaToGitHub, formatPresenceText, buildLinkPreviewHTML,
-      infinityLoaderHTML, fleurSVG
+      initLayout, getCurrentUser, ghGet, ghSet, uploadMediaToGitHub,
+      formatPresenceText, buildLinkPreviewHTML, extractFirstUrl, infinityLoaderHTML, isDeveloperUser
     } from "./app.js";
 
     initLayout("chats");
-
     const me = getCurrentUser();
     if (!me) {
       window.location.href = "auth";
     }
 
-    const isPrivileged = isDeveloperUser(me) || me?.isEmperor || me?.isViceEmperor;
-    let allUsers = {};
-    let activePeer = null;
-    let activeRoomId = null;
-    let replyToMsg = null;
-    let pendingFile = null;
-    let selectedMsgId = null;
-    let selectedMsgObj = null;
-    let pollTimer = null;
-
     // Populate 20 bubble styles
-    const styleSelect = document.getElementById("themeBubbleStyle");
+    const styleSel = document.getElementById("chatBubbleStyleSelect");
     for (let i = 1; i <= 20; i++) {
       const opt = document.createElement("option");
-      opt.value = String(i);
-      opt.textContent = `تصميم فقاعة إمبراطوري رقم ${i}`;
-      styleSelect.appendChild(opt);
+      opt.value = `b-style-${i}`;
+      opt.textContent = `تصميم الفقاعة رقم (${i})`;
+      styleSel.appendChild(opt);
     }
 
-    // Modal close buttons
-    document.querySelectorAll(".close-modal-btn").forEach(btn => {
-      btn.addEventListener("click", () => {
-        document.getElementById(btn.dataset.target)?.classList.add("hidden");
-      });
-    });
+    let allUsers = {};
+    let activePeer = null;
+    let activeRoomId = "";
+    let replyingTo = null;
+    let pendingFile = null;
+    let pollTimer = null;
 
     function getRoomId(p1, p2) {
       return [String(p1), String(p2)].sort().join("_");
     }
 
-    // Load Users & Statuses
-    async function loadListScreen(force = false) {
-      const container = document.getElementById("usersListContainer");
-      if (!Object.keys(allUsers).length) {
-        container.innerHTML = infinityLoaderHTML("جاري تحميل قائمة الأعضاء...");
-      }
-      allUsers = (await ghGet("users", force)) || {};
-      await renderStatuses(force);
-      renderUsersList();
-    }
-
-    function renderUsersList() {
-      const container = document.getElementById("usersListContainer");
-      const query = (document.getElementById("userSearchInput").value || "").trim().toLowerCase();
-      const list = Object.values(allUsers).filter(u => {
-        if (!u || String(u.phone) === String(me.phone)) return false;
-        if (!query) return true;
-        return (u.name || "").toLowerCase().includes(query) ||
-               (u.username || "").toLowerCase().includes(query) ||
-               String(u.phone || "").includes(query);
-      });
-
-      if (!list.length) {
-        container.innerHTML = `<div class="glass-card" style="text-align:center; color:var(--text-muted);">لا يوجد أعضاء مطابقون للبحث حالياً.</div>`;
-        return;
-      }
-
-      ghGet("chats").then(chats => {
-        const chatsObj = chats || {};
-        container.innerHTML = list.map(u => {
-          const rId = getRoomId(me.phone, u.phone);
-          const msgs = Object.values(chatsObj[rId]?.messages || {});
-          const unread = msgs.filter(m => String(m.senderPhone) !== String(me.phone) && !m.read).length;
-          const presence = formatPresenceText(u, isPrivileged);
-          return `<div class="user-row" data-phone="${u.phone}">
-            <div style="display:flex; align-items:center; gap:12px; min-width:0;">
-              <img class="user-row-avatar" src="${u.avatar || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' fill='%23160b2b'/><text x='50%' y='55%' dominant-baseline='middle' text-anchor='middle' fill='%23ffd700' font-size='28'>⚜</text></svg>"}" alt="avatar">
-              <div style="min-width:0;">
-                <div style="font-weight:700; color:var(--gold-main); font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${u.name || u.username || u.phone}</div>
-                <div style="font-size:12px; color:var(--text-muted);">@${u.username || u.phone} ${presence ? "• " + presence : ""}</div>
-              </div>
-            </div>
-            ${unread > 0 ? `<span class="unread-badge">${unread}</span>` : `<span style="color:var(--gold-main); font-size:13px;">مراسلة ❮</span>`}
-          </div>`;
-        }).join("");
-
-        container.querySelectorAll(".user-row").forEach(row => {
-          row.addEventListener("click", () => openChatWith(row.dataset.phone));
-        });
-      });
-    }
-
-    document.getElementById("userSearchInput").addEventListener("input", renderUsersList);
-
-    // 24h Statuses
-    async function renderStatuses(force = false) {
-      const strip = document.getElementById("statusStrip");
-      const rawStatuses = (await ghGet("statuses", force)) || {};
+    async function loadStatuses() {
+      const strip = document.getElementById("statusStripContainer");
+      const rawStatuses = (await ghGet("statuses")) || {};
       const now = Date.now();
       const dayMs = 24 * 60 * 60 * 1000;
-      const validStatuses = {};
-      let cleaned = false;
+      const validStatuses = [];
+      let expiredCleaned = false;
 
-      for (const [id, st] of Object.entries(rawStatuses)) {
-        if (now - Number(st.timestamp || 0) <= dayMs) {
-          validStatuses[id] = st;
+      for (const [sid, st] of Object.entries(rawStatuses)) {
+        if (now - Number(st.timestamp || 0) > dayMs) {
+          delete rawStatuses[sid];
+          expiredCleaned = true;
         } else {
-          cleaned = true;
+          validStatuses.push({ id: sid, ...st });
         }
       }
-      if (cleaned) ghSet("statuses", validStatuses).catch(() => {});
+      if (expiredCleaned) await ghSet("statuses", rawStatuses);
 
-      const myAvatar = me.avatar || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' fill='%23160b2b'/><text x='50%' y='55%' dominant-baseline='middle' text-anchor='middle' fill='%23ffd700' font-size='28'>⚜</text></svg>";
-      let html = `<div class="status-item" id="myAddStatusTrigger">
-        <div class="status-ring">
-          <img src="${myAvatar}" alt="my status">
-          <span class="status-add-plus">+</span>
-        </div>
-        <span class="status-name">حالتي</span>
-      </div>`;
-
-      const groupedByPhone = {};
-      Object.entries(validStatuses).forEach(([id, st]) => {
-        if (!groupedByPhone[st.phone]) groupedByPhone[st.phone] = [];
-        groupedByPhone[st.phone].push({ id, ...st });
-      });
-
-      for (const [phone, items] of Object.entries(groupedByPhone)) {
-        const latest = items[items.length - 1];
-        const owner = allUsers[phone] || { name: latest.ownerName || phone, avatar: myAvatar };
-        html += `<div class="status-item status-view-trigger" data-phone="${phone}">
+      let html = `
+        <div class="status-bubble-item" id="myAddStatusTrigger">
           <div class="status-ring">
-            <img src="${owner.avatar || myAvatar}" alt="status">
+            ${me.avatar ? `<img src="${me.avatar}" alt="me">` : `<div class="status-fallback">⚜️</div>`}
+            <span class="status-add-plus">+</span>
           </div>
-          <span class="status-name">${String(phone) === String(me.phone) ? "حالتي المنشورة" : (owner.name || phone)}</span>
-        </div>`;
-      }
+          <span class="status-name">حالتي</span>
+        </div>
+      `;
+
+      validStatuses.sort((a, b) => b.timestamp - a.timestamp).forEach(st => {
+        const viewed = Array.isArray(st.views) && st.views.includes(me.phone);
+        html += `
+          <div class="status-bubble-item" data-status-id="${st.id}">
+            <div class="status-ring ${viewed ? "viewed" : ""}">
+              ${st.authorAvatar ? `<img src="${st.authorAvatar}" alt="">` : `<div class="status-fallback">${(st.authorName || "E")[0]}</div>`}
+            </div>
+            <span class="status-name">${st.authorPhone === me.phone ? "حالتي المنشورة" : (st.authorName || "عضو")}</span>
+          </div>
+        `;
+      });
 
       strip.innerHTML = html;
 
@@ -622,537 +473,335 @@
         document.getElementById("addStatusModal").classList.remove("hidden");
       });
 
-      strip.querySelectorAll(".status-view-trigger").forEach(el => {
-        el.addEventListener("click", () => openStatusViewer(groupedByPhone[el.dataset.phone]));
+      strip.querySelectorAll("[data-status-id]").forEach(el => {
+        el.addEventListener("click", () => openStatusViewer(el.dataset.statusId));
       });
     }
 
-    document.getElementById("statusTypeSelect").addEventListener("change", (e) => {
-      const isMedia = e.target.value === "media";
-      document.getElementById("statusTextFields").classList.toggle("hidden", isMedia);
-      document.getElementById("statusMediaFields").classList.toggle("hidden", !isMedia);
-    });
+    async function openStatusViewer(statusId) {
+      const statuses = (await ghGet("statuses", true)) || {};
+      const st = statuses[statusId];
+      if (!st) return;
 
-    document.getElementById("publishStatusBtn").addEventListener("click", async () => {
-      const btn = document.getElementById("publishStatusBtn");
-      const type = document.getElementById("statusTypeSelect").value;
-      btn.disabled = true;
-      btn.textContent = "جاري النشر...";
-
-      try {
-        const id = `st_${Date.now()}`;
-        const entry = {
-          phone: me.phone,
-          ownerName: me.name || me.username || me.phone,
-          type,
-          timestamp: Date.now(),
-          viewers: {}
-        };
-
-        if (type === "text") {
-          const txt = document.getElementById("statusTextInput").value.trim();
-          if (!txt) throw new Error("يرجى كتابة نص الحالة.");
-          entry.text = txt;
-          entry.bgColor = document.getElementById("statusColorInput").value;
-        } else {
-          const file = document.getElementById("statusFileInput").files[0];
-          if (!file) throw new Error("يرجى اختيار صورة أو فيديو.");
-          entry.mediaUrl = await uploadMediaToGitHub(file, "statuses");
-          entry.mediaMime = file.type;
-          entry.caption = document.getElementById("statusCaptionInput").value.trim();
-        }
-
-        const statuses = (await ghGet("statuses", true)) || {};
-        statuses[id] = entry;
+      if (!Array.isArray(st.views)) st.views = [];
+      if (!st.views.includes(me.phone)) {
+        st.views.push(me.phone);
+        statuses[statusId] = st;
         await ghSet("statuses", statuses);
-
-        document.getElementById("addStatusModal").classList.add("hidden");
-        document.getElementById("statusTextInput").value = "";
-        await renderStatuses(true);
-      } catch (err) {
-        alert(err.message || "تعذر نشر الحالة.");
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "نشر الحالة";
       }
-    });
 
-    async function openStatusViewer(items) {
-      if (!items || !items.length) return;
-      const st = items[items.length - 1];
-      document.getElementById("viewerStatusOwner").textContent = st.ownerName || st.phone;
+      document.getElementById("viewerStatusAuthor").textContent = st.authorName || "عضو ELITE";
       const box = document.getElementById("viewerStatusContent");
       const cap = document.getElementById("viewerStatusCaption");
-      const viewsInfo = document.getElementById("viewerViewsInfo");
-      const replyBox = document.getElementById("viewerReplyBox");
+      cap.textContent = st.caption || "";
 
-      if (st.type === "text") {
-        box.style.background = st.bgColor || "#2a0e4d";
-        box.innerHTML = `<div style="font-size:20px; font-weight:700; color:#fff;">${st.text}</div>`;
-        cap.textContent = "";
-      } else {
+      if (st.type === "media" && st.mediaUrl) {
         box.style.background = "#000";
-        if ((st.mediaMime || "").startsWith("video")) {
-          box.innerHTML = `<video src="${st.mediaUrl}" controls autoplay playsinline style="max-width:100%; max-height:300px; border-radius:10px;"></video>`;
+        if (st.mediaType && st.mediaType.startsWith("video")) {
+          box.innerHTML = `<video src="${st.mediaUrl}" controls autoplay playsinline style="max-width:100%; max-height:320px; border-radius:10px;"></video>`;
         } else {
-          box.innerHTML = `<img src="${st.mediaUrl}" style="max-width:100%; max-height:300px; border-radius:10px;">`;
+          box.innerHTML = `<img src="${st.mediaUrl}" style="max-width:100%; max-height:320px; border-radius:10px;">`;
         }
-        cap.textContent = st.caption || "";
-      }
-
-      const isMine = String(st.phone) === String(me.phone);
-      replyBox.classList.toggle("hidden", isMine);
-
-      if (isMine) {
-        const viewersList = Object.values(st.viewers || {});
-        viewsInfo.textContent = `المشاهدات (${viewersList.length}): ${viewersList.join("، ") || "لا يوجد مشاهدون بعد"}`;
       } else {
-        viewsInfo.textContent = "";
-        const statuses = (await ghGet("statuses", true)) || {};
-        if (statuses[st.id]) {
-          statuses[st.id].viewers = statuses[st.id].viewers || {};
-          statuses[st.id].viewers[me.phone] = me.name || me.username || me.phone;
-          await ghSet("statuses", statuses);
-        }
+        box.style.background = st.bgColor || "#2b0c54";
+        box.innerHTML = `<div style="font-size:18px; font-weight:700; color:#fff; line-height:1.6;">${st.text || ""}</div>`;
       }
 
-      document.getElementById("sendStatusReplyBtn").onclick = async () => {
-        const replyTxt = document.getElementById("statusReplyInput").value.trim();
-        if (!replyTxt) return;
-        document.getElementById("statusReplyInput").value = "";
-        document.getElementById("viewStatusModal").classList.add("hidden");
-        await openChatWith(st.phone);
-        await sendMessagePayload(`رد على حالتك: "${st.text || st.caption || "وسائط"}"
-${replyTxt}`);
-      };
+      document.getElementById("viewerStatusViews").textContent = `👁 ${st.views.length} مشاهدة`;
+      const delBtn = document.getElementById("deleteMyStatusBtn");
+      const repBtn = document.getElementById("replyToStatusBtn");
+
+      if (st.authorPhone === me.phone || isDeveloperUser(me)) {
+        delBtn.classList.remove("hidden");
+        delBtn.onclick = async () => {
+          delete statuses[statusId];
+          await ghSet("statuses", statuses);
+          document.getElementById("viewStatusModal").classList.add("hidden");
+          loadStatuses();
+        };
+      } else {
+        delBtn.classList.add("hidden");
+      }
+
+      if (st.authorPhone !== me.phone) {
+        repBtn.classList.remove("hidden");
+        repBtn.onclick = () => {
+          document.getElementById("viewStatusModal").classList.add("hidden");
+          openChatWith(st.authorPhone);
+        };
+      } else {
+        repBtn.classList.add("hidden");
+      }
 
       document.getElementById("viewStatusModal").classList.remove("hidden");
     }
 
-    // Open Active Chat
+    async function loadUsersAndChats(filter = "") {
+      const container = document.getElementById("allUsersChatList");
+      if (!Object.keys(allUsers).length) {
+        container.innerHTML = infinityLoaderHTML();
+      }
+      allUsers = (await ghGet("users", true)) || {};
+      const chats = (await ghGet("chats")) || {};
+
+      const q = filter.trim().toLowerCase();
+      const list = Object.values(allUsers).filter(u => {
+        if (!u || !u.phone || String(u.phone) === String(me.phone)) return false;
+        if (!q) return true;
+        return (u.name || "").toLowerCase().includes(q) || (u.username || "").toLowerCase().includes(q) || String(u.phone).includes(q);
+      });
+
+      if (!list.length) {
+        container.innerHTML = `<div class="elite-card" style="text-align:center; color:var(--text-muted);">لا يوجد أعضاء مطابقون حالياً.</div>`;
+        return;
+      }
+
+      container.innerHTML = list.map(u => {
+        const rid = getRoomId(me.phone, u.phone);
+        const room = chats[rid] || {};
+        const msgs = Object.values(room.messages || {}).filter(m => !(m.clearedBy || []).includes(me.phone));
+        msgs.sort((a, b) => a.timestamp - b.timestamp);
+        const lastMsg = msgs[msgs.length - 1];
+        const unread = msgs.filter(m => m.senderPhone !== me.phone && !m.read).length;
+
+        return `
+          <div class="elite-card user-chat-row" data-peer-phone="${u.phone}">
+            ${u.avatar ? `<img src="${u.avatar}" class="user-chat-avatar" alt="">` : `<div class="user-chat-avatar">${(u.name || "E")[0]}</div>`}
+            <div style="flex:1; min-width:0;">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <strong style="color:var(--gold-main); font-size:15px;">${u.name || "عضو ELITE"}</strong>
+                ${unread > 0 ? `<span class="unread-badge">${unread}</span>` : ""}
+              </div>
+              <div style="font-size:12px; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                ${lastMsg ? (lastMsg.text || "📎 مرفق وسائط") : `@${u.username || "member"} • اضغط لبدء المحادثة`}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      container.querySelectorAll("[data-peer-phone]").forEach(row => {
+        row.addEventListener("click", () => openChatWith(row.dataset.peerPhone));
+      });
+    }
+
     async function openChatWith(peerPhone) {
-      allUsers = (await ghGet("users")) || allUsers;
-      activePeer = allUsers[peerPhone] || { phone: peerPhone, name: peerPhone, username: peerPhone };
+      if (!Object.keys(allUsers).length) {
+        allUsers = (await ghGet("users", true)) || {};
+      }
+      activePeer = allUsers[peerPhone] || { phone: peerPhone, name: "عضو ELITE" };
       activeRoomId = getRoomId(me.phone, peerPhone);
 
       document.getElementById("chatListView").classList.add("hidden");
-      document.getElementById("activeChatView").classList.remove("hidden");
+      document.getElementById("chatRoomView").classList.remove("hidden");
 
-      document.getElementById("peerAvatar").src = activePeer.avatar || "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' fill='%23160b2b'/><text x='50%' y='55%' dominant-baseline='middle' text-anchor='middle' fill='%23ffd700' font-size='28'>⚜</text></svg>";
-      document.getElementById("peerName").textContent = activePeer.name || activePeer.username || activePeer.phone;
-      document.getElementById("peerPresence").textContent = formatPresenceText(activePeer, isPrivileged);
+      document.getElementById("peerDisplayName").textContent = activePeer.name || "عضو ELITE";
+      const priv = isDeveloperUser(me) || me.isEmperor || me.isViceEmperor;
+      document.getElementById("peerPresenceStatus").textContent = formatPresenceText(activePeer, priv);
 
-      document.getElementById("peerProfileTrigger").onclick = () => {
-        window.location.href = `profile?u=${encodeURIComponent(activePeer.username || activePeer.phone)}`;
+      const avImg = document.getElementById("peerAvatarImg");
+      const avFb = document.getElementById("peerAvatarFallback");
+      if (activePeer.avatar) {
+        avImg.src = activePeer.avatar;
+        avImg.style.display = "block";
+        avFb.style.display = "none";
+      } else {
+        avImg.style.display = "none";
+        avFb.style.display = "flex";
+        avFb.textContent = (activePeer.name || "E")[0];
+      }
+
+      document.getElementById("peerHeaderClickable").onclick = () => {
+        if (activePeer.username) {
+          window.location.href = `profile?u=${encodeURIComponent(activePeer.username)}`;
+        } else {
+          window.location.href = `profile?phone=${encodeURIComponent(activePeer.phone)}`;
+        }
       };
 
-      const mutedRooms = JSON.parse(localStorage.getItem("elite_muted_rooms") || "{}");
-      document.getElementById("muteLabel").textContent = mutedRooms[activeRoomId] ? "تفعيل الإشعارات" : "كتم الإشعارات";
-
       await renderRoomMessages(true);
-
       if (pollTimer) clearInterval(pollTimer);
-      pollTimer = setInterval(() => renderRoomMessages(true), 4500);
+      pollTimer = setInterval(() => renderRoomMessages(false), 5000);
     }
 
-    document.getElementById("backToChatsBtn").addEventListener("click", () => {
-      if (pollTimer) clearInterval(pollTimer);
-      activePeer = null;
-      activeRoomId = null;
-      document.getElementById("activeChatView").classList.add("hidden");
-      document.getElementById("chatListView").classList.remove("hidden");
-      loadListScreen(true);
-    });
-
-    // Three dots menu
-    const menuBtn = document.getElementById("chatMenuBtn");
-    const dropdown = document.getElementById("chatDropdownMenu");
-    menuBtn.addEventListener("click", (e) => {
-      e.stopPropagation();
-      dropdown.classList.toggle("hidden");
-    });
-    document.addEventListener("click", () => dropdown.classList.add("hidden"));
-
-    // Clear chat (self only)
-    document.getElementById("menuClearBtn").addEventListener("click", () => {
-      if (!confirm("هل تريد مسح محتوى هذه الدردشة من عندك فقط؟")) return;
-      const cleared = JSON.parse(localStorage.getItem("elite_cleared_chats") || "{}");
-      cleared[activeRoomId] = Date.now();
-      localStorage.setItem("elite_cleared_chats", JSON.stringify(cleared));
-      renderRoomMessages(false);
-    });
-
-    // Mute / Unmute
-    document.getElementById("menuMuteBtn").addEventListener("click", () => {
-      const mutedRooms = JSON.parse(localStorage.getItem("elite_muted_rooms") || "{}");
-      mutedRooms[activeRoomId] = !mutedRooms[activeRoomId];
-      localStorage.setItem("elite_muted_rooms", JSON.stringify(mutedRooms));
-      document.getElementById("muteLabel").textContent = mutedRooms[activeRoomId] ? "تفعيل الإشعارات" : "كتم الإشعارات";
-      alert(mutedRooms[activeRoomId] ? "تم كتم إشعارات هذه الدردشة." : "تم تفعيل إشعارات هذه الدردشة.");
-    });
-
-    // Media & Links Modal
-    document.getElementById("menuMediaBtn").addEventListener("click", async () => {
-      const chats = (await ghGet("chats")) || {};
-      const msgs = Object.values(chats[activeRoomId]?.messages || {});
-      const clearedAt = (JSON.parse(localStorage.getItem("elite_cleared_chats") || "{}"))[activeRoomId] || 0;
-      const visibleMsgs = msgs.filter(m => Number(m.timestamp || 0) > clearedAt);
-
-      const mediaGrid = document.getElementById("mediaTabContent");
-      const linksList = document.getElementById("linksTabContent");
-
-      const mediaItems = visibleMsgs.filter(m => m.mediaUrl && !m.viewOnce);
-      mediaGrid.innerHTML = mediaItems.length ? mediaItems.map(m => {
-        if ((m.mediaMime || "").startsWith("video")) {
-          return `<video src="${m.mediaUrl}" controls style="width:100%; height:90px; object-fit:cover; border-radius:8px;"></video>`;
-        }
-        return `<a href="${m.mediaUrl}" target="_blank"><img src="${m.mediaUrl}" style="width:100%; height:90px; object-fit:cover; border-radius:8px;"></a>`;
-      }).join("") : `<div style="grid-column:1/-1; text-align:center; color:var(--text-muted);">لا توجد وسائط محفوظة.</div>`;
-
-      const linkItems = visibleMsgs.filter(m => /https?:\/\/[^\s]+/i.test(m.text || ""));
-      linksList.innerHTML = linkItems.length ? linkItems.map(m => {
-        const url = (m.text.match(/https?:\/\/[^\s]+/i) || [""])[0];
-        return `<a href="${url}" target="_blank" class="glass-card" style="padding:10px; font-size:13px; color:var(--gold-main); word-break:break-all;">${url}</a>`;
-      }).join("") : `<div style="text-align:center; color:var(--text-muted);">لا توجد روابط في هذه الدردشة.</div>`;
-
-      document.getElementById("mediaLinksModal").classList.remove("hidden");
-    });
-
-    document.getElementById("tabMediaBtn").addEventListener("click", () => {
-      document.getElementById("mediaTabContent").classList.remove("hidden");
-      document.getElementById("linksTabContent").classList.add("hidden");
-    });
-    document.getElementById("tabLinksBtn").addEventListener("click", () => {
-      document.getElementById("linksTabContent").classList.remove("hidden");
-      document.getElementById("mediaTabContent").classList.add("hidden");
-    });
-
-    // Chat Theme Modal
-    document.getElementById("menuThemeBtn").addEventListener("click", () => {
-      document.getElementById("chatThemeModal").classList.remove("hidden");
-    });
-
-    document.getElementById("saveChatThemeBtn").addEventListener("click", async () => {
-      const btn = document.getElementById("saveChatThemeBtn");
-      btn.disabled = true;
-      btn.textContent = "جاري الحفظ...";
-      try {
-        let bgUrl = "";
-        const bgFile = document.getElementById("themeBgFileInput").files[0];
-        if (bgFile) {
-          bgUrl = await uploadMediaToGitHub(bgFile, "themes");
-        }
-        const themeObj = {
-          bgUrl,
-          sentColor: document.getElementById("themeSentColor").value,
-          recvColor: document.getElementById("themeRecvColor").value,
-          bubbleStyle: document.getElementById("themeBubbleStyle").value
-        };
-        const scope = document.getElementById("themeScopeSelect").value;
-        if (scope === "both") {
-          const chats = (await ghGet("chats", true)) || {};
-          chats[activeRoomId] = chats[activeRoomId] || { messages: {} };
-          chats[activeRoomId].sharedTheme = themeObj;
-          await ghSet("chats", chats);
-        } else {
-          const localThemes = JSON.parse(localStorage.getItem("elite_chat_themes") || "{}");
-          localThemes[activeRoomId] = themeObj;
-          localStorage.setItem("elite_chat_themes", JSON.stringify(localThemes));
-        }
-        document.getElementById("chatThemeModal").classList.add("hidden");
-        await renderRoomMessages(true);
-      } catch (err) {
-        alert(err.message || "تعذر حفظ السمة.");
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "حفظ السمة";
-      }
-    });
-
-    document.getElementById("resetChatThemeBtn").addEventListener("click", async () => {
-      const localThemes = JSON.parse(localStorage.getItem("elite_chat_themes") || "{}");
-      delete localThemes[activeRoomId];
-      localStorage.setItem("elite_chat_themes", JSON.stringify(localThemes));
-      const chats = (await ghGet("chats", true)) || {};
-      if (chats[activeRoomId]?.sharedTheme) {
-        delete chats[activeRoomId].sharedTheme;
-        await ghSet("chats", chats);
-      }
-      document.getElementById("chatThemeModal").classList.add("hidden");
-      await renderRoomMessages(true);
-    });
-
-    // Render Messages
-    async function renderRoomMessages(force = false) {
+    async function renderRoomMessages(scrollToBottom = false) {
       if (!activeRoomId) return;
-      const area = document.getElementById("chatMessagesArea");
-      const chats = (await ghGet("chats", force)) || {};
+      const chats = (await ghGet("chats", true)) || {};
       const room = chats[activeRoomId] || { messages: {} };
 
-      const localThemes = JSON.parse(localStorage.getItem("elite_chat_themes") || "{}");
-      const activeTheme = localThemes[activeRoomId] || room.sharedTheme || null;
+      // Apply Theme (Shared or Local)
+      const sharedTheme = room.sharedTheme || null;
+      const localThemes = JSON.parse(localStorage.getItem("elite_local_chat_themes") || "{}");
+      const theme = sharedTheme || localThemes[activeRoomId] || {};
 
-      if (activeTheme?.bgUrl) {
-        area.style.backgroundImage = `linear-gradient(rgba(9,5,18,0.68), rgba(9,5,18,0.78)), url('${activeTheme.bgUrl}')`;
-      } else {
-        area.style.backgroundImage = "none";
-      }
+      const box = document.getElementById("chatRoomBox");
+      box.style.backgroundImage = theme.bgImage ? `url('${theme.bgImage}')` : "none";
 
-      const clearedAt = (JSON.parse(localStorage.getItem("elite_cleared_chats") || "{}"))[activeRoomId] || 0;
-      const entries = Object.entries(room.messages || {})
-        .filter(([, m]) => Number(m.timestamp || 0) > clearedAt)
-        .sort((a, b) => Number(a[1].timestamp || 0) - Number(b[1].timestamp || 0));
-
+      const stream = document.getElementById("chatMessagesStream");
+      const msgsObj = room.messages || {};
       let markedRead = false;
-      for (const [id, m] of entries) {
-        if (String(m.senderPhone) !== String(me.phone) && !m.read) {
-          room.messages[id].read = true;
+
+      const visibleMsgs = Object.entries(msgsObj)
+        .map(([id, m]) => ({ id, ...m }))
+        .filter(m => !(m.clearedBy || []).includes(me.phone))
+        .sort((a, b) => a.timestamp - b.timestamp);
+
+      for (const m of visibleMsgs) {
+        if (m.senderPhone !== me.phone && !m.read && msgsObj[m.id]) {
+          msgsObj[m.id].read = true;
           markedRead = true;
         }
       }
       if (markedRead) {
         chats[activeRoomId] = room;
-        ghSet("chats", chats).catch(() => {});
+        await ghSet("chats", chats);
       }
 
-      const htmlParts = await Promise.all(entries.map(async ([id, m]) => {
+      if (!visibleMsgs.length) {
+        stream.innerHTML = `<div style="text-align:center; color:var(--text-muted); margin:auto; font-size:13px;">ابدأ المحادثة الآن... الرسائل مشفرة وتُحذف تلقائياً بعد 7 أيام.</div>`;
+        return;
+      }
+
+      const renderedItems = await Promise.all(visibleMsgs.map(async (m) => {
         const isMine = String(m.senderPhone) === String(me.phone);
-        const styleNum = Number(activeTheme?.bubbleStyle || 1);
-        const styleCls = `style-${(styleNum % 5) + 1}`;
-        const customBg = activeTheme ? (isMine ? activeTheme.sentColor : activeTheme.recvColor) : "";
-        const timeStr = new Date(m.timestamp || Date.now()).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
-        const ticks = isMine ? `<span style="color:${m.read ? "#4fc3f7" : "#ccc"};">${m.read ? "✓✓" : "✓"}</span>` : "";
+        const bubbleClass = theme.bubbleStyle || "b-style-1";
+        const customBg = isMine ? (theme.sentColor || "") : (theme.recvColor || "");
+        const styleAttr = customBg ? `style="background:${customBg};"` : "";
 
         let mediaHTML = "";
         if (m.mediaUrl) {
           if (m.viewOnce) {
-            mediaHTML = m.viewedOnce
-              ? `<div style="font-style:italic; opacity:0.65; font-size:12px;">① تم فتح الصورة</div>`
-              : `<button type="button" class="btn-neon btn-gold open-view-once-btn" data-id="${id}" data-url="${m.mediaUrl}" style="padding:6px 12px; font-size:12px;">① صورة للمشاهدة مرة واحدة</button>`;
-          } else if ((m.mediaMime || "").startsWith("video")) {
-            mediaHTML = `<video src="${m.mediaUrl}" controls playsinline style="max-width:100%; border-radius:10px; margin-bottom:4px;"></video>`;
-          } else if ((m.mediaMime || "").startsWith("audio")) {
-            mediaHTML = `<audio src="${m.mediaUrl}" controls style="max-width:100%; margin-bottom:4px;"></audio>`;
+            const viewedBy = m.viewedBy || [];
+            if (viewedBy.includes(me.phone) && !isMine) {
+              mediaHTML = `<div style="font-size:12px; color:#ffd700; padding:6px; border:1px dashed #ffd700; border-radius:8px;">① تم فتح وسائط المشاهدة مرة واحدة</div>`;
+            } else {
+              mediaHTML = `<button type="button" class="btn-neon btn-gold view-once-open-btn" data-msg-id="${m.id}" style="font-size:12px; padding:6px 12px;">① عرض الوسائط (مشاهدة مرة واحدة)</button>`;
+            }
+          } else if (m.mediaType && m.mediaType.startsWith("video")) {
+            mediaHTML = `<video src="${m.mediaUrl}" controls playsinline style="max-width:100%; border-radius:10px; margin-bottom:6px;"></video>`;
+          } else if (m.mediaType && m.mediaType.startsWith("audio")) {
+            mediaHTML = `<audio src="${m.mediaUrl}" controls style="max-width:100%; margin-bottom:6px;"></audio>`;
           } else {
-            mediaHTML = `<img src="${m.mediaUrl}" style="max-width:100%; border-radius:10px; margin-bottom:4px;">`;
+            mediaHTML = `<img src="${m.mediaUrl}" style="max-width:100%; border-radius:10px; margin-bottom:6px;">`;
           }
         }
 
         const previewHTML = m.text ? await buildLinkPreviewHTML(m.text) : "";
-        const replyHTML = m.replyText ? `<div style="font-size:11px; padding:5px 8px; border-right:3px solid var(--gold-main); background:rgba(0,0,0,0.3); border-radius:6px; margin-bottom:5px;">${m.replyText}</div>` : "";
+        const timeStr = new Date(m.timestamp).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
 
-        return `<div class="msg-bubble ${isMine ? "sent" : "received"} ${styleCls}" data-id="${id}" style="${customBg ? `background:${customBg};` : ""}">
-          ${replyHTML}
-          ${mediaHTML}
-          ${m.text ? `<div>${m.text.replace(/
-/g, "<br>")}</div>` : ""}
-          ${previewHTML}
-          <div class="msg-meta"><span>${timeStr}</span>${ticks}</div>
-        </div>`;
+        return `
+          <div class="msg-bubble ${isMine ? "sent" : "received"} ${bubbleClass}" ${styleAttr}>
+            ${m.replyToText ? `<div style="font-size:11px; background:rgba(0,0,0,0.3); padding:4px 8px; border-right:2px solid #ffd700; border-radius:6px; margin-bottom:6px;">رد على: ${m.replyToText}</div>` : ""}
+            ${mediaHTML}
+            ${m.text ? `<div>${m.text}</div>` : ""}
+            ${previewHTML}
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:6px; font-size:10px; opacity:0.8;">
+              <span>${timeStr} ${isMine ? (m.read ? "✓✓" : "✓") : ""}</span>
+              <span style="display:flex; gap:8px;">
+                <button type="button" class="msg-act-reply" data-text="${encodeURIComponent(m.text || "مرفق")}" style="background:none; border:none; color:#ffd700; cursor:pointer; font-size:11px;">رد</button>
+                <button type="button" class="msg-act-save" data-msg-id="${m.id}" style="background:none; border:none; color:#e08aff; cursor:pointer; font-size:11px;">حفظ</button>
+                ${!isMine ? `<button type="button" class="msg-act-report" data-msg-id="${m.id}" style="background:none; border:none; color:#ff6b6b; cursor:pointer; font-size:11px;">إبلاغ</button>` : ""}
+              </span>
+            </div>
+          </div>
+        `;
       }));
 
-      const wasAtBottom = area.scrollHeight - area.scrollTop - area.clientHeight < 90;
-      area.innerHTML = htmlParts.join("") || `<div style="text-align:center; color:var(--text-muted); margin-top:40px;">ابدأ المحادثة المشفرة الآن...</div>`;
-      if (wasAtBottom) area.scrollTop = area.scrollHeight;
+      stream.innerHTML = renderedItems.join("");
 
-      // View Once handler
-      area.querySelectorAll(".open-view-once-btn").forEach(btn => {
-        btn.addEventListener("click", async (e) => {
-          e.stopPropagation();
-          const msgId = btn.dataset.id;
-          const imgUrl = btn.dataset.url;
-          const canvas = document.getElementById("viewOnceCanvas");
-          const ctx = canvas.getContext("2d");
-          const img = new Image();
-          img.crossOrigin = "anonymous";
-          img.onload = () => {
-            canvas.width = img.width;
-            canvas.height = img.height;
-            ctx.drawImage(img, 0, 0);
-            document.getElementById("viewOnceModal").classList.remove("hidden");
-          };
-          img.src = imgUrl;
-
-          document.getElementById("closeViewOnceBtn").onclick = async () => {
-            document.getElementById("viewOnceModal").classList.add("hidden");
-            const freshChats = (await ghGet("chats", true)) || {};
-            if (freshChats[activeRoomId]?.messages?.[msgId]) {
-              freshChats[activeRoomId].messages[msgId].viewedOnce = true;
-              delete freshChats[activeRoomId].messages[msgId].mediaUrl;
-              await ghSet("chats", freshChats);
-              renderRoomMessages(true);
-            }
-          };
+      stream.querySelectorAll(".msg-act-reply").forEach(btn => {
+        btn.addEventListener("click", () => {
+          replyingTo = decodeURIComponent(btn.dataset.text);
+          document.getElementById("replyPreviewText").textContent = `الرد على: ${replyingTo}`;
+          document.getElementById("replyPreviewBar").classList.remove("hidden");
         });
       });
 
-      // Long press / context menu on bubble
-      area.querySelectorAll(".msg-bubble").forEach(el => {
-        let pressTimer = null;
-        const openMenu = () => {
-          selectedMsgId = el.dataset.id;
-          selectedMsgObj = room.messages[selectedMsgId];
-          if (selectedMsgObj) document.getElementById("msgActionsModal").classList.remove("hidden");
-        };
-        el.addEventListener("contextmenu", (e) => { e.preventDefault(); openMenu(); });
-        el.addEventListener("touchstart", () => { pressTimer = setTimeout(openMenu, 500); }, { passive: true });
-        el.addEventListener("touchend", () => clearTimeout(pressTimer));
+      stream.querySelectorAll(".msg-act-save").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const m = msgsObj[btn.dataset.msgId];
+          if (!m) return;
+          const notes = (await ghGet(`savedNotes/${me.phone}`)) || [];
+          notes.unshift({
+            text: m.text || "مرفق وسائط",
+            mediaUrl: m.viewOnce ? "" : (m.mediaUrl || ""),
+            peerName: activePeer.name || "عضو",
+            timestamp: Date.now()
+          });
+          await ghSet(`savedNotes/${me.phone}`, notes);
+          alert("تم حفظ الرسالة في الملاحظات المحفوظة.");
+        });
       });
+
+      stream.querySelectorAll(".msg-act-report").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const m = msgsObj[btn.dataset.msgId];
+          if (!m) return;
+          if (!confirm("هل تريد إرسال بلاغ عن هذه الرسالة إلى لوحة تحكم الإمبراطورية؟")) return;
+          const reports = (await ghGet("reports")) || [];
+          reports.unshift({
+            messageText: m.text || "[وسائط]",
+            senderName: activePeer.name || "غير معروف",
+            senderPhone: activePeer.phone || "",
+            reporterName: me.name || "عضو",
+            reporterPhone: me.phone || "",
+            timestamp: Date.now()
+          });
+          await ghSet("reports", reports);
+          alert("تم إرسال البلاغ بكافة البيانات إلى لوحة تحكم الإمبراطورية.");
+        });
+      });
+
+      stream.querySelectorAll(".view-once-open-btn").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const mid = btn.dataset.msgId;
+          const m = msgsObj[mid];
+          if (!m) return;
+          if (!Array.isArray(m.viewedBy)) m.viewedBy = [];
+          m.viewedBy.push(me.phone);
+          chats[activeRoomId] = room;
+          await ghSet("chats", chats);
+          window.open(m.mediaUrl, "_blank");
+          renderRoomMessages(false);
+        });
+      });
+
+      if (scrollToBottom) {
+        stream.scrollTop = stream.scrollHeight;
+      }
     }
 
-    // Message Action Buttons
-    document.getElementById("actCopyMsg").addEventListener("click", () => {
-      if (selectedMsgObj?.text) navigator.clipboard.writeText(selectedMsgObj.text);
-      document.getElementById("msgActionsModal").classList.add("hidden");
-    });
-
-    document.getElementById("actReplyMsg").addEventListener("click", () => {
-      replyToMsg = selectedMsgObj?.text || "وسائط مرفقة";
-      document.getElementById("replyPreviewText").textContent = `رد على: ${replyToMsg.slice(0, 45)}`;
-      document.getElementById("replyPreviewBar").classList.remove("hidden");
-      document.getElementById("msgActionsModal").classList.add("hidden");
-    });
-
-    document.getElementById("cancelReplyBtn").addEventListener("click", () => {
-      replyToMsg = null;
-      document.getElementById("replyPreviewBar").classList.add("hidden");
-    });
-
-    document.getElementById("actForwardMsg").addEventListener("click", async () => {
-      document.getElementById("msgActionsModal").classList.add("hidden");
-      const targetUsername = prompt("اكتب اسم المستخدم أو رقم الهاتف لإعادة التوجيه إليه:");
-      if (!targetUsername) return;
-      const targetUser = Object.values(allUsers).find(u => u.username === targetUsername.trim() || String(u.phone) === targetUsername.trim());
-      if (!targetUser) return alert("لم يتم العثور على المستخدم.");
-      const targetRoom = getRoomId(me.phone, targetUser.phone);
-      const chats = (await ghGet("chats", true)) || {};
-      chats[targetRoom] = chats[targetRoom] || { messages: {} };
-      chats[targetRoom].messages[`msg_${Date.now()}`] = {
-        senderPhone: me.phone,
-        text: selectedMsgObj.text || "",
-        mediaUrl: selectedMsgObj.viewOnce ? "" : (selectedMsgObj.mediaUrl || ""),
-        mediaMime: selectedMsgObj.mediaMime || "",
-        timestamp: Date.now(),
-        read: false
-      };
-      await ghSet("chats", chats);
-      alert("تمت إعادة التوجيه بنجاح.");
-    });
-
-    document.getElementById("actSaveNoteMsg").addEventListener("click", () => {
-      const notes = JSON.parse(localStorage.getItem("elite_saved_notes") || "[]");
-      notes.unshift({
-        peerName: activePeer?.name || activePeer?.phone || "محادثة",
-        text: selectedMsgObj?.text || "وسائط مرفقة",
-        time: new Date().toLocaleString("ar-EG")
-      });
-      localStorage.setItem("elite_saved_notes", JSON.stringify(notes));
-      document.getElementById("msgActionsModal").classList.add("hidden");
-      alert("تم حفظ الرسالة في الملاحظات.");
-    });
-
-    document.getElementById("actReportMsg").addEventListener("click", async () => {
-      document.getElementById("msgActionsModal").classList.add("hidden");
-      const reports = (await ghGet("reports", true)) || {};
-      const senderObj = allUsers[selectedMsgObj?.senderPhone] || { phone: selectedMsgObj?.senderPhone };
-      reports[`rep_${Date.now()}`] = {
-        messageText: selectedMsgObj?.text || "[وسائط]",
-        senderName: senderObj.name || senderObj.username || senderObj.phone,
-        senderPhone: senderObj.phone,
-        reporterName: me.name || me.username || me.phone,
-        reporterPhone: me.phone,
-        timestamp: Date.now()
-      };
-      await ghSet("reports", reports);
-      alert("تم إرسال البلاغ بكامل البيانات إلى لوحة تحكم الإمبراطورية.");
-    });
-
-    document.getElementById("actDeleteMsg").addEventListener("click", async () => {
-      document.getElementById("msgActionsModal").classList.add("hidden");
-      const chats = (await ghGet("chats", true)) || {};
-      if (chats[activeRoomId]?.messages?.[selectedMsgId]) {
-        delete chats[activeRoomId].messages[selectedMsgId];
-        await ghSet("chats", chats);
-        renderRoomMessages(true);
-      }
-    });
-
-    // Saved Notes Modal Trigger
-    document.getElementById("openNotesBtn").addEventListener("click", () => {
-      const notes = JSON.parse(localStorage.getItem("elite_saved_notes") || "[]");
-      const list = document.getElementById("savedNotesList");
-      list.innerHTML = notes.length ? notes.map((n, idx) => `
-        <div class="glass-card" style="padding:10px;">
-          <div style="display:flex; justify-content:space-between; font-size:11px; color:var(--gold-main); margin-bottom:4px;">
-            <span>من محادثة: ${n.peerName}</span>
-            <span>${n.time}</span>
-          </div>
-          <div style="font-size:13px; color:#fff;">${n.text}</div>
-          <button type="button" class="btn-neon del-note-btn" data-idx="${idx}" style="margin-top:6px; padding:4px 10px; font-size:11px; color:#ff6b6b; border-color:#ff6b6b;">حذف الملاحظة</button>
-        </div>
-      `).join("") : `<div style="text-align:center; color:var(--text-muted);">لا توجد ملاحظات محفوظة بعد.</div>`;
-
-      list.querySelectorAll(".del-note-btn").forEach(b => {
-        b.addEventListener("click", () => {
-          notes.splice(Number(b.dataset.idx), 1);
-          localStorage.setItem("elite_saved_notes", JSON.stringify(notes));
-          document.getElementById("openNotesBtn").click();
-        });
-      });
-
-      document.getElementById("notesModal").classList.remove("hidden");
-    });
-
-    // File Attachment & Sending
-    document.getElementById("attachMediaBtn").addEventListener("click", () => {
-      document.getElementById("chatFileInput").click();
-    });
-
-    document.getElementById("chatFileInput").addEventListener("change", (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      pendingFile = file;
-      document.getElementById("pendingMediaName").textContent = file.name.slice(0, 22);
-      document.getElementById("pendingMediaBar").classList.remove("hidden");
-    });
-
-    document.getElementById("cancelMediaBtn").addEventListener("click", () => {
-      pendingFile = null;
-      document.getElementById("chatFileInput").value = "";
-      document.getElementById("pendingMediaBar").classList.add("hidden");
-    });
-
-    async function sendMessagePayload(overrideText = null) {
-      if (!activeRoomId || !activePeer) return;
+    async function sendMessage() {
+      if (!activeRoomId || !me) return;
       const input = document.getElementById("chatMessageInput");
-      const sendBtn = document.getElementById("sendMsgBtn");
-      const text = overrideText !== null ? overrideText : input.value.trim();
-
+      const text = input.value.trim();
       if (!text && !pendingFile) return;
 
+      const sendBtn = document.getElementById("sendChatMsgBtn");
       sendBtn.disabled = true;
       sendBtn.textContent = "...";
 
       try {
         let mediaUrl = "";
-        let mediaMime = "";
-        const viewOnce = document.getElementById("viewOnceCheck").checked;
-
+        let mediaType = "";
         if (pendingFile) {
           mediaUrl = await uploadMediaToGitHub(pendingFile, "chats");
-          mediaMime = pendingFile.type;
+          mediaType = pendingFile.type || "";
         }
 
         const chats = (await ghGet("chats", true)) || {};
-        chats[activeRoomId] = chats[activeRoomId] || { messages: {} };
-        const msgId = `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+        if (!chats[activeRoomId]) chats[activeRoomId] = { messages: {} };
+        if (!chats[activeRoomId].messages) chats[activeRoomId].messages = {};
+
+        const msgId = `m_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
         chats[activeRoomId].messages[msgId] = {
           senderPhone: me.phone,
+          senderName: me.name || "عضو",
           text,
           mediaUrl,
-          mediaMime,
-          viewOnce: Boolean(viewOnce && mediaMime.startsWith("image")),
-          replyText: replyToMsg || "",
+          mediaType,
+          viewOnce: document.getElementById("viewOnceCheckbox").checked,
+          replyToText: replyingTo || "",
           timestamp: Date.now(),
           read: false
         };
@@ -1160,36 +809,260 @@ ${replyTxt}`);
         await ghSet("chats", chats);
 
         input.value = "";
-        replyToMsg = null;
+        replyingTo = null;
         pendingFile = null;
-        document.getElementById("chatFileInput").value = "";
-        document.getElementById("viewOnceCheck").checked = false;
+        document.getElementById("viewOnceCheckbox").checked = false;
         document.getElementById("replyPreviewBar").classList.add("hidden");
         document.getElementById("pendingMediaBar").classList.add("hidden");
 
         await renderRoomMessages(true);
       } catch (err) {
-        alert(err.message || "حدث خطأ أثناء إرسال الرسالة.");
+        alert("تعذر إرسال الرسالة: " + (err.message || err));
       } finally {
         sendBtn.disabled = false;
         sendBtn.textContent = "إرسال";
       }
     }
 
-    document.getElementById("chatSendForm").addEventListener("submit", (e) => {
-      e.preventDefault();
-      sendMessagePayload();
+    // Event Listeners
+    document.getElementById("sendChatMsgBtn").addEventListener("click", sendMessage);
+    document.getElementById("chatMessageInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        sendMessage();
+      }
     });
 
-    // Init
-    (async () => {
-      await loadListScreen(true);
-      const params = new URLSearchParams(window.location.search);
-      const targetPhone = params.get("with");
-      if (targetPhone) {
-        await openChatWith(targetPhone);
+    document.getElementById("chatMediaInput").addEventListener("change", (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      pendingFile = f;
+      document.getElementById("pendingMediaName").textContent = f.name;
+      document.getElementById("pendingMediaBar").classList.remove("hidden");
+    });
+
+    document.getElementById("cancelPendingMediaBtn").addEventListener("click", () => {
+      pendingFile = null;
+      document.getElementById("pendingMediaBar").classList.add("hidden");
+    });
+
+    document.getElementById("cancelReplyBtn").addEventListener("click", () => {
+      replyingTo = null;
+      document.getElementById("replyPreviewBar").classList.add("hidden");
+    });
+
+    document.getElementById("backToChatListBtn").addEventListener("click", () => {
+      if (pollTimer) clearInterval(pollTimer);
+      activeRoomId = "";
+      document.getElementById("chatRoomView").classList.add("hidden");
+      document.getElementById("chatListView").classList.remove("hidden");
+      loadUsersAndChats(document.getElementById("chatUserSearchInput").value);
+    });
+
+    document.getElementById("chatUserSearchInput").addEventListener("input", (e) => {
+      loadUsersAndChats(e.target.value);
+    });
+
+    // Three Dots Menu
+    const dotsBtn = document.getElementById("chatDotsMenuBtn");
+    const dotsMenu = document.getElementById("chatDotsDropdown");
+    dotsBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      dotsMenu.classList.toggle("hidden");
+    });
+    document.addEventListener("click", () => dotsMenu.classList.add("hidden"));
+
+    document.getElementById("optClearChatBtn").addEventListener("click", async () => {
+      if (!confirm("هل تريد مسح محتوى هذه الدردشة من عندك فقط؟")) return;
+      const chats = (await ghGet("chats", true)) || {};
+      const msgs = chats[activeRoomId]?.messages || {};
+      for (const m of Object.values(msgs)) {
+        if (!Array.isArray(m.clearedBy)) m.clearedBy = [];
+        if (!m.clearedBy.includes(me.phone)) m.clearedBy.push(me.phone);
       }
-    })();
+      await ghSet("chats", chats);
+      renderRoomMessages(false);
+    });
+
+    document.getElementById("optToggleMuteBtn").addEventListener("click", () => {
+      const muted = JSON.parse(localStorage.getItem("elite_muted_rooms") || "{}");
+      muted[activeRoomId] = !muted[activeRoomId];
+      localStorage.setItem("elite_muted_rooms", JSON.stringify(muted));
+      alert(muted[activeRoomId] ? "تم كتم إشعارات هذه الدردشة." : "تم تفعيل إشعارات هذه الدردشة.");
+    });
+
+    document.getElementById("optChatThemeBtn").addEventListener("click", () => {
+      document.getElementById("chatThemeModal").classList.remove("hidden");
+    });
+    document.getElementById("closeChatThemeBtn").addEventListener("click", () => {
+      document.getElementById("chatThemeModal").classList.add("hidden");
+    });
+
+    document.getElementById("saveChatThemeBtn").addEventListener("click", async () => {
+      const btn = document.getElementById("saveChatThemeBtn");
+      btn.disabled = true;
+      btn.textContent = "جاري التطبيق...";
+      try {
+        let bgImage = "";
+        const bgFile = document.getElementById("chatBgUploadInput").files[0];
+        if (bgFile) {
+          bgImage = await uploadMediaToGitHub(bgFile, "themes");
+        }
+        const themeObj = {
+          bgImage,
+          sentColor: document.getElementById("sentBubbleColorInput").value,
+          recvColor: document.getElementById("recvBubbleColorInput").value,
+          bubbleStyle: document.getElementById("chatBubbleStyleSelect").value
+        };
+        const scope = document.getElementById("themeScopeSelect").value;
+        if (scope === "both") {
+          const chats = (await ghGet("chats", true)) || {};
+          if (!chats[activeRoomId]) chats[activeRoomId] = { messages: {} };
+          chats[activeRoomId].sharedTheme = themeObj;
+          await ghSet("chats", chats);
+        } else {
+          const localThemes = JSON.parse(localStorage.getItem("elite_local_chat_themes") || "{}");
+          localThemes[activeRoomId] = themeObj;
+          localStorage.setItem("elite_local_chat_themes", JSON.stringify(localThemes));
+        }
+        document.getElementById("chatThemeModal").classList.add("hidden");
+        await renderRoomMessages(false);
+      } catch (err) {
+        alert("خطأ أثناء تطبيق السمة: " + (err.message || err));
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "تطبيق السمة";
+      }
+    });
+
+    // Media & Links Modal
+    document.getElementById("optMediaLinksBtn").addEventListener("click", async () => {
+      const chats = (await ghGet("chats", true)) || {};
+      const msgs = Object.values(chats[activeRoomId]?.messages || {})
+        .filter(m => !(m.clearedBy || []).includes(me.phone));
+
+      const mediaItems = msgs.filter(m => m.mediaUrl && !m.viewOnce);
+      const linkItems = msgs.filter(m => m.text && extractFirstUrl(m.text));
+
+      const body = document.getElementById("mediaLinksBody");
+      const showMedia = () => {
+        body.innerHTML = mediaItems.length
+          ? `<div style="display:grid; grid-template-columns:repeat(2,1fr); gap:8px;">${mediaItems.map(m =>
+              m.mediaType?.startsWith("video")
+                ? `<video src="${m.mediaUrl}" controls style="width:100%; border-radius:8px;"></video>`
+                : `<a href="${m.mediaUrl}" target="_blank"><img src="${m.mediaUrl}" style="width:100%; height:110px; object-fit:cover; border-radius:8px;"></a>`
+            ).join("")}</div>`
+          : `<div style="text-align:center; color:var(--text-muted);">لا توجد وسائط محفوظة في هذه الدردشة.</div>`;
+      };
+      const showLinks = () => {
+        body.innerHTML = linkItems.length
+          ? linkItems.map(m => {
+              const u = extractFirstUrl(m.text);
+              return `<a href="${u}" target="_blank" class="elite-card" style="display:block; padding:10px; margin-bottom:8px; color:#ffd700; word-break:break-all;">${u}</a>`;
+            }).join("")
+          : `<div style="text-align:center; color:var(--text-muted);">لا توجد روابط في هذه الدردشة.</div>`;
+      };
+
+      document.getElementById("tabMediaBtn").onclick = showMedia;
+      document.getElementById("tabLinksBtn").onclick = showLinks;
+      showMedia();
+      document.getElementById("mediaLinksModal").classList.remove("hidden");
+    });
+
+    document.getElementById("closeMediaLinksBtn").addEventListener("click", () => {
+      document.getElementById("mediaLinksModal").classList.add("hidden");
+    });
+
+    // Status Publishing Modal
+    document.getElementById("statusTypeSelect").addEventListener("change", (e) => {
+      const isMedia = e.target.value === "media";
+      document.getElementById("statusTextFields").classList.toggle("hidden", isMedia);
+      document.getElementById("statusMediaFields").classList.toggle("hidden", !isMedia);
+    });
+    document.getElementById("closeAddStatusModalBtn").addEventListener("click", () => {
+      document.getElementById("addStatusModal").classList.add("hidden");
+    });
+    document.getElementById("closeViewStatusBtn").addEventListener("click", () => {
+      document.getElementById("viewStatusModal").classList.add("hidden");
+    });
+
+    document.getElementById("publishStatusBtn").addEventListener("click", async () => {
+      const btn = document.getElementById("publishStatusBtn");
+      btn.disabled = true;
+      btn.textContent = "جاري النشر...";
+      try {
+        const type = document.getElementById("statusTypeSelect").value;
+        const statuses = (await ghGet("statuses", true)) || {};
+        const sid = `st_${Date.now()}`;
+
+        if (type === "media") {
+          const f = document.getElementById("statusMediaFile").files[0];
+          if (!f) throw new Error("اختر صورة أو فيديو أولاً.");
+          const url = await uploadMediaToGitHub(f, "statuses");
+          statuses[sid] = {
+            type: "media",
+            mediaUrl: url,
+            mediaType: f.type,
+            caption: document.getElementById("statusCaptionInput").value.trim(),
+            authorPhone: me.phone,
+            authorName: me.name || "عضو ELITE",
+            authorAvatar: me.avatar || "",
+            timestamp: Date.now(),
+            views: []
+          };
+        } else {
+          const txt = document.getElementById("statusTextContent").value.trim();
+          if (!txt) throw new Error("اكتب نص الحالة أولاً.");
+          statuses[sid] = {
+            type: "text",
+            text: txt,
+            bgColor: document.getElementById("statusBgColor").value,
+            authorPhone: me.phone,
+            authorName: me.name || "عضو ELITE",
+            authorAvatar: me.avatar || "",
+            timestamp: Date.now(),
+            views: []
+          };
+        }
+
+        await ghSet("statuses", statuses);
+        document.getElementById("addStatusModal").classList.add("hidden");
+        document.getElementById("statusTextContent").value = "";
+        await loadStatuses();
+      } catch (err) {
+        alert(err.message || err);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "نشر الحالة";
+      }
+    });
+
+    // Saved Notes Modal
+    document.getElementById("openSavedNotesBtn").addEventListener("click", async () => {
+      const notes = (await ghGet(`savedNotes/${me.phone}`, true)) || [];
+      const list = document.getElementById("savedNotesList");
+      list.innerHTML = notes.length
+        ? notes.map(n => `
+            <div class="elite-card" style="padding:10px; margin-bottom:8px;">
+              <div style="font-size:12px; color:var(--gold-main); margin-bottom:4px;">من محادثة: ${n.peerName}</div>
+              <div style="font-size:13px;">${n.text}</div>
+              ${n.mediaUrl ? `<a href="${n.mediaUrl}" target="_blank" style="font-size:12px; color:#e08aff;">فتح المرفق</a>` : ""}
+            </div>
+          `).join("")
+        : `<div style="text-align:center; color:var(--text-muted);">لا توجد ملاحظات محفوظة حالياً.</div>`;
+      document.getElementById("savedNotesModal").classList.remove("hidden");
+    });
+    document.getElementById("closeSavedNotesBtn").addEventListener("click", () => {
+      document.getElementById("savedNotesModal").classList.add("hidden");
+    });
+
+    // Initial Load & Direct ?with=phone Support
+    await Promise.all([loadStatuses(), loadUsersAndChats()]);
+    const params = new URLSearchParams(window.location.search);
+    const withPhone = params.get("with");
+    if (withPhone) {
+      openChatWith(withPhone);
+    }
   </script>
 </body>
 </html>
