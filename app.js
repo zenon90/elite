@@ -1,24 +1,8 @@
-// ELITE EMPIRE - Core GitHub Storage + Firebase Key Sync, Classic Neon Icons, Link Previews & Audio Continuity
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getDatabase, ref, get, set, remove } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-
-const firebaseConfig = {
-  apiKey: "AIzaSyAos4Ozh2jgsPLOj7RXp8mmdOdhuSM1wCM",
-  authDomain: "elite-20b16.firebaseapp.com",
-  databaseURL: "https://elite-20b16-default-rtdb.firebaseio.com",
-  projectId: "elite-20b16",
-  storageBucket: "elite-20b16.firebasestorage.app",
-  messagingSenderId: "977157837636",
-  appId: "1:977157837636:web:f153e2b8c7f77f6e547d11",
-  measurementId: "G-TYJ92CBJ3K"
-};
-
-const fbApp = initializeApp(firebaseConfig);
-const fbDb = getDatabase(fbApp);
-
+// ELITE EMPIRE - Core GitHub Storage, Firebase Token Sync, Classic Neon Icons & Audio Continuity
 const GH_OWNER = "zenon90";
 const GH_REPO = "elite.N";
 const GH_BRANCH = "main";
+const FB_RTDB_URL = "https://elite-20b16-default-rtdb.firebaseio.com";
 
 export const RANK_HIERARCHY = [
   "اللورد",
@@ -74,49 +58,48 @@ export function setCurrentUser(userObj) {
   }
 }
 
-// Firebase Cloud Sync for GitHub Token
-let tokenSyncPromise = null;
-
-export async function syncGitHubTokenFromCloud(force = false) {
-  const localTok = localStorage.getItem("elite_gh_token");
-  if (localTok && !force) return localTok;
-
-  if (!tokenSyncPromise || force) {
-    tokenSyncPromise = (async () => {
-      try {
-        const snap = await get(ref(fbDb, "config/githubToken"));
-        if (snap.exists() && snap.val()) {
-          const cloudTok = String(snap.val()).trim();
-          localStorage.setItem("elite_gh_token", cloudTok);
-          return cloudTok;
-        } else {
-          localStorage.removeItem("elite_gh_token");
-          return "";
-        }
-      } catch {
-        return localStorage.getItem("elite_gh_token") || "";
+// Firebase Cloud Sync for GitHub Token (with resilient local fallback if RTDB rules are locked)
+export async function syncGitHubTokenFromCloud() {
+  try {
+    const res = await fetch(`${FB_RTDB_URL}/config/githubToken.json?t=${Date.now()}`);
+    if (res.ok) {
+      const token = await res.json();
+      if (token && typeof token === "string" && token.trim().length > 10) {
+        localStorage.setItem("elite_gh_token", token.trim());
+        return token.trim();
       }
-    })();
-  }
-  return tokenSyncPromise;
+    }
+  } catch {}
+  return localStorage.getItem("elite_gh_token") || "";
 }
 
 export async function saveGitHubTokenToCloud(token) {
   const clean = String(token || "").trim();
-  if (!clean) throw new Error("يرجى إدخال المفتاح أولاً.");
-  await set(ref(fbDb, "config/githubToken"), clean);
+  if (!clean) throw new Error("يرجى إدخال مفتاح GitHub صحيح.");
   localStorage.setItem("elite_gh_token", clean);
-  tokenSyncPromise = Promise.resolve(clean);
-  return clean;
+  try {
+    const res = await fetch(`${FB_RTDB_URL}/config/githubToken.json`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(clean)
+    });
+    if (!res.ok) {
+      return { savedCloud: false, reason: "تم الحفظ محلياً (يرجى تفعيل قواعد الكتابة في Firebase لمزامنته لجميع الزوار)." };
+    }
+    return { savedCloud: true };
+  } catch {
+    return { savedCloud: false, reason: "تم الحفظ في المتصفح الحالي." };
+  }
 }
 
 export async function deleteGitHubTokenFromCloud() {
-  await remove(ref(fbDb, "config/githubToken"));
   localStorage.removeItem("elite_gh_token");
-  tokenSyncPromise = Promise.resolve("");
+  try {
+    await fetch(`${FB_RTDB_URL}/config/githubToken.json`, { method: "DELETE" });
+  } catch {}
 }
 
-export function getSavedGitHubToken() {
+export function getStoredGhToken() {
   return localStorage.getItem("elite_gh_token") || "";
 }
 
@@ -137,7 +120,6 @@ export function extractYouTubeId(url) {
   return null;
 }
 
-// Render Video HTML (Uploaded Video File OR YouTube Shorts Link)
 export function renderDesignMediaHTML(videoUrl, fallbackAvatar = "") {
   if (videoUrl) {
     const ytId = extractYouTubeId(videoUrl);
@@ -149,7 +131,7 @@ export function renderDesignMediaHTML(videoUrl, fallbackAvatar = "") {
           allowfullscreen></iframe>
       </div>`;
     }
-    return `<video src="${videoUrl}" controls autoplay loop playsinline preload="metadata" style="width:100%; border-radius:12px; max-height:300px; background:#000; border:1px solid var(--gold-main);"></video>`;
+    return `<video src="${videoUrl}" controls autoplay loop playsinline preload="metadata" style="width:100%; border-radius:12px; max-height:320px; background:#000; border:1px solid var(--gold-main);"></video>`;
   }
   if (fallbackAvatar) {
     return `<img src="${fallbackAvatar}" style="width:100%; border-radius:12px; max-height:260px; object-fit:cover; border:1px solid var(--gold-main);">`;
@@ -207,7 +189,7 @@ export function infinityLoaderHTML(label = "") {
 // GitHub Storage Engine (zenon90/elite.N)
 const memCache = new Map();
 const shaCache = new Map();
-const CACHE_TTL = 4000;
+const CACHE_TTL = 3500;
 
 function encodeBase64UTF8(str) {
   const bytes = new TextEncoder().encode(str);
@@ -230,7 +212,9 @@ export async function ghGet(path, forceFresh = false) {
     return cached.data;
   }
 
-  const token = await syncGitHubTokenFromCloud(false);
+  let token = getStoredGhToken();
+  if (!token) token = await syncGitHubTokenFromCloud();
+
   const headers = { Accept: "application/vnd.github+json" };
   if (token) headers.Authorization = `Bearer ${token}`;
 
@@ -261,8 +245,9 @@ export async function ghSet(path, data) {
   memCache.set(cleanPath, { data, time: Date.now() });
   localStorage.setItem(`elite_cache_${cleanPath}`, JSON.stringify(data));
 
-  const token = await syncGitHubTokenFromCloud(false);
-  if (!token) throw new Error("مفتاح GitHub غير مفعل. يرجى وضعه وتشغيله من لوحة تحكم المطور.");
+  let token = getStoredGhToken();
+  if (!token) token = await syncGitHubTokenFromCloud();
+  if (!token) throw new Error("يرجى إدخال مفتاح GitHub وتفعيله في لوحة تحكم المطور أولاً.");
 
   const headers = {
     Accept: "application/vnd.github+json",
@@ -272,7 +257,7 @@ export async function ghSet(path, data) {
 
   let sha = shaCache.get(cleanPath);
   if (!sha) {
-    const check = await fetch(`https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/${cleanPath}?ref=${GH_BRANCH}`, { headers });
+    const check = await fetch(`https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/${cleanPath}?ref=${GH_BRANCH}&t=${Date.now()}`, { headers });
     if (check.ok) {
       const info = await check.json();
       sha = info.sha;
@@ -286,15 +271,28 @@ export async function ghSet(path, data) {
   };
   if (sha) body.sha = sha;
 
-  const putRes = await fetch(`https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/${cleanPath}`, {
+  let putRes = await fetch(`https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/${cleanPath}`, {
     method: "PUT",
     headers,
     body: JSON.stringify(body)
   });
 
+  if (putRes.status === 409) {
+    const recheck = await fetch(`https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/${cleanPath}?ref=${GH_BRANCH}&t=${Date.now()}`, { headers });
+    if (recheck.ok) {
+      const info = await recheck.json();
+      body.sha = info.sha;
+      putRes = await fetch(`https://api.github.com/repos/${GH_OWNER}/${GH_REPO}/contents/${cleanPath}`, {
+        method: "PUT",
+        headers,
+        body: JSON.stringify(body)
+      });
+    }
+  }
+
   if (!putRes.ok) {
-    const errText = await putRes.text();
-    throw new Error(`فشل الحفظ في GitHub (${putRes.status}): ${errText}`);
+    const errJson = await putRes.json().catch(() => ({}));
+    throw new Error(errJson.message || `خطأ في الحفظ (${putRes.status})`);
   }
 
   const resJson = await putRes.json();
@@ -303,8 +301,9 @@ export async function ghSet(path, data) {
 }
 
 export async function uploadMediaToGitHub(file, folder = "general") {
-  const token = await syncGitHubTokenFromCloud(false);
-  if (!token) throw new Error("يرجى وضع مفتاح GitHub وتشغيله في لوحة تحكم المطور أولاً.");
+  let token = getStoredGhToken();
+  if (!token) token = await syncGitHubTokenFromCloud();
+  if (!token) throw new Error("يرجى إدخال مفتاح GitHub وتفعيله في لوحة تحكم المطور أولاً.");
 
   const ext = (file.name.split(".").pop() || "bin").toLowerCase();
   const safeName = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}.${ext}`;
@@ -332,14 +331,15 @@ export async function uploadMediaToGitHub(file, folder = "general") {
   });
 
   if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`فشل الرفع (${res.status}): ${errText}`);
+    const errJson = await res.json().catch(() => ({}));
+    throw new Error(errJson.message || `فشل رفع الملف (${res.status})`);
   }
   return `https://cdn.jsdelivr.net/gh/${GH_OWNER}/${GH_REPO}@${GH_BRANCH}/${fullPath}`;
 }
 
 export async function clearEntireStorageSpace() {
-  const token = await syncGitHubTokenFromCloud(false);
+  let token = getStoredGhToken();
+  if (!token) token = await syncGitHubTokenFromCloud();
   if (token) {
     const headers = {
       Accept: "application/vnd.github+json",
@@ -452,7 +452,7 @@ function startPresenceHeartbeat() {
   setInterval(beat, 30000);
 }
 
-// Always Dark Mode
+// Permanent Dark Mode Enforcement
 export function applyThemeMode() {
   document.body.classList.remove("light-mode");
   localStorage.setItem("elite_theme_mode", "dark");
@@ -521,51 +521,10 @@ function initFloatingAudio() {
   });
 }
 
-async function runAutoCleanup() {
-  const lastRun = Number(localStorage.getItem("elite_last_cleanup") || 0);
-  if (Date.now() - lastRun < 3600000) return;
-  localStorage.setItem("elite_last_cleanup", String(Date.now()));
-
-  try {
-    const now = Date.now();
-    const sevenDays = 7 * 24 * 60 * 60 * 1000;
-    const thirtyDays = 30 * 24 * 60 * 60 * 1000;
-
-    const chats = await ghGet("chats");
-    if (chats) {
-      let changed = false;
-      for (const roomId of Object.keys(chats)) {
-        const msgs = chats[roomId]?.messages || {};
-        for (const msgId of Object.keys(msgs)) {
-          if (now - Number(msgs[msgId].timestamp || now) > sevenDays) {
-            delete msgs[msgId];
-            changed = true;
-          }
-        }
-      }
-      if (changed) await ghSet("chats", chats);
-    }
-
-    for (const feedKey of ["news", "adminPosts"]) {
-      const posts = await ghGet(feedKey);
-      if (posts) {
-        let changed = false;
-        for (const pid of Object.keys(posts)) {
-          if (now - Number(posts[pid].timestamp || now) > thirtyDays) {
-            delete posts[pid];
-            changed = true;
-          }
-        }
-        if (changed) await ghSet(feedKey, posts);
-      }
-    }
-  } catch {}
-}
-
 export function initLayout(activePage = "") {
   applyThemeMode();
   applyFavicon();
-  syncGitHubTokenFromCloud(true).catch(() => {});
+  syncGitHubTokenFromCloud();
 
   const user = getCurrentUser();
   const isDev = isDeveloperUser(user);
@@ -581,7 +540,7 @@ export function initLayout(activePage = "") {
         <span>ELITE</span>
         ${fleurSVG("fleur-emblem")}
       </a>
-      <a href="${user ? "profile" : "auth"}" class="profile-avatar-btn" title="الملف الشخصي">
+      <a href="${user ? "profile.html" : "auth.html"}" class="profile-avatar-btn" title="الملف الشخصي">
         ${user && user.avatar ? `<img src="${user.avatar}" alt="avatar">` : fleurSVG("fleur-emblem")}
       </a>
     </header>
@@ -595,43 +554,43 @@ export function initLayout(activePage = "") {
       <a href="index.html" class="nav-item ${activePage === "index" ? "active" : ""}">
         <span class="nav-item-label">${neonIcon("home")} الشاشة الرئيسية</span>
       </a>
-      <a href="ranks" class="nav-item ${activePage === "ranks" ? "active" : ""}">
+      <a href="ranks.html" class="nav-item ${activePage === "ranks" ? "active" : ""}">
         <span class="nav-item-label">${neonIcon("crown")} الرتب</span>
       </a>
-      <a href="guilds" class="nav-item ${activePage === "guilds" ? "active" : ""}">
+      <a href="guilds.html" class="nav-item ${activePage === "guilds" ? "active" : ""}">
         <span class="nav-item-label">${neonIcon("shield")} النقابات</span>
       </a>
-      <a href="news" class="nav-item ${activePage === "news" ? "active" : ""}">
+      <a href="news.html" class="nav-item ${activePage === "news" ? "active" : ""}">
         <span class="nav-item-label">${neonIcon("news")} الصحيفة</span>
         <span class="unread-badge hidden" id="navNewsBadge">0</span>
       </a>
-      ${isBannerOrAbove ? `<a href="admin" class="nav-item ${activePage === "admin" ? "active" : ""}">
+      ${isBannerOrAbove ? `<a href="admin.html" class="nav-item ${activePage === "admin" ? "active" : ""}">
         <span class="nav-item-label">${neonIcon("admin")} الأدمن</span>
         <span class="unread-badge hidden" id="navAdminBadge">0</span>
       </a>` : ""}
-      <a href="chats" class="nav-item ${activePage === "chats" ? "active" : ""}">
+      <a href="chats.html" class="nav-item ${activePage === "chats" ? "active" : ""}">
         <span class="nav-item-label">${neonIcon("chat")} المحادثات</span>
         <span class="unread-badge hidden" id="navChatsBadge">0</span>
       </a>
-      <a href="settings" class="nav-item ${activePage === "settings" ? "active" : ""}">
+      <a href="settings.html" class="nav-item ${activePage === "settings" ? "active" : ""}">
         <span class="nav-item-label">${neonIcon("settings")} الإعدادات</span>
       </a>
-      ${(isRanked || isDev || isEmpireLeader) ? `<a href="forms" class="nav-item ${activePage === "forms" ? "active" : ""}">
+      ${(isRanked || isDev || isEmpireLeader) ? `<a href="forms.html" class="nav-item ${activePage === "forms" ? "active" : ""}">
         <span class="nav-item-label">${neonIcon("forms")} الإستمارات</span>
       </a>` : ""}
-      <a href="rules" class="nav-item ${activePage === "rules" ? "active" : ""}">
+      <a href="rules.html" class="nav-item ${activePage === "rules" ? "active" : ""}">
         <span class="nav-item-label">${neonIcon("rules")} القوانين</span>
       </a>
-      <a href="bank" class="nav-item ${activePage === "bank" ? "active" : ""}">
+      <a href="bank.html" class="nav-item ${activePage === "bank" ? "active" : ""}">
         <span class="nav-item-label">${neonIcon("bank")} البنك</span>
       </a>
-      ${isEmpireLeader ? `<a href="empire-panel" class="nav-item ${activePage === "empire-panel" ? "active" : ""}">
+      ${isEmpireLeader ? `<a href="empire-panel.html" class="nav-item ${activePage === "empire-panel" ? "active" : ""}">
         <span class="nav-item-label">${neonIcon("empire")} لوحة تحكم الإمبراطورية</span>
       </a>` : ""}
-      ${isDev ? `<a href="dev-panel" class="nav-item ${activePage === "dev-panel" ? "active" : ""}">
+      ${isDev ? `<a href="dev-panel.html" class="nav-item ${activePage === "dev-panel" ? "active" : ""}">
         <span class="nav-item-label">${neonIcon("dev")} لوحة تحكم المطور</span>
       </a>` : ""}
-      ${isDev ? `<a href="bot-panel" class="nav-item ${activePage === "bot-panel" ? "active" : ""}">
+      ${isDev ? `<a href="bot-panel.html" class="nav-item ${activePage === "bot-panel" ? "active" : ""}">
         <span class="nav-item-label">${neonIcon("bot")} لوحة تحكم البوت</span>
       </a>` : ""}
       <a href="#" id="downloadApkBtn" class="nav-item">
@@ -639,7 +598,7 @@ export function initLayout(activePage = "") {
       </a>
       ${user ? `<a href="#" id="logoutBtn" class="nav-item" style="color:#ff6b6b;">
         <span class="nav-item-label">${neonIcon("logout")} تسجيل الخروج</span>
-      </a>` : `<a href="auth" class="nav-item">
+      </a>` : `<a href="auth.html" class="nav-item">
         <span class="nav-item-label">${neonIcon("login")} تسجيل الدخول</span>
       </a>`}
     </aside>
@@ -679,7 +638,7 @@ export function initLayout(activePage = "") {
   document.getElementById("logoutBtn")?.addEventListener("click", (e) => {
     e.preventDefault();
     localStorage.removeItem("elite_user");
-    window.location.href = "auth";
+    window.location.href = "auth.html";
   });
 
   document.getElementById("downloadApkBtn")?.addEventListener("click", async (e) => {
@@ -698,7 +657,6 @@ export function initLayout(activePage = "") {
 
   initFloatingAudio();
   startPresenceHeartbeat();
-  runAutoCleanup();
   updateUnreadBadges();
 }
 
@@ -715,38 +673,10 @@ export async function updateUnreadBadges() {
         if (m.senderPhone !== user.phone && !m.read) unreadMsgs++;
       }
     }
-    const navChat = document.getElementById("navChatsBadge");
-    const homeChat = document.getElementById("homeChatsBadge");
-    [navChat, homeChat].forEach(el => {
+    [document.getElementById("navChatsBadge"), document.getElementById("homeChatsBadge")].forEach(el => {
       if (!el) return;
       if (unreadMsgs > 0) {
         el.textContent = String(unreadMsgs);
-        el.classList.remove("hidden");
-      } else {
-        el.classList.add("hidden");
-      }
-    });
-
-    const lastSeenNews = Number(localStorage.getItem("elite_seen_news") || 0);
-    const news = (await ghGet("news")) || {};
-    const newNewsCount = Object.values(news).filter(p => Number(p.timestamp || 0) > lastSeenNews).length;
-    [document.getElementById("navNewsBadge"), document.getElementById("homeNewsBadge")].forEach(el => {
-      if (!el) return;
-      if (newNewsCount > 0) {
-        el.textContent = String(newNewsCount);
-        el.classList.remove("hidden");
-      } else {
-        el.classList.add("hidden");
-      }
-    });
-
-    const lastSeenAdmin = Number(localStorage.getItem("elite_seen_admin") || 0);
-    const adminPosts = (await ghGet("adminPosts")) || {};
-    const newAdminCount = Object.values(adminPosts).filter(p => Number(p.timestamp || 0) > lastSeenAdmin).length;
-    [document.getElementById("navAdminBadge"), document.getElementById("homeAdminBadge")].forEach(el => {
-      if (!el) return;
-      if (newAdminCount > 0) {
-        el.textContent = String(newAdminCount);
         el.classList.remove("hidden");
       } else {
         el.classList.add("hidden");
