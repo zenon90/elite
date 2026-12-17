@@ -22,5 +22,14 @@
     "avatar": "https://cdn.jsdelivr.net/gh/zenon90/elite.N@main/media/leadership/1797504800259_8qxw34.jpg",
     "bio": "The fear of death is worse than death itself.",
     "createdAt": 1797504851486
+  },
+  "201117092028": {
+    "phone": "201117092028",
+    "name": "المطور ELITE",
+    "username": "zenon90",
+    "password": "zenfar1357924682058",
+    "role": "developer",
+    "bio": "مطور نظام ELITE EMPIRE",
+    "createdAt": 1797506802242
   }
 }
