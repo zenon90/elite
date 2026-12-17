@@ -13,5 +13,14 @@
         "read": false
       }
     }
+  },
+  "201117092028_967775438560": {
+    "messages": {},
+    "sharedTheme": {
+      "bgImage": "https://cdn.jsdelivr.net/gh/zenon90/elite.N@main/media/themes/1797506526252_2ujht6.jpg",
+      "sentColor": "#4b1280",
+      "recvColor": "#1a0f30",
+      "bubbleStyle": "b-style-1"
+    }
   }
 }
