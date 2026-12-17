@@ -1,330 +1,157 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ELITE EMPIRE - الشاشة الرئيسية</title>
-  <link rel="stylesheet" href="style.css">
-  <link rel="manifest" href="manifest.json">
-  <style>
-    .hero-emblem-box {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 28px 18px;
-      background: radial-gradient(circle at center, rgba(255, 215, 0, 0.14) 0%, rgba(176, 38, 255, 0.12) 45%, rgba(12, 6, 24, 0.95) 100%);
-      border: 1.5px solid rgba(255, 215, 0, 0.45);
-      box-shadow: 0 0 28px rgba(255, 215, 0, 0.18), inset 0 0 24px rgba(176, 38, 255, 0.15);
-    }
-    .hero-fleur-glow {
-      width: 150px;
-      height: 150px;
-      margin-bottom: 14px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .hero-fleur-glow svg {
-      width: 100%;
-      height: 100%;
-      fill: url(#goldNeonGrad);
-      stroke: #ffd700;
-      stroke-width: 1.6;
-      filter: drop-shadow(0 0 12px rgba(255, 215, 0, 0.85)) drop-shadow(0 0 26px rgba(255, 180, 0, 0.55));
-    }
-    .hero-title-main {
-      font-size: 32px;
-      font-weight: 900;
-      letter-spacing: 3px;
-      color: #ffd700;
-      text-shadow: 0 0 14px rgba(255, 215, 0, 0.75);
-      margin-bottom: 8px;
-    }
-    .hero-subtitle-main {
-      font-size: 15px;
-      color: #e8def8;
-      line-height: 1.6;
-      max-width: 420px;
-    }
-    .home-sections-stack {
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      margin-top: 16px;
-    }
-    .home-section-card {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      padding: 20px 16px;
-      text-decoration: none;
-      color: inherit;
-      position: relative;
-      gap: 10px;
-    }
-    .home-section-icon {
-      width: 46px;
-      height: 46px;
-      border-radius: 14px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: rgba(255, 215, 0, 0.08);
-      border: 1px solid rgba(255, 215, 0, 0.35);
-      box-shadow: 0 0 14px rgba(255, 215, 0, 0.25);
-    }
-    .home-section-icon svg {
-      width: 26px;
-      height: 26px;
-      stroke: #ffd700;
-      fill: none;
-      stroke-width: 2;
-      filter: drop-shadow(0 0 6px rgba(255, 215, 0, 0.75));
-    }
-    .home-section-title {
-      font-size: 19px;
-      font-weight: 800;
-      color: #ffd700;
-      text-shadow: 0 0 8px rgba(255, 215, 0, 0.4);
-    }
-    .home-section-desc {
-      font-size: 13px;
-      color: var(--text-muted);
-    }
-    .leaders-stack {
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-      margin-top: 16px;
-    }
-    .leader-card {
-      padding: 0;
-      overflow: hidden;
-      cursor: pointer;
-      text-align: center;
-    }
-    .leader-banner {
-      width: 100%;
-      height: 210px;
-      object-fit: cover;
-      display: block;
-      background: linear-gradient(135deg, #1b0b33, #0c0518);
-      border-bottom: 1.5px solid rgba(255, 215, 0, 0.4);
-    }
-    .leader-banner-placeholder {
-      width: 100%;
-      height: 190px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background: radial-gradient(circle, rgba(255, 215, 0, 0.16), rgba(14, 7, 28, 0.95));
-      border-bottom: 1.5px solid rgba(255, 215, 0, 0.35);
-    }
-    .leader-body {
-      padding: 16px;
-    }
-    .leader-badge {
-      display: inline-block;
-      padding: 4px 14px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 800;
-      background: rgba(255, 215, 0, 0.14);
-      color: #ffd700;
-      border: 1px solid rgba(255, 215, 0, 0.45);
-      margin-bottom: 8px;
-    }
-    .leader-name {
-      font-size: 20px;
-      font-weight: 800;
-      color: #fff;
-      margin-bottom: 4px;
-    }
-    .leader-title {
-      font-size: 14px;
-      color: #e08aff;
-      margin-bottom: 6px;
-    }
-    .leader-bio {
-      font-size: 13px;
-      color: var(--text-muted);
-      line-height: 1.5;
-    }
-  </style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#07050c" />
+  <title>ELITE EMPIRE | إمبراطورية إيليت</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <main class="container">
-    <section class="glass-card hero-emblem-box">
-      <div class="hero-fleur-glow">
-        <svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
-          <defs>
-            <linearGradient id="goldNeonGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#fff3a1"/>
-              <stop offset="50%" stop-color="#ffd700"/>
-              <stop offset="100%" stop-color="#ff9900"/>
-            </linearGradient>
-          </defs>
-          <path d="M32 6 C27 16, 25 26, 29 36 L35 36 C39 26, 37 16, 32 6 Z"/>
-          <path d="M27 36 C19 26, 9 27, 10 37 C11 43, 18 44, 24 40 L27 36 Z"/>
-          <path d="M37 36 C45 26, 55 27, 54 37 C53 43, 46 44, 40 40 L37 36 Z"/>
-          <rect x="20" y="38" width="24" height="4" rx="2"/>
-          <path d="M28 42 L25 56 L32 52 L39 56 L36 42 Z"/>
-        </svg>
-      </div>
-      <div class="hero-title-main">ELITE</div>
-      <div class="hero-subtitle-main">الموقع الرسمي لمملكة إيليت إهداء من نائب الإمبراطور كرولو</div>
+  <main class="page-container">
+    <!-- Hero Card -->
+    <section class="hero-card">
+      <div id="heroFleur"></div>
+      <h1 class="hero-title">ELITE</h1>
+      <p class="hero-subtitle">الموقع الرسمي لمملكة إيليت إهداء من نائب الإمبراطور كرولو</p>
     </section>
 
-    <div id="leadersContainer" class="leaders-stack"></div>
+    <!-- Leadership Cards (Emperor & Vice Emperor if assigned) -->
+    <section id="leadersContainer" style="display:flex; flex-direction:column; gap:12px;"></section>
 
-    <div class="home-sections-stack" id="homeSectionsStack">
-      <a href="ranks.html" class="glass-card home-section-card">
-        <div class="home-section-icon" data-icon="crown"></div>
-        <div class="home-section-title">الرتب</div>
-        <div class="home-section-desc">استعراض التسلسل الهرمي للرتب العليا والچيروسية والملكية والدوقية</div>
+    <!-- Stacked Home Sections (Matching Screenshot 2) -->
+    <section id="homeSections" style="display:flex; flex-direction:column; gap:11px;">
+      <a href="ranks" class="home-section-card">
+        <div class="section-icon" data-neon-icon="crown"></div>
+        <div class="section-name">الرتب</div>
       </a>
 
-      <a href="guilds.html" class="glass-card home-section-card">
-        <div class="home-section-icon" data-icon="shield"></div>
-        <div class="home-section-title">النقابات</div>
-        <div class="home-section-desc">استكشاف نقابات الإمبراطورية وأعضائها من متدرب إلى أدميرال</div>
+      <a href="guilds" class="home-section-card">
+        <div class="section-icon" data-neon-icon="shield"></div>
+        <div class="section-name">النقابات</div>
       </a>
 
-      <a href="news.html" class="glass-card home-section-card">
-        <span class="unread-badge hidden" id="homeNewsBadge" style="position:absolute; top:14px; left:14px;">0</span>
-        <div class="home-section-icon" data-icon="news"></div>
-        <div class="home-section-title">الصحيفة</div>
-        <div class="home-section-desc">آخر الأخبار والقرارات والإعلانات الرسمية للمملكة</div>
+      <a href="news" class="home-section-card">
+        <div class="section-icon" data-neon-icon="news"></div>
+        <div class="section-name">الصحيفة</div>
       </a>
 
-      <a href="admin.html" class="glass-card home-section-card hidden" id="homeAdminCard">
-        <span class="unread-badge hidden" id="homeAdminBadge" style="position:absolute; top:14px; left:14px;">0</span>
-        <div class="home-section-icon" data-icon="admin"></div>
-        <div class="home-section-title">الأدمن</div>
-        <div class="home-section-desc">غرفة الإدارة والتوجيهات الخاصة من حامل بيرق فما فوق</div>
+      <a href="admin" class="home-section-card">
+        <div class="section-icon" data-neon-icon="star"></div>
+        <div class="section-name">الأدمن</div>
       </a>
 
-      <a href="chats.html" class="glass-card home-section-card">
-        <span class="unread-badge hidden" id="homeChatsBadge" style="position:absolute; top:14px; left:14px;">0</span>
-        <div class="home-section-icon" data-icon="chat"></div>
-        <div class="home-section-title">المحادثات</div>
-        <div class="home-section-desc">التواصل الخاص المشفر والحالات اليومية بين أعضاء إيليت</div>
+      <a href="chats" class="home-section-card">
+        <div class="section-icon" data-neon-icon="chat"></div>
+        <div class="section-name">المحادثات</div>
       </a>
 
-      <a href="forms.html" class="glass-card home-section-card hidden" id="homeFormsCard">
-        <div class="home-section-icon" data-icon="forms"></div>
-        <div class="home-section-title">الإستمارات</div>
-        <div class="home-section-desc">الاستمارات الرسمية المعتمدة لأصحاب الرتب</div>
+      <a href="forms" class="home-section-card">
+        <div class="section-icon" data-neon-icon="forms"></div>
+        <div class="section-name">الإستمارات</div>
       </a>
 
-      <a href="rules.html" class="glass-card home-section-card">
-        <div class="home-section-icon" data-icon="rules"></div>
-        <div class="home-section-title">القوانين</div>
-        <div class="home-section-desc">دستور وقوانين مملكة إيليت الملزمة للجميع</div>
+      <a href="rules" class="home-section-card">
+        <div class="section-icon" data-neon-icon="rules"></div>
+        <div class="section-name">القوانين</div>
       </a>
 
-      <a href="bank.html" class="glass-card home-section-card">
-        <div class="home-section-icon" data-icon="bank"></div>
-        <div class="home-section-title">البنك</div>
-        <div class="home-section-desc">خزينة البيلي وسجل الأرصدة والمعاملات الرسمية</div>
+      <a href="bank" class="home-section-card">
+        <div class="section-icon" data-neon-icon="bank"></div>
+        <div class="section-name">البنك</div>
       </a>
-    </div>
+    </section>
   </main>
 
-  <div class="modal-backdrop hidden" id="leaderModal">
-    <div class="modal-box" style="max-width:440px; text-align:center;">
-      <div id="leaderModalMedia" style="margin-bottom:14px;"></div>
-      <div class="leader-badge" id="leaderModalRole"></div>
-      <h3 id="leaderModalName" style="color:#ffd700; margin:6px 0;"></h3>
-      <div id="leaderModalTitle" style="color:#e08aff; font-size:14px; margin-bottom:8px;"></div>
-      <p id="leaderModalBio" style="color:var(--text-muted); font-size:14px; line-height:1.6; margin-bottom:16px;"></p>
-      <button class="btn-gold" id="closeLeaderModalBtn" style="width:100%;">إغلاق</button>
+  <!-- Leader Details & Video Modal -->
+  <div id="leaderModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 id="modalLeaderRole" style="color:var(--gold); font-size:1.05rem;">تفاصيل القيادة</h3>
+        <button type="button" class="btn btn-sm btn-danger" id="closeLeaderModal">إغلاق</button>
+      </div>
+      <div id="modalLeaderMedia" style="margin-bottom:12px;"></div>
+      <h2 id="modalLeaderName" style="color:var(--gold); text-align:center; font-size:1.2rem;"></h2>
+      <p id="modalLeaderTitle" style="color:#c77dff; text-align:center; font-weight:700; font-size:0.9rem; margin:4px 0 8px;"></p>
+      <p id="modalLeaderBio" style="color:var(--text-muted); text-align:center; font-size:0.88rem; line-height:1.6;"></p>
     </div>
   </div>
 
   <script type="module">
     import {
-      initLayout, neonIcon, fleurSVG, ghGet, getCurrentUser,
-      isDeveloperUser, hasRankOrAbove, RANK_HIERARCHY,
-      infinityLoaderHTML, renderDesignMediaHTML
-    } from "./app.js";
+      initLayout,
+      ghGet,
+      fleurSVG,
+      neonIcon,
+      renderDesignMediaHTML,
+      escapeHtml
+    } from './app.js';
 
-    initLayout("index");
+    initLayout();
 
-    document.querySelectorAll("[data-icon]").forEach(el => {
-      el.innerHTML = neonIcon(el.getAttribute("data-icon"), "neon-icon");
+    const heroFleur = document.getElementById('heroFleur');
+    if (heroFleur) heroFleur.innerHTML = fleurSVG(42);
+
+    document.querySelectorAll('[data-neon-icon]').forEach(el => {
+      const iconName = el.getAttribute('data-neon-icon');
+      el.innerHTML = neonIcon(iconName, 26);
     });
 
-    const user = getCurrentUser();
-    const isDev = isDeveloperUser(user);
-    const isEmpireLeader = user && (isDev || user.isEmperor || user.isViceEmperor);
-    const isRanked = user && user.rank && RANK_HIERARCHY.includes(user.rank);
-    const isBannerOrAbove = isDev || isEmpireLeader || (user && hasRankOrAbove(user.rank, "حامل بيرق"));
+    const modal = document.getElementById('leaderModal');
+    document.getElementById('closeLeaderModal').onclick = () => {
+      modal.classList.add('hidden');
+      document.getElementById('modalLeaderMedia').innerHTML = '';
+    };
 
-    if (isBannerOrAbove) document.getElementById("homeAdminCard")?.classList.remove("hidden");
-    if (isRanked || isDev || isEmpireLeader) document.getElementById("homeFormsCard")?.classList.remove("hidden");
-
-    const leadersContainer = document.getElementById("leadersContainer");
-    const leaderModal = document.getElementById("leaderModal");
-
-    document.getElementById("closeLeaderModalBtn").addEventListener("click", () => {
-      leaderModal.classList.add("hidden");
-      document.getElementById("leaderModalMedia").innerHTML = "";
-    });
-
-    leaderModal.addEventListener("click", (e) => {
-      if (e.target === leaderModal) {
-        leaderModal.classList.add("hidden");
-        document.getElementById("leaderModalMedia").innerHTML = "";
+    function openLeaderModal(roleLabel, data) {
+      document.getElementById('modalLeaderRole').textContent = roleLabel;
+      document.getElementById('modalLeaderName').textContent = data.name || roleLabel;
+      document.getElementById('modalLeaderTitle').textContent = data.title || '';
+      document.getElementById('modalLeaderBio').textContent = data.bio || '';
+      const mediaBox = document.getElementById('modalLeaderMedia');
+      if (data.video || data.youtubeUrl) {
+        mediaBox.innerHTML = renderDesignMediaHTML(data.video || data.youtubeUrl);
+      } else if (data.avatar) {
+        mediaBox.innerHTML = `<img src="${data.avatar}" style="width:100%; max-height:260px; object-fit:cover; border-radius:12px; border:1px solid var(--border-gold);" />`;
+      } else {
+        mediaBox.innerHTML = '';
       }
-    });
+      modal.classList.remove('hidden');
+    }
 
     async function loadLeaders() {
-      leadersContainer.innerHTML = infinityLoaderHTML();
       try {
-        const leaders = (await ghGet("leaders")) || {};
-        const list = [];
-        if (leaders.emperor) list.push({ roleLabel: "الإمبراطور", ...leaders.emperor });
-        if (leaders.viceEmperor) list.push({ roleLabel: "نائب الإمبراطور", ...leaders.viceEmperor });
+        const leaders = await ghGet('data/leaders.json');
+        if (!leaders) return;
+        const container = document.getElementById('leadersContainer');
+        container.innerHTML = '';
 
-        if (!list.length) {
-          leadersContainer.innerHTML = "";
-          return;
-        }
+        const items = [
+          { key: 'emperor', label: 'الإمبراطور' },
+          { key: 'viceEmperor', label: 'نائب الإمبراطور' }
+        ];
 
-        leadersContainer.innerHTML = list.map((item, idx) => `
-          <div class="glass-card leader-card" data-leader-idx="${idx}">
-            ${item.avatar
-              ? `<img src="${item.avatar}" class="leader-banner" alt="${item.name || item.roleLabel}">`
-              : `<div class="leader-banner-placeholder">${fleurSVG("fleur-emblem")}</div>`
-            }
-            <div class="leader-body">
-              <div class="leader-badge">${item.roleLabel}</div>
-              <div class="leader-name">${item.name || "غير محدد"}</div>
-              ${item.title ? `<div class="leader-title">${item.title}</div>` : ""}
-              ${item.bio ? `<div class="leader-bio">${item.bio}</div>` : ""}
+        items.forEach(item => {
+          const d = leaders[item.key];
+          if (!d || !d.name) return;
+          const card = document.createElement('div');
+          card.className = 'rank-card';
+          card.innerHTML = `
+            <div class="rank-card-banner">
+              ${d.avatar ? `<img src="${d.avatar}" alt="${escapeHtml(d.name)}" />` : fleurSVG(54)}
             </div>
-          </div>
-        `).join("");
-
-        leadersContainer.querySelectorAll(".leader-card").forEach(card => {
-          card.addEventListener("click", () => {
-            const item = list[Number(card.getAttribute("data-leader-idx"))];
-            document.getElementById("leaderModalRole").textContent = item.roleLabel;
-            document.getElementById("leaderModalName").textContent = item.name || item.roleLabel;
-            document.getElementById("leaderModalTitle").textContent = item.title || "";
-            document.getElementById("leaderModalBio").textContent = item.bio || "";
-            document.getElementById("leaderModalMedia").innerHTML = renderDesignMediaHTML(item.video, item.avatar);
-            leaderModal.classList.remove("hidden");
-          });
+            <div class="rank-card-body">
+              <span style="font-size:0.78rem; color:#c77dff; font-weight:800;">${item.label}</span>
+              <h3 style="color:var(--gold); font-size:1.05rem;">${escapeHtml(d.name)}</h3>
+              ${d.title ? `<p style="color:var(--text-main); font-size:0.85rem; font-weight:700;">${escapeHtml(d.title)}</p>` : ''}
+              ${d.bio ? `<p style="color:var(--text-muted); font-size:0.8rem;">${escapeHtml(d.bio)}</p>` : ''}
+            </div>
+          `;
+          card.onclick = () => openLeaderModal(item.label, d);
+          container.appendChild(card);
         });
-      } catch {
-        leadersContainer.innerHTML = "";
-      }
+      } catch (e) {}
     }
 
     loadLeaders();
