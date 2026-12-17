@@ -1,110 +1,189 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-theme="dark">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ELITE EMPIRE - الإستمارات</title>
-  <link rel="manifest" href="manifest.json">
-  <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ELITE EMPIRE — الإستمارات</title>
+  <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <main class="container">
-    <section class="glass-card" style="text-align:center;">
-      <h2 class="section-title" style="justify-content:center;" id="formsHeader">الإستمارات الرسمية</h2>
-      <p style="color:var(--text-muted); font-size:13px;">مخصصة لأصحاب الرتب في مملكة إيليت</p>
+  <div id="topbarMount"></div>
+  <div id="sidebarMount"></div>
+
+  <main class="page-wrap">
+    <section class="glass-card hero-card" style="text-align:center; padding: 20px;">
+      <div style="display:flex; justify-content:center; margin-bottom:8px;" data-neon-icon="forms"></div>
+      <h1 class="gold-title" style="font-size:1.45rem; margin:0 0 6px;">إستمارات مملكة إيليت</h1>
+      <p class="muted-text" style="font-size:0.88rem; margin:0;">نموذج الاستمارات الرسمي الخاص بأعضاء وأصحاب الرتب في المملكة</p>
     </section>
 
-    <div id="formsContainer"></div>
+    <div id="formsContainer">
+      <div class="loader-center">
+        <div class="infinity-card">
+          <div class="infinity-glyph">∞</div>
+          <div class="infinity-label">جاري تحميل الإستمارات...</div>
+        </div>
+      </div>
+    </div>
   </main>
 
-  <div class="modal-backdrop hidden" id="guideModal">
-    <div class="modal-card">
-      <h3 style="color:var(--gold-main); margin-bottom:10px;" id="guideTitle">شرح الإستمارة</h3>
-      <p id="guideBody" style="white-space:pre-line; line-height:1.8; font-size:14px; color:var(--text-main); margin-bottom:16px;"></p>
-      <button type="button" class="btn-neon" id="closeGuideBtn" style="width:100%;">إغلاق</button>
+  <div id="footerMount"></div>
+
+  <!-- Modal لشرح الاستمارة -->
+  <div id="explainModal" class="modal-backdrop hidden">
+    <div class="modal-box glass-card" style="max-width:480px; width:92%; padding:20px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <h3 id="explainModalTitle" class="gold-title" style="margin:0; font-size:1.15rem;">شرح الإستمارة</h3>
+        <button type="button" id="closeExplainModal" class="btn-outline" style="padding:4px 10px;">✕</button>
+      </div>
+      <div id="explainModalBody" style="white-space:pre-wrap; line-height:1.75; color:#eee; font-size:0.95rem; background:rgba(0,0,0,0.35); padding:14px; border-radius:12px; border:1px solid rgba(255,215,0,0.2);"></div>
     </div>
   </div>
 
   <script type="module">
-    import { initLayout, neonIcon, infinityLoaderHTML, ghGet, ghSet, getCurrentUser, isDeveloperUser, RANK_HIERARCHY } from './app.js';
+    import {
+      initLayout,
+      ghGet,
+      ghSet,
+      getCurrentUser,
+      getEffectiveRole,
+      showToast,
+      showConfirm,
+      escapeHtml,
+      neonIcon
+    } from './app.js';
 
     initLayout('forms');
-    document.getElementById('formsHeader').innerHTML = `${neonIcon('forms')} الإستمارات الرسمية`;
 
-    const user = getCurrentUser();
-    const isPrivileged = user && (isDeveloperUser(user) || user.isEmperor || user.isViceEmperor);
-    const hasRank = user && (isPrivileged || (user.rank && RANK_HIERARCHY.includes(user.rank)));
+    const iconEl = document.querySelector('[data-neon-icon="forms"]');
+    if (iconEl) iconEl.innerHTML = neonIcon('forms', 42);
 
     const container = document.getElementById('formsContainer');
-    const guideModal = document.getElementById('guideModal');
-    document.getElementById('closeGuideBtn').addEventListener('click', () => guideModal.classList.add('hidden'));
+    const explainModal = document.getElementById('explainModal');
+    const explainModalTitle = document.getElementById('explainModalTitle');
+    const explainModalBody = document.getElementById('explainModalBody');
+    const closeExplainModal = document.getElementById('closeExplainModal');
 
-    if (!hasRank) {
-      container.innerHTML = `<div class="glass-card" style="text-align:center; color:#ff6b6b;">هذا القسم مخصص لأصحاب الرتب في الإمبراطورية فقط.</div>`;
-    } else {
-      container.innerHTML = infinityLoaderHTML();
-      loadForms();
+    closeExplainModal.addEventListener('click', () => explainModal.classList.add('hidden'));
+    explainModal.addEventListener('click', (e) => {
+      if (e.target === explainModal) explainModal.classList.add('hidden');
+    });
+
+    function canManageForms(user, role) {
+      if (!user) return false;
+      if (user.isDeveloper || user.phone === '201117092028') return true;
+      return role === 'الإمبراطور' || role === 'نائب الإمبراطور';
+    }
+
+    function hasAnyRank(user, role) {
+      if (!user) return false;
+      if (user.isDeveloper || user.phone === '201117092028') return true;
+      return Boolean(role && role.trim() !== '' && role !== 'بدون رتبة' && role !== 'زائر');
     }
 
     async function loadForms() {
-      const forms = (await ghGet('forms')) || {};
-      const entries = Object.entries(forms).sort((a, b) => Number(b[1].timestamp || 0) - Number(a[1].timestamp || 0));
+      const user = getCurrentUser();
+      const role = getEffectiveRole(user);
 
-      if (!entries.length) {
-        container.innerHTML = `<div class="glass-card" style="text-align:center; color:var(--text-muted);">لا توجد استمارات متاحة حالياً.</div>`;
+      if (!user) {
+        container.innerHTML = `
+          <div class="glass-card" style="text-align:center; padding:26px;">
+            <p style="color:#ffd700; font-weight:700; margin-bottom:12px;">🔒 هذا القسم مخصص لأعضاء مملكة إيليت أصحاب الرتب فقط</p>
+            <a href="auth.html" class="btn-gold" style="display:inline-block; text-decoration:none;">تسجيل الدخول الآن</a>
+          </div>
+        `;
         return;
       }
 
-      container.innerHTML = entries.map(([id, item]) => `
-        <div class="glass-card">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
-            <h3 style="color:var(--gold-main); font-size:16px;">${item.title || 'استمارة رسمية'}</h3>
-            ${isPrivileged ? `<button type="button" class="btn-danger delete-form-btn" data-id="${id}" style="padding:6px 10px; font-size:12px;">${neonIcon('trash')} حذف</button>` : ''}
+      if (!hasAnyRank(user, role)) {
+        container.innerHTML = `
+          <div class="glass-card" style="text-align:center; padding:26px;">
+            <p style="color:#ff6b8b; font-weight:700; margin-bottom:6px;">⛔ عذراً، الإستمارات متاحة لأصحاب الرتب في المملكة فقط</p>
+            <p class="muted-text" style="font-size:0.88rem;">رتبتك الحالية: بدون رتبة</p>
           </div>
-          <div style="background:rgba(0,0,0,0.45); border:1px solid rgba(176,38,255,0.35); border-radius:12px; padding:12px; white-space:pre-line; font-size:13.5px; line-height:1.8; margin-bottom:12px;" id="formText_${id}">${item.body || item.content || ''}</div>
-          <div style="display:flex; gap:10px; flex-wrap:wrap;">
-            <button type="button" class="btn-gold copy-form-btn" data-id="${id}" style="flex:1;">نسخ الإستمارة</button>
-            ${item.guide ? `<button type="button" class="btn-neon show-guide-btn" data-id="${id}" style="flex:1;">شرح الإستمارة</button>` : ''}
+        `;
+        return;
+      }
+
+      try {
+        const data = await ghGet('data/forms.json', []);
+        const forms = Array.isArray(data) ? data : [];
+
+        if (!forms.length) {
+          container.innerHTML = `
+            <div class="glass-card" style="text-align:center; padding:24px;">
+              <p class="muted-text" style="margin:0;">لا توجد إستمارات منشورة حالياً.</p>
+            </div>
+          `;
+          return;
+        }
+
+        const adminAllowed = canManageForms(user, role);
+
+        container.innerHTML = forms.map((item, idx) => `
+          <article class="glass-card" style="padding:18px; margin-bottom:14px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
+              <h2 class="gold-title" style="margin:0; font-size:1.15rem;">${escapeHtml(item.title || 'إستمارة رسمية')}</h2>
+              ${adminAllowed ? `<button type="button" class="btn-danger delete-form-btn" data-idx="${idx}" style="padding:6px 12px; font-size:0.82rem;">حذف</button>` : ''}
+            </div>
+            <pre style="white-space:pre-wrap; font-family:inherit; background:rgba(10,8,20,0.65); border:1px solid rgba(255,215,0,0.22); border-radius:12px; padding:14px; color:#f4f4f8; line-height:1.75; margin:0 0 12px;">${escapeHtml(item.content || '')}</pre>
+            <div style="display:flex; flex-wrap:wrap; gap:10px;">
+              <button type="button" class="btn-gold copy-form-btn" data-idx="${idx}" style="flex:1; min-width:130px;">📋 نسخ الإستمارة</button>
+              ${item.explanation && item.explanation.trim() ? `<button type="button" class="btn-purple explain-form-btn" data-idx="${idx}" style="flex:1; min-width:130px;">💡 شرح الإستمارة</button>` : ''}
+            </div>
+          </article>
+        `).join('');
+
+        container.querySelectorAll('.copy-form-btn').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const form = forms[Number(btn.dataset.idx)];
+            if (!form) return;
+            try {
+              await navigator.clipboard.writeText(form.content || '');
+              showToast('تم نسخ الإستمارة بنجاح ✓', 'success');
+            } catch {
+              const ta = document.createElement('textarea');
+              ta.value = form.content || '';
+              document.body.appendChild(ta);
+              ta.select();
+              document.execCommand('copy');
+              ta.remove();
+              showToast('تم نسخ الإستمارة بنجاح ✓', 'success');
+            }
+          });
+        });
+
+        container.querySelectorAll('.explain-form-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const form = forms[Number(btn.dataset.idx)];
+            if (!form) return;
+            explainModalTitle.textContent = `شرح: ${form.title || 'الإستمارة'}`;
+            explainModalBody.textContent = form.explanation || '';
+            explainModal.classList.remove('hidden');
+          });
+        });
+
+        container.querySelectorAll('.delete-form-btn').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const idx = Number(btn.dataset.idx);
+            const ok = await showConfirm('هل أنت متأكد من حذف هذه الإستمارة نهائياً؟');
+            if (!ok) return;
+            const updated = forms.filter((_, i) => i !== idx);
+            await ghSet('data/forms.json', updated, 'حذف إستمارة');
+            showToast('تم حذف الإستمارة نهائياً', 'success');
+            loadForms();
+          });
+        });
+      } catch (err) {
+        container.innerHTML = `
+          <div class="glass-card" style="text-align:center; padding:22px;">
+            <p style="color:#ff6b8b; margin:0;">تعذر تحميل الإستمارات: ${escapeHtml(err.message || '')}</p>
           </div>
-        </div>
-      `).join('');
-
-      document.querySelectorAll('.copy-form-btn').forEach(btn => {
-        btn.addEventListener('click', async () => {
-          const id = btn.dataset.id;
-          const text = document.getElementById(`formText_${id}`)?.innerText || '';
-          try {
-            await navigator.clipboard.writeText(text);
-            const orig = btn.textContent;
-            btn.textContent = 'تم النسخ ✓';
-            setTimeout(() => btn.textContent = orig, 1800);
-          } catch {
-            alert('تعذر النسخ التلقائي، يرجى النسخ يدوياً.');
-          }
-        });
-      });
-
-      document.querySelectorAll('.show-guide-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const item = forms[btn.dataset.id];
-          if (!item) return;
-          document.getElementById('guideTitle').textContent = `شرح: ${item.title || 'الإستمارة'}`;
-          document.getElementById('guideBody').textContent = item.guide || '';
-          guideModal.classList.remove('hidden');
-        });
-      });
-
-      document.querySelectorAll('.delete-form-btn').forEach(btn => {
-        btn.addEventListener('click', async () => {
-          if (!confirm('هل أنت متأكد من حذف هذه الإستمارة نهائياً من الذاكرة؟')) return;
-          const id = btn.dataset.id;
-          const current = (await ghGet('forms', true)) || {};
-          delete current[id];
-          await ghSet('forms', current);
-          loadForms();
-        });
-      });
+        `;
+      }
     }
+
+    loadForms();
   </script>
 </body>
 </html>
