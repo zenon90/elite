@@ -1,404 +1,522 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>غرفة الأدمن | إمبراطورية ELITE</title>
-  <link rel="stylesheet" href="style.css">
+  <title>الأدمن | ELITE EMPIRE</title>
   <link rel="manifest" href="manifest.json">
+  <link rel="stylesheet" href="style.css">
 </head>
-<body>
-  <main class="page-container">
-    <section class="glass-card hero-card" style="padding:20px;">
-      <h1 class="hero-title" style="font-size:24px; display:flex; align-items:center; justify-content:center; gap:10px;" id="adminTitleHeader">
-        غرفة الأدمن
-      </h1>
-      <p class="hero-subtitle">مخصصة للرتب من حامل بيرق فما فوق</p>
-    </section>
-
-    <div id="accessDeniedCard" class="glass-card hidden" style="text-align:center; border-color:#ff4d4d;">
-      <h3 style="color:#ff6b6b; margin-bottom:8px;">عذراً، الوصول مقيّد</h3>
-      <p style="color:var(--text-muted); font-size:14px;">هذا القسم متاح فقط لأصحاب الرتب من <strong>حامل بيرق</strong> فما فوق.</p>
-    </div>
-
-    <div id="adminMainArea" class="hidden">
-      <section class="glass-card hidden" id="adminPublisherCard">
-        <h3 style="color:var(--gold-main); margin-bottom:14px; font-size:17px;">نشر توجيه أو منشور إداري</h3>
-        
-        <div class="input-group">
-          <label class="input-label">محتوى المنشور الإداري</label>
-          <textarea class="elite-textarea" id="postText" rows="3" placeholder="اكتب التوجيه أو المنشور هنا..."></textarea>
-        </div>
-
-        <div class="input-group">
-          <label class="input-label">إرفاق صورة أو فيديو (حتى 5 دقائق)</label>
-          <input type="file" id="postMedia" accept="image/*,video/*" class="elite-input">
-        </div>
-
-        <div style="display:flex; align-items:center; gap:10px; margin-bottom:14px; padding:10px; background:rgba(176,38,255,0.08); border:1px solid rgba(255,215,0,0.25); border-radius:12px;">
-          <input type="checkbox" id="postViewOnce" style="width:18px; height:18px; accent-color:var(--gold-main);">
-          <label for="postViewOnce" style="font-size:13px; color:var(--text-main); cursor:pointer;">مشاهدة مرة واحدة محمية ① (للصور فقط)</label>
-        </div>
-
-        <div id="linksBuilder" style="display:flex; flex-direction:column; gap:8px; margin-bottom:10px;"></div>
-        <div id="pollsBuilder" style="display:flex; flex-direction:column; gap:8px; margin-bottom:14px;"></div>
-
-        <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
-          <button type="button" class="btn-outline" id="addLinkBtn" style="flex:1; min-width:140px; padding:10px; font-size:13px;">+ إضافة زر رابط (حتى 3)</button>
-          <button type="button" class="btn-outline" id="addPollBtn" style="flex:1; min-width:140px; padding:10px; font-size:13px;">+ إضافة خيار تصويت (حتى 10)</button>
-        </div>
-
-        <button type="button" class="btn-gold" id="publishPostBtn" style="width:100%;">نشر الآن في غرفة الأدمن</button>
-      </section>
-
-      <div id="postsContainer"></div>
+<body class="dark-always">
+  <main class="page-wrapper" id="mainContent">
+    <div class="loading-box" id="initialLoader">
+      <div class="infinity-spinner">∞</div>
+      <div class="loading-text">جاري التحقق من صلاحيات الأدمن...</div>
     </div>
   </main>
 
-  <div class="modal-backdrop hidden" id="viewOnceModal">
-    <div class="modal-box" style="text-align:center;">
-      <h3 style="color:var(--gold-main); margin-bottom:12px;">عرض لمرة واحدة ①</h3>
-      <div id="viewOnceContent" style="user-select:none; -webkit-user-select:none;"></div>
-      <button type="button" class="btn-outline" id="closeViewOnceBtn" style="margin-top:14px; width:100%;">إغلاق وحذف العرض</button>
-    </div>
-  </div>
-
   <script type="module">
     import {
-      initLayout, getCurrentUser, isDeveloperUser, hasRankOrAbove,
-      ghGet, ghSet, uploadMediaToGitHub, neonIcon, infinityLoaderHTML, buildLinkPreviewHTML
-    } from "./app.js";
+      initLayout, ghGet, ghSet, uploadToGitHubStorage,
+      neonIcon, fleurSVG, buildLinkPreviewHTML, getCurrentUser,
+      getEffectiveRole, RANK_ORDER, compressImageFile,
+      showToast, showConfirm, escapeHtml, escapeAttr,
+      linkifyText, formatTime, generateId, createNotification
+    } from './app.js';
 
-    initLayout("admin");
-    localStorage.setItem("elite_seen_admin", String(Date.now()));
+    initLayout('admin');
 
-    document.getElementById("adminTitleHeader").innerHTML = `${neonIcon("admin")} غرفة الأدمن`;
+    let posts = [];
+    let currentUser = null;
+    let roleInfo = null;
+    let selectedFile = null;
+    let extraButtons = [];
+    let pollOptions = [];
 
-    const currentUser = getCurrentUser();
-    const isDev = isDeveloperUser(currentUser);
-    const isLeader = currentUser && (isDev || currentUser.isEmperor || currentUser.isViceEmperor);
-    const canViewAdmin = isLeader || (currentUser && hasRankOrAbove(currentUser.rank, "حامل بيرق"));
+    const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
-    const postsContainer = document.getElementById("postsContainer");
-
-    if (!canViewAdmin) {
-      document.getElementById("accessDeniedCard").classList.remove("hidden");
-    } else {
-      document.getElementById("adminMainArea").classList.remove("hidden");
-      postsContainer.innerHTML = infinityLoaderHTML("جاري تحميل منشورات الأدمن...");
-      initAdminPage();
+    function canAccessAdmin() {
+      if (!currentUser || !roleInfo) return false;
+      if (roleInfo.isDev || roleInfo.isEmperor || roleInfo.isVice || roleInfo.isAdminMod) return true;
+      const idx = RANK_ORDER.indexOf(roleInfo.rank || '');
+      const flagIdx = RANK_ORDER.indexOf('حامل بيرق');
+      return idx >= 0 && idx <= flagIdx;
     }
 
-    async function initAdminPage() {
-      let linkCount = 0;
-      let pollCount = 0;
+    function canPublishAdmin() {
+      if (!currentUser || !roleInfo) return false;
+      return !!(roleInfo.isDev || roleInfo.isEmperor || roleInfo.isVice || roleInfo.isAdminMod);
+    }
 
-      if (isLeader) {
-        document.getElementById("adminPublisherCard").classList.remove("hidden");
-      } else if (currentUser) {
-        const mods = (await ghGet("moderators/admin")) || {};
-        if (mods[currentUser.phone]) {
-          document.getElementById("adminPublisherCard").classList.remove("hidden");
-        }
-      }
+    async function loadAdmin() {
+      const container = document.getElementById('mainContent');
+      currentUser = await getCurrentUser();
+      roleInfo = await getEffectiveRole(currentUser);
 
-      document.getElementById("addLinkBtn").addEventListener("click", () => {
-        if (linkCount >= 3) return alert("الحد الأقصى 3 أزرار روابط.");
-        linkCount++;
-        const row = document.createElement("div");
-        row.className = "link-row";
-        row.style.cssText = "display:flex; gap:8px;";
-        row.innerHTML = `
-          <input type="text" class="elite-input link-title" placeholder="نص الزر ${linkCount}" style="flex:1;">
-          <input type="url" class="elite-input link-url" placeholder="https://..." style="flex:1.4; direction:ltr;">
+      if (!canAccessAdmin()) {
+        container.innerHTML = `
+          <div class="card hero-card">
+            <div class="neon-icon-wrap" style="margin: 0 auto 12px;">${neonIcon('lock')}</div>
+            <h2 class="section-title">قسم الأدمن مغلق</h2>
+            <p class="muted-text" style="text-align:center; line-height:1.8;">
+              هذا القسم مخصص لأصحاب رتبة <strong>حامل بيرق</strong> فما فوق فقط.
+            </p>
+            <div style="margin-top:16px; text-align:center;">
+              <a href="index.html" class="btn-neon">العودة للشاشة الرئيسية</a>
+            </div>
+          </div>
         `;
-        document.getElementById("linksBuilder").appendChild(row);
-      });
-
-      document.getElementById("addPollBtn").addEventListener("click", () => {
-        if (pollCount >= 10) return alert("الحد الأقصى 10 خيارات للتصويت.");
-        pollCount++;
-        const row = document.createElement("div");
-        row.innerHTML = `<input type="text" class="elite-input poll-opt" placeholder="خيار التصويت ${pollCount}">`;
-        document.getElementById("pollsBuilder").appendChild(row);
-      });
-
-      document.getElementById("publishPostBtn").addEventListener("click", async () => {
-        const text = document.getElementById("postText").value.trim();
-        const mediaFile = document.getElementById("postMedia").files[0];
-        const viewOnce = document.getElementById("postViewOnce").checked;
-
-        const links = [];
-        document.querySelectorAll(".link-row").forEach(row => {
-          const title = row.querySelector(".link-title").value.trim();
-          const url = row.querySelector(".link-url").value.trim();
-          if (title && url) links.push({ title, url });
-        });
-
-        const pollOptions = [];
-        document.querySelectorAll(".poll-opt").forEach(inp => {
-          const val = inp.value.trim();
-          if (val) pollOptions.push({ text: val, votes: {} });
-        });
-
-        if (!text && !mediaFile && links.length === 0 && pollOptions.length === 0) {
-          return alert("يرجى كتابة محتوى أو إرفاق وسائط أو تصويت للنشر.");
-        }
-
-        const btn = document.getElementById("publishPostBtn");
-        btn.disabled = true;
-        btn.textContent = "جاري النشر...";
-
-        try {
-          let mediaUrl = "";
-          let mediaType = "";
-          if (mediaFile) {
-            if (mediaFile.type.startsWith("video/")) {
-              if (viewOnce) throw new Error("خيار المشاهدة مرة واحدة متاح للصور فقط.");
-              const dur = await new Promise(res => {
-                const v = document.createElement("video");
-                v.preload = "metadata";
-                v.onloadedmetadata = () => res(v.duration || 0);
-                v.onerror = () => res(0);
-                v.src = URL.createObjectURL(mediaFile);
-              });
-              if (dur > 305) throw new Error("الحد الأقصى لمدة الفيديو 5 دقائق.");
-              mediaType = "video";
-            } else {
-              mediaType = "image";
-            }
-            mediaUrl = await uploadMediaToGitHub(mediaFile, "admin");
-          }
-
-          const posts = (await ghGet("adminPosts", true)) || {};
-          const id = "adm_" + Date.now();
-          posts[id] = {
-            id,
-            authorName: currentUser.name || "مشرف الأدمن",
-            authorPhone: currentUser.phone,
-            authorAvatar: currentUser.avatar || "",
-            text,
-            mediaUrl,
-            mediaType,
-            viewOnce: viewOnce && mediaType === "image",
-            viewedBy: {},
-            links,
-            poll: pollOptions,
-            comments: {},
-            timestamp: Date.now()
-          };
-
-          await ghSet("adminPosts", posts);
-          document.getElementById("postText").value = "";
-          document.getElementById("postMedia").value = "";
-          document.getElementById("postViewOnce").checked = false;
-          document.getElementById("linksBuilder").innerHTML = "";
-          document.getElementById("pollsBuilder").innerHTML = "";
-          linkCount = 0;
-          pollCount = 0;
-          await renderPosts();
-        } catch (err) {
-          alert("حدث خطأ أثناء النشر: " + (err.message || err));
-        } finally {
-          btn.disabled = false;
-          btn.textContent = "نشر الآن في غرفة الأدمن";
-        }
-      });
-
-      document.getElementById("closeViewOnceBtn").addEventListener("click", () => {
-        document.getElementById("viewOnceContent").innerHTML = "";
-        document.getElementById("viewOnceModal").classList.add("hidden");
-      });
-
-      await renderPosts();
-    }
-
-    async function renderPosts() {
-      const posts = (await ghGet("adminPosts", true)) || {};
-      const list = Object.values(posts).sort((a, b) => Number(b.timestamp || 0) - Number(a.timestamp || 0));
-
-      if (list.length === 0) {
-        postsContainer.innerHTML = `<div class="glass-card" style="text-align:center; color:var(--text-muted);">لا توجد منشورات في غرفة الأدمن حالياً.</div>`;
         return;
       }
 
-      postsContainer.innerHTML = "";
-      for (const p of list) {
-        const card = document.createElement("article");
-        card.className = "glass-card";
+      const rawPosts = (await ghGet('data/admin_posts.json')) || [];
+      const now = Date.now();
+      const validPosts = rawPosts.filter(p => (now - (p.createdAt || now)) < THIRTY_DAYS_MS);
+      if (validPosts.length !== rawPosts.length) {
+        await ghSet('data/admin_posts.json', validPosts, 'Auto clean expired admin posts');
+      }
+      posts = validPosts.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
 
-        const timeStr = new Date(p.timestamp).toLocaleString("ar-EG", { dateStyle: "short", timeStyle: "short" });
-        const previewHTML = await buildLinkPreviewHTML(p.text);
+      renderPage();
+    }
 
-        let mediaHTML = "";
-        if (p.mediaUrl) {
-          if (p.viewOnce) {
-            const alreadyViewed = currentUser && p.viewedBy && p.viewedBy[currentUser.phone];
-            mediaHTML = alreadyViewed
-              ? `<div style="padding:12px; border-radius:12px; background:rgba(255,255,255,0.04); color:var(--text-muted); font-size:13px; text-align:center; margin-top:10px;">تمت مشاهدة الصورة المحمية ①</div>`
-              : `<button type="button" class="btn-outline open-vo-btn" data-id="${p.id}" style="width:100%; margin-top:10px;">فتح الصورة للمشاهدة مرة واحدة ①</button>`;
-          } else if (p.mediaType === "video") {
-            mediaHTML = `<video src="${p.mediaUrl}" controls playsinline preload="metadata" style="width:100%; border-radius:12px; max-height:340px; margin-top:10px; background:#000;"></video>`;
-          } else {
-            mediaHTML = `<img src="${p.mediaUrl}" style="width:100%; border-radius:12px; max-height:360px; object-fit:cover; margin-top:10px;" loading="lazy">`;
-          }
-        }
-
-        let linksHTML = "";
-        if (Array.isArray(p.links) && p.links.length > 0) {
-          linksHTML = `<div style="display:flex; flex-direction:column; gap:8px; margin-top:12px;">` +
-            p.links.map(l => `<a href="${l.url}" target="_blank" rel="noopener" class="btn-gold" style="text-align:center; font-size:13px; padding:10px;">${l.title}</a>`).join("") +
-            `</div>`;
-        }
-
-        let pollHTML = "";
-        if (Array.isArray(p.poll) && p.poll.length > 0) {
-          const totalVotes = p.poll.reduce((acc, o) => acc + Object.keys(o.votes || {}).length, 0);
-          pollHTML = `<div style="display:flex; flex-direction:column; gap:8px; margin-top:12px;">` +
-            p.poll.map((opt, idx) => {
-              const count = Object.keys(opt.votes || {}).length;
-              const pct = totalVotes > 0 ? Math.round((count / totalVotes) * 100) : 0;
-              const myVote = currentUser && opt.votes && opt.votes[currentUser.phone];
-              return `<button type="button" class="btn-outline vote-btn" data-post="${p.id}" data-idx="${idx}" style="width:100%; text-align:right; border-color:${myVote ? "var(--gold-main)" : ""};">
-                <div style="display:flex; justify-content:space-between; font-size:13px;">
-                  <span>${opt.text} ${myVote ? "✓" : ""}</span>
-                  <span style="color:var(--gold-main);">${pct}% (${count})</span>
-                </div>
-              </button>`;
-            }).join("") + `</div>`;
-        }
-
-        const commentsArr = Object.values(p.comments || {});
-        const commentsHTML = commentsArr.map(c => {
-          const reactions = c.reactions || {};
-          const emojis = ["🔥", "❤️", "👑", "👏"];
-          const reactBar = emojis.map(em => {
-            const count = Object.values(reactions).filter(v => v === em).length;
-            const active = currentUser && reactions[currentUser.phone] === em;
-            return `<button type="button" class="react-btn" data-post="${p.id}" data-cid="${c.id}" data-em="${em}" style="background:${active ? "rgba(255,215,0,0.2)" : "rgba(255,255,255,0.06)"}; border:1px solid ${active ? "var(--gold-main)" : "transparent"}; border-radius:999px; padding:2px 8px; color:#fff; font-size:12px; cursor:pointer;">${em} ${count || ""}</button>`;
-          }).join(" ");
-
-          return `<div style="padding:10px; background:rgba(0,0,0,0.35); border-radius:10px; margin-top:8px; border:1px solid rgba(176,38,255,0.2);">
-            <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--gold-main); margin-bottom:4px;">
-              <span>${c.authorName}</span>
-              <span style="color:var(--text-muted);">${new Date(c.timestamp).toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" })}</span>
+    function renderPage() {
+      const container = document.getElementById('mainContent');
+      const publisherHTML = canPublishAdmin() ? `
+        <div class="card">
+          <div class="card-header-row">
+            <div class="neon-icon-wrap">${neonIcon('shield')}</div>
+            <div>
+              <h3 class="card-title">نشر إعلان أو توجيه في الأدمن</h3>
+              <p class="muted-text">يُحذف المنشور تلقائياً بعد مرور 30 يوماً</p>
             </div>
-            <div style="font-size:13px; margin-bottom:6px;">${c.text}</div>
-            <div style="display:flex; gap:6px; flex-wrap:wrap;">${reactBar}</div>
-          </div>`;
-        }).join("");
-
-        card.innerHTML = `
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-            <div style="display:flex; align-items:center; gap:10px;">
-              <img src="${p.authorAvatar || "https://via.placeholder.com/40/120822/ffd700?text=E"}" style="width:40px; height:40px; border-radius:50%; object-fit:cover; border:1px solid var(--gold-main);">
-              <div>
-                <div style="font-weight:700; color:var(--gold-main); font-size:14px;">${p.authorName}</div>
-                <div style="font-size:11px; color:var(--text-muted);">${timeStr}</div>
-              </div>
-            </div>
-            ${isLeader ? `<button type="button" class="btn-danger delete-post-btn" data-id="${p.id}" style="padding:6px 12px; font-size:12px;">حذف</button>` : ""}
           </div>
-          ${p.text ? `<div style="font-size:14px; line-height:1.7; white-space:pre-wrap;">${p.text}</div>` : ""}
-          ${previewHTML}
-          ${mediaHTML}
-          ${linksHTML}
-          ${pollHTML}
-          <div style="margin-top:14px; padding-top:10px; border-top:1px solid rgba(255,215,0,0.15);">
-            <div style="font-size:12px; color:var(--text-muted); margin-bottom:6px;">التعليقات (${commentsArr.length})</div>
-            ${commentsHTML}
-            <div style="display:flex; gap:8px; margin-top:10px;">
-              <input type="text" class="elite-input comment-inp" data-post="${p.id}" placeholder="اكتب تعليقاً..." style="flex:1; padding:9px 12px; font-size:13px;">
-              <button type="button" class="btn-gold send-comment-btn" data-post="${p.id}" style="padding:9px 16px; font-size:13px;">إرسال</button>
+
+          <div class="form-group" style="margin-top:14px;">
+            <textarea id="postText" class="input-field" rows="3" placeholder="اكتب محتوى منشور الأدمن هنا..."></textarea>
+          </div>
+
+          <div class="form-row-actions" style="display:flex; flex-wrap:wrap; gap:8px; margin-top:10px;">
+            <label class="btn-neon-outline" style="cursor:pointer;">
+              <span>📎 إرفاق صورة / فيديو / صوت (حتى 5 د)</span>
+              <input type="file" id="postMediaInput" accept="image/*,video/*,audio/*" style="display:none;">
+            </label>
+            <button type="button" class="btn-neon-outline" id="toggleOneTimeBtn">① مشاهدة مرة واحدة: مغلق</button>
+            <button type="button" class="btn-neon-outline" id="addLinkBtn">+ إضافة زر رابط (0/3)</button>
+            <button type="button" class="btn-neon-outline" id="addPollBtn">+ إضافة خيار تصويت (0/10)</button>
+          </div>
+
+          <div id="mediaPreviewArea" style="margin-top:10px;"></div>
+          <div id="buttonsBuilderArea" style="margin-top:10px;"></div>
+          <div id="pollBuilderArea" style="margin-top:10px;"></div>
+
+          <button type="button" class="btn-neon" id="publishPostBtn" style="width:100%; margin-top:14px;">
+            نشر في قسم الأدمن
+          </button>
+        </div>
+      ` : '';
+
+      const postsHTML = posts.length === 0 ? `
+        <div class="card" style="text-align:center;">
+          <p class="muted-text">لا توجد منشورات في قسم الأدمن حالياً.</p>
+        </div>
+      ` : posts.map(post => renderPostCard(post)).join('');
+
+      container.innerHTML = `
+        <div class="card hero-card" style="text-align:center;">
+          <div class="neon-icon-wrap" style="margin:0 auto 10px;">${neonIcon('shield')}</div>
+          <h1 class="section-title">قسم الأدمن</h1>
+          <p class="muted-text">غرفة التوجيهات والقرارات الإدارية للإمبراطورية</p>
+        </div>
+        ${publisherHTML}
+        <div id="postsList">${postsHTML}</div>
+      `;
+
+      bindEvents();
+    }
+
+    let isOneTime = false;
+
+    function bindEvents() {
+      const mediaInput = document.getElementById('postMediaInput');
+      if (mediaInput) {
+        mediaInput.addEventListener('change', async (e) => {
+          const file = e.target.files[0];
+          if (!file) return;
+          if (file.type.startsWith('video/') || file.type.startsWith('audio/')) {
+            const url = URL.createObjectURL(file);
+            const el = document.createElement(file.type.startsWith('video/') ? 'video' : 'audio');
+            el.preload = 'metadata';
+            el.src = url;
+            el.onloadedmetadata = () => {
+              URL.revokeObjectURL(url);
+              if (el.duration > 300) {
+                showToast('الحد الأقصى للملف الصوتي أو المرئي هو 5 دقائق فقط');
+                mediaInput.value = '';
+                selectedFile = null;
+                document.getElementById('mediaPreviewArea').innerHTML = '';
+              } else {
+                selectedFile = file;
+                document.getElementById('mediaPreviewArea').innerHTML = `<div class="badge-gold">تم اختيار: ${escapeHtml(file.name)}</div>`;
+              }
+            };
+          } else {
+            selectedFile = await compressImageFile(file);
+            document.getElementById('mediaPreviewArea').innerHTML = `<div class="badge-gold">تم تجهيز الصورة: ${escapeHtml(file.name)}</div>`;
+          }
+        });
+      }
+
+      const oneTimeBtn = document.getElementById('toggleOneTimeBtn');
+      if (oneTimeBtn) {
+        oneTimeBtn.addEventListener('click', () => {
+          isOneTime = !isOneTime;
+          oneTimeBtn.textContent = isOneTime ? '① مشاهدة مرة واحدة: مفعّل' : '① مشاهدة مرة واحدة: مغلق';
+          oneTimeBtn.classList.toggle('active', isOneTime);
+        });
+      }
+
+      const addLinkBtn = document.getElementById('addLinkBtn');
+      if (addLinkBtn) {
+        addLinkBtn.addEventListener('click', () => {
+          if (extraButtons.length >= 3) return showToast('الحد الأقصى 3 أزرار فقط');
+          extraButtons.push({ label: '', url: '' });
+          renderBuilders();
+        });
+      }
+
+      const addPollBtn = document.getElementById('addPollBtn');
+      if (addPollBtn) {
+        addPollBtn.addEventListener('click', () => {
+          if (pollOptions.length >= 10) return showToast('الحد الأقصى 10 خيارات للتصويت');
+          pollOptions.push('');
+          renderBuilders();
+        });
+      }
+
+      const publishBtn = document.getElementById('publishPostBtn');
+      if (publishBtn) {
+        publishBtn.addEventListener('click', handlePublish);
+      }
+
+      document.querySelectorAll('[data-vote-post]').forEach(btn => {
+        btn.addEventListener('click', () => handleVote(btn.dataset.votePost, Number(btn.dataset.optIdx)));
+      });
+
+      document.querySelectorAll('[data-comment-form]').forEach(form => {
+        form.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const postId = form.dataset.commentForm;
+          const input = form.querySelector('input');
+          if (input && input.value.trim()) {
+            handleAddComment(postId, input.value.trim());
+          }
+        });
+      });
+
+      document.querySelectorAll('[data-react-comment]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          handleToggleReaction(btn.dataset.postId, btn.dataset.commentId, btn.dataset.emoji);
+        });
+      });
+
+      document.querySelectorAll('[data-delete-post]').forEach(btn => {
+        btn.addEventListener('click', () => handleDeletePost(btn.dataset.deletePost));
+      });
+
+      document.querySelectorAll('[data-view-onetime]').forEach(btn => {
+        btn.addEventListener('click', () => handleViewOneTime(btn.dataset.viewOnetime));
+      });
+    }
+
+    function renderBuilders() {
+      const addLinkBtn = document.getElementById('addLinkBtn');
+      const addPollBtn = document.getElementById('addPollBtn');
+      if (addLinkBtn) addLinkBtn.textContent = `+ إضافة زر رابط (${extraButtons.length}/3)`;
+      if (addPollBtn) addPollBtn.textContent = `+ إضافة خيار تصويت (${pollOptions.length}/10)`;
+
+      const btnArea = document.getElementById('buttonsBuilderArea');
+      if (btnArea) {
+        btnArea.innerHTML = extraButtons.map((b, i) => `
+          <div style="display:flex; gap:6px; margin-bottom:6px;">
+            <input type="text" class="input-field" placeholder="اسم الزر ${i + 1}" value="${escapeAttr(b.label)}" oninput="window._updAdminBtn(${i}, 'label', this.value)">
+            <input type="url" class="input-field" placeholder="https://..." value="${escapeAttr(b.url)}" oninput="window._updAdminBtn(${i}, 'url', this.value)">
+            <button type="button" class="btn-danger-sm" onclick="window._remAdminBtn(${i})">✕</button>
+          </div>
+        `).join('');
+      }
+
+      const pollArea = document.getElementById('pollBuilderArea');
+      if (pollArea) {
+        pollArea.innerHTML = pollOptions.map((opt, i) => `
+          <div style="display:flex; gap:6px; margin-bottom:6px;">
+            <input type="text" class="input-field" placeholder="خيار التصويت ${i + 1}" value="${escapeAttr(opt)}" oninput="window._updAdminPoll(${i}, this.value)">
+            <button type="button" class="btn-danger-sm" onclick="window._remAdminPoll(${i})">✕</button>
+          </div>
+        `).join('');
+      }
+    }
+
+    window._updAdminBtn = (i, key, val) => { extraButtons[i][key] = val; };
+    window._remAdminBtn = (i) => { extraButtons.splice(i, 1); renderBuilders(); };
+    window._updAdminPoll = (i, val) => { pollOptions[i] = val; };
+    window._remAdminPoll = (i) => { pollOptions.splice(i, 1); renderBuilders(); };
+
+    async function handlePublish() {
+      const text = (document.getElementById('postText')?.value || '').trim();
+      const validButtons = extraButtons.filter(b => b.label.trim() && b.url.trim());
+      const validPolls = pollOptions.filter(o => o.trim()).map(o => ({ text: o.trim(), voters: [] }));
+
+      if (!text && !selectedFile && validPolls.length === 0) {
+        return showToast('اكتب نصاً أو أرفق ملفاً أو تصويتاً أولاً');
+      }
+
+      const btn = document.getElementById('publishPostBtn');
+      btn.disabled = true;
+      btn.textContent = 'جاري النشر...';
+
+      try {
+        let media = null;
+        if (selectedFile) {
+          const uploadedUrl = await uploadToGitHubStorage(selectedFile, 'admin_media');
+          media = {
+            url: uploadedUrl,
+            type: selectedFile.type,
+            oneTime: isOneTime,
+            viewedBy: []
+          };
+        }
+
+        const newPost = {
+          id: generateId('adm'),
+          authorPhone: currentUser.phone,
+          authorName: currentUser.name,
+          authorUsername: currentUser.username,
+          authorAvatar: currentUser.avatar || '',
+          authorBadge: roleInfo.badgeLabel || 'مشرف الأدمن',
+          text,
+          media,
+          buttons: validButtons,
+          poll: validPolls.length > 0 ? validPolls : null,
+          comments: [],
+          createdAt: Date.now()
+        };
+
+        posts.unshift(newPost);
+        await ghSet('data/admin_posts.json', posts, 'New admin post');
+
+        selectedFile = null;
+        extraButtons = [];
+        pollOptions = [];
+        isOneTime = false;
+        showToast('تم النشر في قسم الأدمن بنجاح');
+        renderPage();
+      } catch (err) {
+        showToast('تعذر النشر: ' + (err.message || 'خطأ غير معروف'));
+        btn.disabled = false;
+        btn.textContent = 'نشر في قسم الأدمن';
+      }
+    }
+
+    function renderPostCard(post) {
+      const myPhone = currentUser?.phone || '';
+      const canDelete = canPublishAdmin();
+
+      let mediaHTML = '';
+      if (post.media && post.media.url) {
+        if (post.media.oneTime) {
+          const alreadyViewed = (post.media.viewedBy || []).includes(myPhone);
+          mediaHTML = alreadyViewed
+            ? `<div class="onetime-opened-box">① تم فتح المرفق (مشاهدة مرة واحدة)</div>`
+            : `<button type="button" class="btn-neon-outline" style="width:100%; margin:10px 0;" data-view-onetime="${post.id}">① عرض المرفق المحمي (مرة واحدة)</button>`;
+        } else if (post.media.type.startsWith('image/')) {
+          mediaHTML = `<img src="${escapeAttr(post.media.url)}" alt="مرفق" class="post-media-img" loading="lazy">`;
+        } else if (post.media.type.startsWith('video/')) {
+          mediaHTML = `<video src="${escapeAttr(post.media.url)}" controls class="post-media-video" preload="metadata"></video>`;
+        } else if (post.media.type.startsWith('audio/')) {
+          mediaHTML = `<audio src="${escapeAttr(post.media.url)}" controls style="width:100%; margin:10px 0;"></audio>`;
+        }
+      }
+
+      const buttonsHTML = (post.buttons || []).length > 0 ? `
+        <div style="display:flex; flex-direction:column; gap:8px; margin-top:10px;">
+          ${post.buttons.map(b => `
+            <a href="${escapeAttr(b.url)}" target="_blank" rel="noopener" class="btn-neon-outline" style="text-align:center;">
+              ${escapeHtml(b.label)}
+            </a>
+          `).join('')}
+        </div>
+      ` : '';
+
+      let pollHTML = '';
+      if (post.poll && post.poll.length > 0) {
+        const totalVotes = post.poll.reduce((sum, o) => sum + (o.voters?.length || 0), 0);
+        pollHTML = `
+          <div class="poll-box" style="margin-top:12px;">
+            ${post.poll.map((opt, idx) => {
+              const count = opt.voters?.length || 0;
+              const pct = totalVotes > 0 ? Math.round((count / totalVotes) * 100) : 0;
+              const voted = (opt.voters || []).includes(myPhone);
+              return `
+                <button type="button" class="poll-option-btn ${voted ? 'voted' : ''}" data-vote-post="${post.id}" data-opt-idx="${idx}">
+                  <div class="poll-fill" style="width:${pct}%;"></div>
+                  <span class="poll-label">${escapeHtml(opt.text)}</span>
+                  <span class="poll-pct">${pct}% (${count})</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      const linkPreview = post.text ? buildLinkPreviewHTML(post.text) : '';
+      const emojis = ['❤️', '🔥', '👑', '⚔️', '👏'];
+
+      const commentsHTML = (post.comments || []).map(c => {
+        const reactions = c.reactions || {};
+        const userReaction = reactions[myPhone] || '';
+        const counts = {};
+        Object.values(reactions).forEach(em => { counts[em] = (counts[em] || 0) + 1; });
+
+        return `
+          <div class="comment-item">
+            <div class="comment-header">
+              <a href="profile.html?u=${encodeURIComponent(c.username || '')}" class="comment-author">${escapeHtml(c.name)}</a>
+              <span class="muted-text" style="font-size:11px;">${formatTime(c.createdAt)}</span>
+            </div>
+            <div class="comment-body">${linkifyText(c.text)}</div>
+            <div class="comment-reactions" style="display:flex; gap:6px; flex-wrap:wrap; margin-top:6px;">
+              ${emojis.map(em => `
+                <button type="button" class="emoji-chip ${userReaction === em ? 'active' : ''}"
+                  data-react-comment="1" data-post-id="${post.id}" data-comment-id="${c.id}" data-emoji="${em}">
+                  ${em} ${counts[em] ? counts[em] : ''}
+                </button>
+              `).join('')}
             </div>
           </div>
         `;
-        postsContainer.appendChild(card);
-      }
+      }).join('');
 
-      document.querySelectorAll(".delete-post-btn").forEach(btn => {
-        btn.addEventListener("click", async () => {
-          if (!confirm("هل أنت متأكد من حذف هذا المنشور نهائياً من الذاكرة؟")) return;
-          const all = (await ghGet("adminPosts", true)) || {};
-          delete all[btn.dataset.id];
-          await ghSet("adminPosts", all);
-          await renderPosts();
-        });
-      });
+      return `
+        <article class="card post-card">
+          <div class="post-author-row" style="display:flex; align-items:center; justify-content:space-between;">
+            <a href="profile.html?u=${encodeURIComponent(post.authorUsername || '')}" style="display:flex; align-items:center; gap:10px; text-decoration:none; color:inherit;">
+              <img src="${escapeAttr(post.authorAvatar || 'icon.png')}" class="avatar-sm" alt="صورة">
+              <div>
+                <div style="font-weight:700; color:var(--gold);">${escapeHtml(post.authorName)}</div>
+                <div style="font-size:12px; color:var(--neon-purple);">${escapeHtml(post.authorBadge || 'مشرف')} • ${formatTime(post.createdAt)}</div>
+              </div>
+            </a>
+            ${canDelete ? `<button type="button" class="btn-danger-sm" data-delete-post="${post.id}">حذف</button>` : ''}
+          </div>
 
-      document.querySelectorAll(".open-vo-btn").forEach(btn => {
-        btn.addEventListener("click", async () => {
-          const all = (await ghGet("adminPosts", true)) || {};
-          const post = all[btn.dataset.id];
-          if (!post) return;
-          post.viewedBy = post.viewedBy || {};
-          if (post.viewedBy[currentUser.phone]) return alert("تمت مشاهدة هذه الصورة مسبقاً.");
-          post.viewedBy[currentUser.phone] = true;
-          await ghSet("adminPosts", all);
-          document.getElementById("viewOnceContent").innerHTML = `<img src="${post.mediaUrl}" style="width:100%; border-radius:12px; pointer-events:none;">`;
-          document.getElementById("viewOnceModal").classList.remove("hidden");
-          await renderPosts();
-        });
-      });
+          ${post.text ? `<div class="post-text" style="margin-top:12px; line-height:1.8;">${linkifyText(post.text)}</div>` : ''}
+          ${linkPreview}
+          ${mediaHTML}
+          ${buttonsHTML}
+          ${pollHTML}
 
-      document.querySelectorAll(".vote-btn").forEach(btn => {
-        btn.addEventListener("click", async () => {
-          const all = (await ghGet("adminPosts", true)) || {};
-          const post = all[btn.dataset.post];
-          if (!post || !post.poll) return;
-          const idx = Number(btn.dataset.idx);
-          post.poll.forEach(o => {
-            if (o.votes) delete o.votes[currentUser.phone];
-          });
-          post.poll[idx].votes = post.poll[idx].votes || {};
-          post.poll[idx].votes[currentUser.phone] = true;
-          await ghSet("adminPosts", all);
-          await renderPosts();
-        });
-      });
-
-      document.querySelectorAll(".send-comment-btn").forEach(btn => {
-        btn.addEventListener("click", async () => {
-          const pid = btn.dataset.post;
-          const inp = document.querySelector(`.comment-inp[data-post="${pid}"]`);
-          const text = inp.value.trim();
-          if (!text) return;
-          btn.disabled = true;
-          const all = (await ghGet("adminPosts", true)) || {};
-          if (all[pid]) {
-            all[pid].comments = all[pid].comments || {};
-            const cid = "c_" + Date.now();
-            all[pid].comments[cid] = {
-              id: cid,
-              authorName: currentUser.name || "مشرف",
-              authorPhone: currentUser.phone,
-              text,
-              reactions: {},
-              timestamp: Date.now()
-            };
-            await ghSet("adminPosts", all);
-            await renderPosts();
-          }
-        });
-      });
-
-      document.querySelectorAll(".react-btn").forEach(btn => {
-        btn.addEventListener("click", async () => {
-          const { post, cid, em } = btn.dataset;
-          const all = (await ghGet("adminPosts", true)) || {};
-          const c = all[post]?.comments?.[cid];
-          if (!c) return;
-          c.reactions = c.reactions || {};
-          if (c.reactions[currentUser.phone] === em) {
-            delete c.reactions[currentUser.phone];
-          } else {
-            c.reactions[currentUser.phone] = em;
-          }
-          await ghSet("adminPosts", all);
-          await renderPosts();
-        });
-      });
+          <div class="comments-section" style="margin-top:14px; border-top:1px solid rgba(212,175,55,0.18); padding-top:10px;">
+            <div style="font-size:13px; color:var(--gold); margin-bottom:8px;">التعليقات (${(post.comments || []).length})</div>
+            ${commentsHTML}
+            <form data-comment-form="${post.id}" style="display:flex; gap:8px; margin-top:8px;">
+              <input type="text" class="input-field" placeholder="اكتب تعليقاً..." required>
+              <button type="submit" class="btn-neon">إرسال</button>
+            </form>
+          </div>
+        </article>
+      `;
     }
+
+    async function handleVote(postId, optIdx) {
+      const post = posts.find(p => p.id === postId);
+      if (!post || !post.poll) return;
+      const myPhone = currentUser.phone;
+      post.poll.forEach((opt, i) => {
+        opt.voters = (opt.voters || []).filter(v => v !== myPhone);
+        if (i === optIdx) opt.voters.push(myPhone);
+      });
+      await ghSet('data/admin_posts.json', posts, 'Vote on admin poll');
+      renderPage();
+    }
+
+    async function handleAddComment(postId, text) {
+      const post = posts.find(p => p.id === postId);
+      if (!post) return;
+      post.comments = post.comments || [];
+      post.comments.push({
+        id: generateId('cmt'),
+        phone: currentUser.phone,
+        name: currentUser.name,
+        username: currentUser.username,
+        text,
+        reactions: {},
+        createdAt: Date.now()
+      });
+      await ghSet('data/admin_posts.json', posts, 'Comment on admin post');
+      if (post.authorPhone && post.authorPhone !== currentUser.phone) {
+        await createNotification(post.authorPhone, `علّق ${currentUser.name} على منشورك في الأدمن`, 'admin.html');
+      }
+      renderPage();
+    }
+
+    async function handleToggleReaction(postId, commentId, emoji) {
+      const post = posts.find(p => p.id === postId);
+      if (!post) return;
+      const comment = (post.comments || []).find(c => c.id === commentId);
+      if (!comment) return;
+      comment.reactions = comment.reactions || {};
+      const myPhone = currentUser.phone;
+      if (comment.reactions[myPhone] === emoji) {
+        delete comment.reactions[myPhone];
+      } else {
+        comment.reactions[myPhone] = emoji;
+      }
+      await ghSet('data/admin_posts.json', posts, 'React to admin comment');
+      renderPage();
+    }
+
+    async function handleDeletePost(postId) {
+      const ok = await showConfirm('هل أنت متأكد من حذف هذا المنشور نهائياً من الأدمن؟');
+      if (!ok) return;
+      posts = posts.filter(p => p.id !== postId);
+      await ghSet('data/admin_posts.json', posts, 'Delete admin post');
+      showToast('تم حذف المنشور نهائياً');
+      renderPage();
+    }
+
+    async function handleViewOneTime(postId) {
+      const post = posts.find(p => p.id === postId);
+      if (!post || !post.media) return;
+      const myPhone = currentUser.phone;
+      post.media.viewedBy = post.media.viewedBy || [];
+      if (post.media.viewedBy.includes(myPhone)) {
+        return showToast('تمت مشاهدة هذا المرفق مسبقاً');
+      }
+      post.media.viewedBy.push(myPhone);
+      await ghSet('data/admin_posts.json', posts, 'Mark admin one-time media viewed');
+
+      const overlay = document.createElement('div');
+      overlay.className = 'modal-backdrop';
+      overlay.style.userSelect = 'none';
+      overlay.oncontextmenu = (e) => e.preventDefault();
+      overlay.innerHTML = `
+        <div class="modal-card" style="max-width:95vw; text-align:center;">
+          <div class="badge-gold" style="margin-bottom:10px;">① مشاهدة مرة واحدة - محمي ضد الحفظ</div>
+          ${post.media.type.startsWith('image/')
+            ? `<img src="${escapeAttr(post.media.url)}" style="max-width:100%; max-height:70vh; border-radius:12px; pointer-events:none;">`
+            : `<video src="${escapeAttr(post.media.url)}" controls autoplay controlsList="nodownload" style="max-width:100%; max-height:70vh; border-radius:12px;"></video>`}
+          <button type="button" class="btn-neon" id="closeOneTimeModal" style="width:100%; margin-top:12px;">إغلاق</button>
+        </div>
+      `;
+      document.body.appendChild(overlay);
+      document.getElementById('closeOneTimeModal').onclick = () => {
+        overlay.remove();
+        renderPage();
+      };
+    }
+
+    loadAdmin();
   </script>
 </body>
 </html>

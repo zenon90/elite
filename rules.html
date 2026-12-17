@@ -1,61 +1,79 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-theme="dark">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ELITE EMPIRE - القوانين</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>القوانين | ELITE EMPIRE</title>
   <link rel="manifest" href="manifest.json">
   <link rel="stylesheet" href="style.css">
 </head>
-<body>
-  <main class="container">
-    <section class="glass-card" style="text-align:center;">
-      <h2 class="section-title" style="justify-content:center;" id="rulesHeader">قوانين الإمبراطورية</h2>
-      <p style="color:var(--text-muted); font-size:13px;">الدستور الرسمي المعتمد في مملكة إيليت</p>
-    </section>
-
-    <div id="rulesContainer"></div>
+<body class="dark-always">
+  <main class="page-wrapper" id="mainContent">
+    <div class="loading-box">
+      <div class="infinity-spinner">∞</div>
+      <div class="loading-text">جاري تحميل قوانين الإمبراطورية...</div>
+    </div>
   </main>
 
   <script type="module">
-    import { initLayout, neonIcon, infinityLoaderHTML, ghGet, ghSet, getCurrentUser, isDeveloperUser } from './app.js';
+    import {
+      initLayout, ghGet, ghSet, neonIcon,
+      getCurrentUser, getEffectiveRole, showToast, showConfirm,
+      escapeHtml, linkifyText
+    } from './app.js';
 
     initLayout('rules');
-    document.getElementById('rulesHeader').innerHTML = `${neonIcon('rules')} قوانين الإمبراطورية`;
 
-    const container = document.getElementById('rulesContainer');
-    container.innerHTML = infinityLoaderHTML();
-
-    const user = getCurrentUser();
-    const canDelete = user && (isDeveloperUser(user) || user.isEmperor || user.isViceEmperor);
+    let rules = [];
+    let canManage = false;
 
     async function loadRules() {
-      const rules = (await ghGet('rules')) || {};
-      const entries = Object.entries(rules).sort((a, b) => Number(a[1].timestamp || 0) - Number(b[1].timestamp || 0));
+      const user = await getCurrentUser();
+      const role = await getEffectiveRole(user);
+      canManage = !!(role && (role.isDev || role.isEmperor || role.isVice));
 
-      if (!entries.length) {
-        container.innerHTML = `<div class="glass-card" style="text-align:center; color:var(--text-muted);">لا توجد قوانين منشورة حالياً.</div>`;
-        return;
-      }
+      rules = (await ghGet('data/rules.json')) || [];
+      renderRules();
+    }
 
-      container.innerHTML = entries.map(([id, item], idx) => `
-        <div class="glass-card">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
-            <h3 style="color:var(--gold-main); font-size:16px;">${idx + 1}. ${item.title || 'قانون إمبراطوري'}</h3>
-            ${canDelete ? `<button type="button" class="btn-danger delete-rule-btn" data-id="${id}" style="padding:6px 10px; font-size:12px;">${neonIcon('trash')} حذف</button>` : ''}
+    function renderRules() {
+      const container = document.getElementById('mainContent');
+      const listHTML = rules.length === 0 ? `
+        <div class="card" style="text-align:center;">
+          <p class="muted-text">لم يتم إضافة قوانين للإمبراطورية بعد.</p>
+        </div>
+      ` : rules.map(rule => `
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <div class="neon-icon-wrap">${neonIcon('book')}</div>
+              <h3 class="card-title" style="color:var(--gold);">${escapeHtml(rule.title)}</h3>
+            </div>
+            ${canManage ? `<button type="button" class="btn-danger-sm" data-del-rule="${rule.id}">حذف</button>` : ''}
           </div>
-          <p style="white-space:pre-line; line-height:1.8; font-size:14px; color:var(--text-main);">${item.body || item.content || ''}</p>
+          <div style="margin-top:12px; line-height:1.9; white-space:pre-line;">
+            ${linkifyText(rule.content || '')}
+          </div>
         </div>
       `).join('');
 
-      document.querySelectorAll('.delete-rule-btn').forEach(btn => {
+      container.innerHTML = `
+        <div class="card hero-card" style="text-align:center;">
+          <div class="neon-icon-wrap" style="margin:0 auto 10px;">${neonIcon('book')}</div>
+          <h1 class="section-title">قوانين مملكة إيليت</h1>
+          <p class="muted-text">الدستور والأنظمة الملزمة لجميع الأعضاء والرتب</p>
+        </div>
+        ${listHTML}
+      `;
+
+      document.querySelectorAll('[data-del-rule]').forEach(btn => {
         btn.addEventListener('click', async () => {
-          if (!confirm('هل أنت متأكد من حذف هذا القانون نهائياً من الذاكرة؟')) return;
-          const id = btn.dataset.id;
-          const current = (await ghGet('rules', true)) || {};
-          delete current[id];
-          await ghSet('rules', current);
-          loadRules();
+          const ok = await showConfirm('هل أنت متأكد من حذف هذا القانون نهائياً؟');
+          if (!ok) return;
+          rules = rules.filter(r => r.id !== btn.dataset.delRule);
+          await ghSet('data/rules.json', rules, 'Delete rule');
+          showToast('تم حذف القانون بنجاح');
+          renderRules();
         });
       });
     }
