@@ -3,87 +3,108 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>الإستمارات - ELITE EMPIRE</title>
+  <title>ELITE EMPIRE - الإستمارات</title>
+  <link rel="manifest" href="manifest.json">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <main class="container">
-    <div class="card hero-card">
-      <div id="formsHeroIcon"></div>
-      <h2 class="hero-title" style="font-size:26px;">إستمارات ELITE</h2>
-      <p style="color:var(--text-muted);">مخصصة لأصحاب الرتب في الإمبراطورية</p>
-    </div>
+    <section class="glass-card" style="text-align:center;">
+      <h2 class="section-title" style="justify-content:center;" id="formsHeader">الإستمارات الرسمية</h2>
+      <p style="color:var(--text-muted); font-size:13px;">مخصصة لأصحاب الرتب في مملكة إيليت</p>
+    </section>
 
-    <div id="formsList" class="stack-list"></div>
+    <div id="formsContainer"></div>
   </main>
 
+  <div class="modal-backdrop hidden" id="guideModal">
+    <div class="modal-card">
+      <h3 style="color:var(--gold-main); margin-bottom:10px;" id="guideTitle">شرح الإستمارة</h3>
+      <p id="guideBody" style="white-space:pre-line; line-height:1.8; font-size:14px; color:var(--text-main); margin-bottom:16px;"></p>
+      <button type="button" class="btn-neon" id="closeGuideBtn" style="width:100%;">إغلاق</button>
+    </div>
+  </div>
+
   <script type="module">
-    import { initLayout, NEON_ICONS, RANK_HIERARCHY, getCurrentUser, isTopAuthority, ghGet, ghSet, LOADER_HTML } from "./app.js";
+    import { initLayout, neonIcon, infinityLoaderHTML, ghGet, ghSet, getCurrentUser, isDeveloperUser, RANK_HIERARCHY } from './app.js';
 
-    initLayout("forms");
-    document.getElementById("formsHeroIcon").innerHTML = NEON_ICONS.form.replace('class="neon-icon"', 'class="neon-icon-lg"');
+    initLayout('forms');
+    document.getElementById('formsHeader').innerHTML = `${neonIcon('forms')} الإستمارات الرسمية`;
 
-    const me = getCurrentUser();
-    const isRanked = me && me.rank && RANK_HIERARCHY.includes(me.rank);
-    const canDelete = isTopAuthority(me);
+    const user = getCurrentUser();
+    const isPrivileged = user && (isDeveloperUser(user) || user.isEmperor || user.isViceEmperor);
+    const hasRank = user && (isPrivileged || (user.rank && RANK_HIERARCHY.includes(user.rank)));
 
-    if (!isRanked && !canDelete) {
-      alert("قسم الإستمارات مخصص لأصحاب الرتب فقط.");
-      window.location.href = "index.html";
+    const container = document.getElementById('formsContainer');
+    const guideModal = document.getElementById('guideModal');
+    document.getElementById('closeGuideBtn').addEventListener('click', () => guideModal.classList.add('hidden'));
+
+    if (!hasRank) {
+      container.innerHTML = `<div class="glass-card" style="text-align:center; color:#ff6b6b;">هذا القسم مخصص لأصحاب الرتب في الإمبراطورية فقط.</div>`;
+    } else {
+      container.innerHTML = infinityLoaderHTML();
+      loadForms();
     }
 
-    const box = document.getElementById("formsList");
-    box.innerHTML = LOADER_HTML;
+    async function loadForms() {
+      const forms = (await ghGet('forms')) || {};
+      const entries = Object.entries(forms).sort((a, b) => Number(b[1].timestamp || 0) - Number(a[1].timestamp || 0));
 
-    let forms = (await ghGet("forms")) || {};
-
-    function renderForms() {
-      const list = Object.values(forms).filter(Boolean).sort((a, b) => b.createdAt - a.createdAt);
-      if (!list.length) {
-        box.innerHTML = `<div class="card" style="text-align:center; color:var(--text-muted);">لا توجد إستمارات منشورة حالياً.</div>`;
+      if (!entries.length) {
+        container.innerHTML = `<div class="glass-card" style="text-align:center; color:var(--text-muted);">لا توجد استمارات متاحة حالياً.</div>`;
         return;
       }
 
-      box.innerHTML = list.map(f => `
-        <div class="card">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
-            <h3 style="color:var(--gold-light);">${f.title}</h3>
-            ${canDelete ? `<button class="btn btn-danger btn-sm del-form-btn" data-id="${f.id}">${NEON_ICONS.trash}</button>` : ""}
+      container.innerHTML = entries.map(([id, item]) => `
+        <div class="glass-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
+            <h3 style="color:var(--gold-main); font-size:16px;">${item.title || 'استمارة رسمية'}</h3>
+            ${isPrivileged ? `<button type="button" class="btn-danger delete-form-btn" data-id="${id}" style="padding:6px 10px; font-size:12px;">${neonIcon('trash')} حذف</button>` : ''}
           </div>
-          <div class="stack-list">
-            <button class="btn btn-gold copy-form-btn" data-id="${f.id}">نسخ الإستمارة</button>
-            ${f.guide ? `<button class="btn toggle-guide-btn" data-id="${f.id}">عرض الشرح</button>` : ""}
+          <div style="background:rgba(0,0,0,0.45); border:1px solid rgba(176,38,255,0.35); border-radius:12px; padding:12px; white-space:pre-line; font-size:13.5px; line-height:1.8; margin-bottom:12px;" id="formText_${id}">${item.body || item.content || ''}</div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button type="button" class="btn-gold copy-form-btn" data-id="${id}" style="flex:1;">نسخ الإستمارة</button>
+            ${item.guide ? `<button type="button" class="btn-neon show-guide-btn" data-id="${id}" style="flex:1;">شرح الإستمارة</button>` : ''}
           </div>
-          ${f.guide ? `<div id="guide_${f.id}" class="hidden" style="margin-top:10px; padding:10px; border-radius:10px; background:rgba(176,38,255,0.12); border:1px solid var(--neon-purple); font-size:13px; line-height:1.7;">${f.guide}</div>` : ""}
         </div>
-      `).join("");
+      `).join('');
 
-      document.querySelectorAll(".copy-form-btn").forEach(btn => {
-        btn.addEventListener("click", async () => {
+      document.querySelectorAll('.copy-form-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const id = btn.dataset.id;
+          const text = document.getElementById(`formText_${id}`)?.innerText || '';
+          try {
+            await navigator.clipboard.writeText(text);
+            const orig = btn.textContent;
+            btn.textContent = 'تم النسخ ✓';
+            setTimeout(() => btn.textContent = orig, 1800);
+          } catch {
+            alert('تعذر النسخ التلقائي، يرجى النسخ يدوياً.');
+          }
+        });
+      });
+
+      document.querySelectorAll('.show-guide-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
           const item = forms[btn.dataset.id];
           if (!item) return;
-          await navigator.clipboard.writeText(item.body);
-          alert("تم نسخ الإستمارة بنجاح.");
+          document.getElementById('guideTitle').textContent = `شرح: ${item.title || 'الإستمارة'}`;
+          document.getElementById('guideBody').textContent = item.guide || '';
+          guideModal.classList.remove('hidden');
         });
       });
 
-      document.querySelectorAll(".toggle-guide-btn").forEach(btn => {
-        btn.addEventListener("click", () => {
-          document.getElementById("guide_" + btn.dataset.id)?.classList.toggle("hidden");
-        });
-      });
-
-      document.querySelectorAll(".del-form-btn").forEach(btn => {
-        btn.addEventListener("click", async () => {
-          if (!confirm("هل أنت متأكد من حذف هذه الإستمارة نهائياً؟")) return;
-          delete forms[btn.dataset.id];
-          await ghSet("forms", forms);
-          renderForms();
+      document.querySelectorAll('.delete-form-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          if (!confirm('هل أنت متأكد من حذف هذه الإستمارة نهائياً من الذاكرة؟')) return;
+          const id = btn.dataset.id;
+          const current = (await ghGet('forms', true)) || {};
+          delete current[id];
+          await ghSet('forms', current);
+          loadForms();
         });
       });
     }
-
-    renderForms();
   </script>
 </body>
 </html>

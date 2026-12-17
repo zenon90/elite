@@ -3,60 +3,64 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>القوانين - ELITE EMPIRE</title>
+  <title>ELITE EMPIRE - القوانين</title>
+  <link rel="manifest" href="manifest.json">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <main class="container">
-    <div class="card hero-card">
-      <div id="rulesHeroIcon"></div>
-      <h2 class="hero-title" style="font-size:26px;">قوانين ELITE</h2>
-      <p style="color:var(--text-muted);">الدستور الرسمي المعتمد من الإمبراطور</p>
-    </div>
+    <section class="glass-card" style="text-align:center;">
+      <h2 class="section-title" style="justify-content:center;" id="rulesHeader">قوانين الإمبراطورية</h2>
+      <p style="color:var(--text-muted); font-size:13px;">الدستور الرسمي المعتمد في مملكة إيليت</p>
+    </section>
 
-    <div id="rulesList" class="stack-list"></div>
+    <div id="rulesContainer"></div>
   </main>
 
   <script type="module">
-    import { initLayout, NEON_ICONS, getCurrentUser, isTopAuthority, ghGet, ghSet, LOADER_HTML } from "./app.js";
+    import { initLayout, neonIcon, infinityLoaderHTML, ghGet, ghSet, getCurrentUser, isDeveloperUser } from './app.js';
 
-    initLayout("rules");
-    document.getElementById("rulesHeroIcon").innerHTML = NEON_ICONS.scroll.replace('class="neon-icon"', 'class="neon-icon-lg"');
+    initLayout('rules');
+    document.getElementById('rulesHeader').innerHTML = `${neonIcon('rules')} قوانين الإمبراطورية`;
 
-    const me = getCurrentUser();
-    const canDelete = isTopAuthority(me);
-    const box = document.getElementById("rulesList");
-    box.innerHTML = LOADER_HTML;
+    const container = document.getElementById('rulesContainer');
+    container.innerHTML = infinityLoaderHTML();
 
-    let rules = (await ghGet("rules")) || {};
+    const user = getCurrentUser();
+    const canDelete = user && (isDeveloperUser(user) || user.isEmperor || user.isViceEmperor);
 
-    function renderRules() {
-      const list = Object.values(rules).filter(Boolean).sort((a, b) => a.createdAt - b.createdAt);
-      if (!list.length) {
-        box.innerHTML = `<div class="card" style="text-align:center; color:var(--text-muted);">لا توجد قوانين منشورة حالياً.</div>`;
+    async function loadRules() {
+      const rules = (await ghGet('rules')) || {};
+      const entries = Object.entries(rules).sort((a, b) => Number(a[1].timestamp || 0) - Number(b[1].timestamp || 0));
+
+      if (!entries.length) {
+        container.innerHTML = `<div class="glass-card" style="text-align:center; color:var(--text-muted);">لا توجد قوانين منشورة حالياً.</div>`;
         return;
       }
-      box.innerHTML = list.map((r, idx) => `
-        <div class="card">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-            <h3 style="color:var(--gold-light);">${idx + 1}. ${r.title}</h3>
-            ${canDelete ? `<button class="btn btn-danger btn-sm del-rule-btn" data-id="${r.id}">${NEON_ICONS.trash}</button>` : ""}
-          </div>
-          <p style="line-height:1.8; white-space:pre-wrap;">${r.body}</p>
-        </div>
-      `).join("");
 
-      document.querySelectorAll(".del-rule-btn").forEach(btn => {
-        btn.addEventListener("click", async () => {
-          if (!confirm("هل أنت متأكد من حذف هذا القانون نهائياً؟")) return;
-          delete rules[btn.dataset.id];
-          await ghSet("rules", rules);
-          renderRules();
+      container.innerHTML = entries.map(([id, item], idx) => `
+        <div class="glass-card">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px;">
+            <h3 style="color:var(--gold-main); font-size:16px;">${idx + 1}. ${item.title || 'قانون إمبراطوري'}</h3>
+            ${canDelete ? `<button type="button" class="btn-danger delete-rule-btn" data-id="${id}" style="padding:6px 10px; font-size:12px;">${neonIcon('trash')} حذف</button>` : ''}
+          </div>
+          <p style="white-space:pre-line; line-height:1.8; font-size:14px; color:var(--text-main);">${item.body || item.content || ''}</p>
+        </div>
+      `).join('');
+
+      document.querySelectorAll('.delete-rule-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          if (!confirm('هل أنت متأكد من حذف هذا القانون نهائياً من الذاكرة؟')) return;
+          const id = btn.dataset.id;
+          const current = (await ghGet('rules', true)) || {};
+          delete current[id];
+          await ghSet('rules', current);
+          loadRules();
         });
       });
     }
 
-    renderRules();
+    loadRules();
   </script>
 </body>
 </html>

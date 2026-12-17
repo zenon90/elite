@@ -3,231 +3,282 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>لوحة تحكم البوت - ELITE EMPIRE</title>
+  <title>لوحة تحكم البوت | ELITE EMPIRE</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main class="container">
-    <div class="card hero-card">
-      <div id="botHeroIcon"></div>
-      <h2 class="hero-title" style="font-size:24px;">لوحة تحكم البوت</h2>
-      <p style="color:var(--text-muted);">ربط واتساب بكود 8 رموز، الجروبات الأساسية، والحسبة بالذكاء الاصطناعي</p>
-    </div>
+  <main class="page-container">
+    <section class="glass-card" style="text-align:center;">
+      <h1 class="section-title" style="justify-content:center; font-size:22px;">
+        <span id="botTitleIcon"></span>
+        <span>لوحة تحكم البوت</span>
+      </h1>
+      <p style="color:var(--text-muted); font-size:13px;">ربط بوت الواتساب، الجروبات الأساسية، الحسبة اليومية، والأرقام المؤبدة</p>
+    </section>
 
-    <div id="botAccessDenied" class="card hidden" style="text-align:center;">
-      <p style="color:#ff6b6b;">هذه اللوحة مخصصة للمطور فقط.</p>
-    </div>
-
-    <div id="botPanelBody" class="stack-list hidden">
-      <!-- 1. Pair Bot with 8-Digit Code -->
-      <div class="card">
-        <h3 style="color:var(--gold-light); margin-bottom:10px;">1. ربط البوت (رقم الهاتف + كود 8 رموز)</h3>
-        <p style="font-size:13px; color:var(--text-muted); margin-bottom:8px;">
-          حالة السيرفر: <strong id="botConnStatus" style="color:#ffd700;">جاري الفحص...</strong>
-        </p>
-        <input type="tel" id="botPairPhoneInput" placeholder="أدخل رقم البوت مع رمز الدولة (مثال: 2010xxxxxxxx)">
-        <div style="display:flex; gap:8px;">
-          <button id="requestPairCodeBtn" class="btn btn-gold" style="flex:1;">طلب كود الربط (8 رموز)</button>
-          <button id="refreshPairCodeBtn" class="btn" title="تحديث">↻</button>
-        </div>
-        <div id="pairingCodeDisplay" class="card hidden" style="margin-top:12px; text-align:center; border-color:var(--neon-purple);">
-          <p style="font-size:12px; color:#e08aff;">أدخل هذا الكود في واتساب (الأجهزة المرتبطة ← الربط برقم الهاتف):</p>
-          <div id="pairCodeValue" style="font-size:28px; font-weight:900; letter-spacing:4px; color:var(--gold-light); margin:8px 0;"></div>
-          <button id="copyPairCodeBtn" class="btn btn-sm">نسخ الكود</button>
-        </div>
+    <!-- 1. WhatsApp Bot Pairing (8-Digit Code) -->
+    <section class="glass-card">
+      <h2 class="section-title">
+        <span id="pairIcon"></span>
+        <span>ربط البوت بكود 8 رموز</span>
+      </h2>
+      <div id="botStatusBox" style="margin-bottom:12px; padding:10px; border-radius:10px; background:rgba(176,38,255,0.1); border:1px solid rgba(176,38,255,0.35); font-size:13px;">
+        حالة البوت: <strong id="botStatusText" style="color:var(--gold-main);">جاري الفحص...</strong>
       </div>
-
-      <!-- 2. Main Guild Groups + Custom Tally Message -->
-      <div class="card">
-        <h3 style="color:var(--gold-light); margin-bottom:10px;">2. تعيين الجروبات الأساسية للنقابات ورسالة كل جروب</h3>
-        <input type="text" id="mainGroupNameInput" placeholder="اسم النقابة / الجروب الأساسي">
-        <input type="url" id="mainGroupLinkInput" placeholder="رابط دعوة الجروب (https://chat.whatsapp.com/...)">
-        <textarea id="mainGroupMsgInput" rows="2" placeholder="رسالة الحسبة (استخدم {number} لمجموع التفاعل اليومي)"></textarea>
-        <button id="addMainGroupBtn" class="btn btn-gold" style="width:100%;">إضافة الجروب الأساسي</button>
-        <div id="mainGroupsList" class="stack-list" style="margin-top:12px;"></div>
+      <div class="form-group">
+        <label class="form-label">رقم هاتف البوت (مع رمز الدولة بدون +)</label>
+        <input type="text" id="botPhoneInput" class="elite-input" placeholder="2011xxxxxxxx" dir="ltr">
       </div>
-
-      <!-- 3. Tally Target Group + Hidden Group Mention Pre-Message -->
-      <div class="card">
-        <h3 style="color:var(--gold-light); margin-bottom:10px;">3. جروب نشر الحسب ومنشن الإعلان المخفي</h3>
-        <label>رابط جروب نشر الحسب (الساعة 11:30 بتوقيت مصر)</label>
-        <input type="url" id="tallyTargetLinkInput" placeholder="https://chat.whatsapp.com/...">
-        <label>رسالة تسبق نشر الحسب (منشن جماعي مخفي لجميع أعضاء الجروب)</label>
-        <textarea id="tallyPreMentionInput" rows="2" placeholder="مثال: ⚜️ تم إصدار حسبة اليوم لإمبراطورية ELITE ⚜️"></textarea>
-        <button id="saveTallyTargetBtn" class="btn btn-gold" style="width:100%;">حفظ إعدادات نشر الحسب</button>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button type="button" id="requestPairBtn" class="btn-neon-gold" style="flex:1;">طلب كود الربط</button>
+        <button type="button" id="refreshPairBtn" class="btn-neon-purple">تحديث الحالة</button>
       </div>
-
-      <!-- 4. Perpetual Banned Numbers -->
-      <div class="card">
-        <h3 style="color:var(--gold-light); margin-bottom:10px;">4. قائمة الأرقام المؤبدة (طرد فوري)</h3>
-        <div style="display:flex; gap:8px;">
-          <input type="tel" id="perpPhoneInput" placeholder="201xxxxxxxxx" style="margin:0; flex:1;">
-          <button id="addPerpBtn" class="btn btn-danger">إضافة مؤبد</button>
-        </div>
-        <div id="perpListBox" class="stack-list" style="margin-top:12px;"></div>
+      <div id="pairCodeDisplay" class="hidden" style="margin-top:14px; text-align:center; padding:14px; border-radius:12px; background:rgba(255,215,0,0.08); border:1px solid var(--gold-main);">
+        <div style="font-size:12px; color:var(--text-muted); margin-bottom:6px;">كود الاقتران المكون من 8 رموز:</div>
+        <div id="pairCodeValue" style="font-size:26px; font-weight:bold; letter-spacing:4px; color:var(--gold-main); font-family:monospace;" dir="ltr">--------</div>
+        <button type="button" id="copyPairCodeBtn" class="btn-neon-gold" style="margin-top:10px; padding:6px 16px; font-size:12px;">نسخ الكود</button>
       </div>
-    </div>
+    </section>
+
+    <!-- 2. Main Guild Groups for Daily Tally -->
+    <section class="glass-card">
+      <h2 class="section-title">
+        <span id="groupsIcon"></span>
+        <span>الجروبات الأساسية للنقابات</span>
+      </h2>
+      <div class="form-group">
+        <label class="form-label">اسم النقابة / الجروب</label>
+        <input type="text" id="guildGroupName" class="elite-input" placeholder="مثال: نقابة الظلام">
+      </div>
+      <div class="form-group">
+        <label class="form-label">رابط دعوة الجروب</label>
+        <input type="url" id="guildGroupLink" class="elite-input" placeholder="https://chat.whatsapp.com/..." dir="ltr">
+      </div>
+      <div class="form-group">
+        <label class="form-label">رسالة الحسبة (استخدم {number} لمجموع التفاعل)</label>
+        <textarea id="guildGroupMsg" class="elite-textarea" rows="3" placeholder="تفاعل نقابة الظلام اليوم: {number} رسالة ⚜️"></textarea>
+      </div>
+      <button type="button" id="addMainGroupBtn" class="btn-neon-gold" style="width:100%;">إضافة الجروب الأساسي</button>
+      <div id="mainGroupsList" style="margin-top:14px;"></div>
+    </section>
+
+    <!-- 3. Tally Publish Group & Hidden Mention Intro Message -->
+    <section class="glass-card">
+      <h2 class="section-title">
+        <span id="tallyIcon"></span>
+        <span>جروب نشر الحسب والمنشن المخفي (11:30 مصر)</span>
+      </h2>
+      <div class="form-group">
+        <label class="form-label">رابط جروب نشر صور الحسب اليومي</label>
+        <input type="url" id="tallyPublishLink" class="elite-input" placeholder="https://chat.whatsapp.com/..." dir="ltr">
+      </div>
+      <div class="form-group">
+        <label class="form-label">رسالة المنشن الجماعي المخفي قبل إرسال صور الحسب</label>
+        <textarea id="tallyIntroMention" class="elite-textarea" rows="2" placeholder="⚜️ حان موعد نشر حسب النقابات اليومي في مملكة إيليت ⚜️"></textarea>
+      </div>
+      <button type="button" id="saveTallySettingsBtn" class="btn-neon-purple" style="width:100%;">حفظ إعدادات نشر الحسب</button>
+    </section>
+
+    <!-- 4. Perpetual Numbers (الأرقام المؤبدة) -->
+    <section class="glass-card">
+      <h2 class="section-title">
+        <span id="banIcon"></span>
+        <span>الأرقام المؤبدة (طرد فوري)</span>
+      </h2>
+      <div class="form-group">
+        <label class="form-label">رقم الهاتف المؤبد (مع رمز الدولة)</label>
+        <input type="text" id="perpetualPhoneInput" class="elite-input" placeholder="2010xxxxxxxx" dir="ltr">
+      </div>
+      <div class="form-group">
+        <label class="form-label">سبب التأبيد (اختياري)</label>
+        <input type="text" id="perpetualReasonInput" class="elite-input" placeholder="مخالف لقوانين المملكة">
+      </div>
+      <button type="button" id="addPerpetualBtn" class="btn-neon-danger" style="width:100%;">إضافة للقائمة المؤبدة</button>
+      <div id="perpetualList" style="margin-top:14px;"></div>
+    </section>
   </main>
 
   <script type="module">
-    import { initLayout, NEON_ICONS, DEV_PHONE, getCurrentUser, ghGet, ghSet, genId, LOADER_HTML } from "./app.js";
+    import {
+      initLayout, getCurrentUser, isDeveloperUser, neonIcon,
+      ghGet, ghSet, infinityLoaderHTML
+    } from "./app.js";
 
     initLayout("bot-panel");
-    document.getElementById("botHeroIcon").innerHTML = NEON_ICONS.bot.replace('class="neon-icon"', 'class="neon-icon-lg"');
 
-    const me = getCurrentUser();
-    const isDev = me && (me.role === "developer" || me.phone === DEV_PHONE);
-    if (!isDev) {
-      document.getElementById("botAccessDenied").classList.remove("hidden");
-    } else {
-      document.getElementById("botPanelBody").classList.remove("hidden");
+    const user = getCurrentUser();
+    if (!isDeveloperUser(user)) {
+      alert("لوحة تحكم البوت مخصصة للمطور فقط.");
+      window.location.href = "index.html";
     }
 
-    async function refreshStatusAndCode() {
-      const botCfg = (await ghGet("bot/config", true)) || {};
-      const statusText = botCfg.status === "connected" ? "متصل ونشط 🟢" : (botCfg.status || "في انتظار تشغيل السيرفر");
-      document.getElementById("botConnStatus").textContent = statusText;
-      if (botCfg.pairingCode) {
-        document.getElementById("pairingCodeDisplay").classList.remove("hidden");
-        document.getElementById("pairCodeValue").textContent = botCfg.pairingCode;
+    document.getElementById("botTitleIcon").innerHTML = neonIcon("bot");
+    document.getElementById("pairIcon").innerHTML = neonIcon("settings");
+    document.getElementById("groupsIcon").innerHTML = neonIcon("shield");
+    document.getElementById("tallyIcon").innerHTML = neonIcon("news");
+    document.getElementById("banIcon").innerHTML = neonIcon("trash");
+
+    async function loadBotConfig() {
+      const cfg = (await ghGet("botConfig", true)) || {};
+
+      // Status & Pairing Code
+      const statusText = document.getElementById("botStatusText");
+      if (cfg.connected) {
+        statusText.textContent = `متصل (${cfg.connectedPhone || "نشط"})`;
+        statusText.style.color = "#4ade80";
+      } else if (cfg.pairingCode) {
+        statusText.textContent = "في انتظار إدخال كود الاقتران في واتساب";
+        statusText.style.color = "var(--gold-main)";
+      } else {
+        statusText.textContent = "غير متصل";
+        statusText.style.color = "#ff6b6b";
       }
-      if (botCfg.tallyTargetLink) document.getElementById("tallyTargetLinkInput").value = botCfg.tallyTargetLink;
-      if (botCfg.tallyPreMentionMsg) document.getElementById("tallyPreMentionInput").value = botCfg.tallyPreMentionMsg;
+
+      if (cfg.pairingCode) {
+        document.getElementById("pairCodeDisplay").classList.remove("hidden");
+        document.getElementById("pairCodeValue").textContent = cfg.pairingCode;
+      }
+
+      // Tally publish group & intro mention
+      document.getElementById("tallyPublishLink").value = cfg.tallyPublishLink || "";
+      document.getElementById("tallyIntroMention").value = cfg.tallyIntroMention || "";
+
+      // Main groups list
+      const groupsContainer = document.getElementById("mainGroupsList");
+      const groups = cfg.mainGroups || [];
+      if (groups.length === 0) {
+        groupsContainer.innerHTML = `<p style="color:var(--text-muted); font-size:13px; text-align:center;">لا توجد جروبات أساسية مضافة حالياً.</p>`;
+      } else {
+        groupsContainer.innerHTML = groups.map((g, idx) => `
+          <div class="glass-card" style="padding:12px; margin-bottom:8px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <div>
+                <div style="font-weight:bold; color:var(--gold-main);">${g.name}</div>
+                <div style="font-size:11px; color:var(--text-muted); word-break:break-all;" dir="ltr">${g.link}</div>
+                <div style="font-size:12px; margin-top:4px; white-space:pre-line;">${g.message}</div>
+              </div>
+              <button type="button" class="btn-neon-danger del-group-btn" data-idx="${idx}" style="padding:6px 10px; font-size:12px;">حذف</button>
+            </div>
+          </div>
+        `).join("");
+
+        groupsContainer.querySelectorAll(".del-group-btn").forEach(btn => {
+          btn.addEventListener("click", async () => {
+            if (!confirm("هل أنت متأكد من حذف هذا الجروب نهائياً؟")) return;
+            const latest = (await ghGet("botConfig", true)) || {};
+            latest.mainGroups = (latest.mainGroups || []).filter((_, i) => i !== Number(btn.dataset.idx));
+            await ghSet("botConfig", latest);
+            loadBotConfig();
+          });
+        });
+      }
+
+      // Perpetual numbers list
+      const perpContainer = document.getElementById("perpetualList");
+      const perpetuals = cfg.perpetuals || [];
+      if (perpetuals.length === 0) {
+        perpContainer.innerHTML = `<p style="color:var(--text-muted); font-size:13px; text-align:center;">لا توجد أرقام مؤبدة مسجلة.</p>`;
+      } else {
+        perpContainer.innerHTML = perpetuals.map((p, idx) => `
+          <div class="glass-card" style="padding:10px 12px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;">
+            <div>
+              <div style="font-weight:bold; color:#ff6b6b;" dir="ltr">+${p.phone}</div>
+              <div style="font-size:12px; color:var(--text-muted);">${p.reason || "رقم مؤبد"}</div>
+            </div>
+            <button type="button" class="btn-neon-danger del-perp-btn" data-idx="${idx}" style="padding:6px 10px; font-size:12px;">حذف</button>
+          </div>
+        `).join("");
+
+        perpContainer.querySelectorAll(".del-perp-btn").forEach(btn => {
+          btn.addEventListener("click", async () => {
+            if (!confirm("هل أنت متأكد من إزالة هذا الرقم المؤبد نهائياً؟")) return;
+            const latest = (await ghGet("botConfig", true)) || {};
+            latest.perpetuals = (latest.perpetuals || []).filter((_, i) => i !== Number(btn.dataset.idx));
+            await ghSet("botConfig", latest);
+            loadBotConfig();
+          });
+        });
+      }
     }
 
-    await refreshStatusAndCode();
-    document.getElementById("refreshPairCodeBtn").addEventListener("click", refreshStatusAndCode);
-
-    document.getElementById("requestPairCodeBtn").addEventListener("click", async () => {
-      const btn = document.getElementById("requestPairCodeBtn");
-      const phone = document.getElementById("botPairPhoneInput").value.replace(/[^0-9]/g, "");
-      if (phone.length < 10) return alert("أدخل رقم الهاتف مع رمز الدولة.");
-      btn.disabled = true;
-      btn.textContent = "جاري الطلب من السيرفر...";
-      try {
-        const botCfg = (await ghGet("bot/config", true)) || {};
-        botCfg.pairingPhone = phone;
-        botCfg.pairingCode = "";
-        botCfg.pairRequestedAt = Date.now();
-        await ghSet("bot/config", botCfg);
-
-        let tries = 0;
-        const timer = setInterval(async () => {
-          tries++;
-          const fresh = (await ghGet("bot/config", true)) || {};
-          if (fresh.pairingCode) {
-            clearInterval(timer);
-            document.getElementById("pairingCodeDisplay").classList.remove("hidden");
-            document.getElementById("pairCodeValue").textContent = fresh.pairingCode;
-            btn.disabled = false;
-            btn.textContent = "طلب كود الربط (8 رموز)";
-          } else if (tries >= 15) {
-            clearInterval(timer);
-            btn.disabled = false;
-            btn.textContent = "طلب كود الربط (8 رموز)";
-            alert("تم إرسال الطلب للسيرفر. تأكد من تشغيل البوت على bot-hosting.net ثم اضغط زر التحديث ↻.");
-          }
-        }, 2500);
-      } catch {
-        btn.disabled = false;
-        btn.textContent = "طلب كود الربط (8 رموز)";
-      }
-    });
-
-    document.getElementById("copyPairCodeBtn").addEventListener("click", async () => {
-      await navigator.clipboard.writeText(document.getElementById("pairCodeValue").textContent);
-      alert("تم نسخ كود الربط.");
-    });
-
-    // Main Groups
-    const mgBox = document.getElementById("mainGroupsList");
-    mgBox.innerHTML = LOADER_HTML;
-    let mainGroups = (await ghGet("bot/mainGroups")) || {};
-
-    function renderMainGroups() {
-      const list = Object.values(mainGroups).filter(Boolean);
-      if (!list.length) {
-        mgBox.innerHTML = `<p style="color:var(--text-muted); font-size:13px;">لا توجد جروبات أساسية مضافة.</p>`;
+    document.getElementById("requestPairBtn").addEventListener("click", async () => {
+      const phone = document.getElementById("botPhoneInput").value.trim().replace(/[^\d]/g, "");
+      if (!phone) {
+        alert("يرجى إدخال رقم هاتف البوت مع رمز الدولة.");
         return;
       }
-      mgBox.innerHTML = list.map(g => `
-        <div class="card" style="padding:12px; margin:0; display:flex; justify-content:space-between; align-items:center;">
-          <div>
-            <strong style="color:var(--gold-light);">${g.name}</strong>
-            <p style="font-size:12px; color:#e08aff;">الرسالة: ${g.message}</p>
-          </div>
-          <button class="btn btn-danger btn-sm del-mg-btn" data-id="${g.id}">${NEON_ICONS.trash}</button>
-        </div>
-      `).join("");
-      document.querySelectorAll(".del-mg-btn").forEach(b => {
-        b.addEventListener("click", async () => {
-          if (!confirm("حذف هذا الجروب الأساسي نهائياً؟")) return;
-          delete mainGroups[b.dataset.id];
-          await ghSet("bot/mainGroups", mainGroups);
-          renderMainGroups();
-        });
-      });
-    }
-    renderMainGroups();
+      const btn = document.getElementById("requestPairBtn");
+      btn.disabled = true;
+      btn.textContent = "جاري إرسال الطلب للسيرفر...";
+      try {
+        const cfg = (await ghGet("botConfig", true)) || {};
+        cfg.pairRequest = { phone, requestedAt: Date.now() };
+        cfg.pairingCode = "";
+        await ghSet("botConfig", cfg);
+        alert("تم إرسال طلب الربط إلى سيرفر البوت. انتظر بضع ثوانٍ ثم اضغط (تحديث الحالة).");
+        setTimeout(loadBotConfig, 4000);
+      } catch (e) {
+        alert("خطأ: " + (e.message || ""));
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "طلب كود الربط";
+      }
+    });
+
+    document.getElementById("refreshPairBtn").addEventListener("click", loadBotConfig);
+
+    document.getElementById("copyPairCodeBtn").addEventListener("click", () => {
+      const code = document.getElementById("pairCodeValue").textContent;
+      navigator.clipboard.writeText(code);
+      alert("تم نسخ كود الاقتران: " + code);
+    });
 
     document.getElementById("addMainGroupBtn").addEventListener("click", async () => {
-      const name = document.getElementById("mainGroupNameInput").value.trim();
-      const link = document.getElementById("mainGroupLinkInput").value.trim();
-      const message = document.getElementById("mainGroupMsgInput").value.trim() || "حسبة اليوم: {number}";
-      if (!name || !link) return alert("أدخل اسم ورابط الجروب.");
-      const id = genId("mg");
-      mainGroups[id] = { id, name, link, message };
-      await ghSet("bot/mainGroups", mainGroups);
-      renderMainGroups();
-    });
-
-    document.getElementById("saveTallyTargetBtn").addEventListener("click", async () => {
-      const link = document.getElementById("tallyTargetLinkInput").value.trim();
-      const preMsg = document.getElementById("tallyPreMentionInput").value.trim();
-      if (!link) return alert("أدخل رابط جروب نشر الحسب.");
-      const botCfg = (await ghGet("bot/config")) || {};
-      botCfg.tallyTargetLink = link;
-      botCfg.tallyPreMentionMsg = preMsg;
-      await ghSet("bot/config", botCfg);
-      alert("تم حفظ إعدادات جروب نشر الحسب والمنشن المخفي.");
-    });
-
-    // Perpetual Bans
-    const perpBox = document.getElementById("perpListBox");
-    perpBox.innerHTML = LOADER_HTML;
-    let perpBans = (await ghGet("bot/perpetualBans")) || {};
-    function renderPerps() {
-      const list = Object.values(perpBans).filter(Boolean);
-      if (!list.length) {
-        perpBox.innerHTML = `<p style="color:var(--text-muted); font-size:13px;">لا توجد أرقام مؤبدة مضافة.</p>`;
+      const name = document.getElementById("guildGroupName").value.trim();
+      const link = document.getElementById("guildGroupLink").value.trim();
+      const message = document.getElementById("guildGroupMsg").value.trim();
+      if (!name || !link || !message) {
+        alert("يرجى ملء اسم الجروب والرابط ورسالة الحسبة.");
         return;
       }
-      perpBox.innerHTML = list.map(p => `
-        <div class="card" style="padding:10px 14px; margin:0; display:flex; justify-content:space-between; align-items:center;">
-          <span>${p.phone}</span>
-          <button class="btn btn-danger btn-sm del-perp-btn" data-id="${p.id}">${NEON_ICONS.trash}</button>
-        </div>
-      `).join("");
-      document.querySelectorAll(".del-perp-btn").forEach(b => {
-        b.addEventListener("click", async () => {
-          if (!confirm("إزالة هذا الرقم المؤبد نهائياً؟")) return;
-          delete perpBans[b.dataset.id];
-          await ghSet("bot/perpetualBans", perpBans);
-          renderPerps();
-        });
-      });
-    }
-    renderPerps();
-
-    document.getElementById("addPerpBtn").addEventListener("click", async () => {
-      const phone = document.getElementById("perpPhoneInput").value.replace(/[^0-9]/g, "");
-      if (!phone) return alert("أدخل الرقم المؤبد.");
-      const id = genId("perp");
-      perpBans[id] = { id, phone };
-      await ghSet("bot/perpetualBans", perpBans);
-      document.getElementById("perpPhoneInput").value = "";
-      renderPerps();
+      const cfg = (await ghGet("botConfig", true)) || {};
+      cfg.mainGroups = cfg.mainGroups || [];
+      cfg.mainGroups.push({ name, link, message, addedAt: Date.now() });
+      await ghSet("botConfig", cfg);
+      document.getElementById("guildGroupName").value = "";
+      document.getElementById("guildGroupLink").value = "";
+      document.getElementById("guildGroupMsg").value = "";
+      loadBotConfig();
     });
+
+    document.getElementById("saveTallySettingsBtn").addEventListener("click", async () => {
+      const link = document.getElementById("tallyPublishLink").value.trim();
+      const intro = document.getElementById("tallyIntroMention").value.trim();
+      const cfg = (await ghGet("botConfig", true)) || {};
+      cfg.tallyPublishLink = link;
+      cfg.tallyIntroMention = intro;
+      await ghSet("botConfig", cfg);
+      alert("تم حفظ إعدادات جروب نشر الحسب والمنشن الجماعي المخفي بنجاح!");
+    });
+
+    document.getElementById("addPerpetualBtn").addEventListener("click", async () => {
+      const phone = document.getElementById("perpetualPhoneInput").value.trim().replace(/[^\d]/g, "");
+      const reason = document.getElementById("perpetualReasonInput").value.trim();
+      if (!phone) {
+        alert("يرجى إدخال رقم الهاتف المؤبد.");
+        return;
+      }
+      const cfg = (await ghGet("botConfig", true)) || {};
+      cfg.perpetuals = cfg.perpetuals || [];
+      cfg.perpetuals.push({ phone, reason, addedAt: Date.now() });
+      await ghSet("botConfig", cfg);
+      document.getElementById("perpetualPhoneInput").value = "";
+      document.getElementById("perpetualReasonInput").value = "";
+      loadBotConfig();
+    });
+
+    document.getElementById("mainGroupsList").innerHTML = infinityLoaderHTML();
+    loadBotConfig();
   </script>
 </body>
 </html>

@@ -1,114 +1,157 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>لوحة تحكم المطور - ELITE EMPIRE</title>
-  <link rel="stylesheet" href="style.css" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>لوحة تحكم المطور | ELITE EMPIRE</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main class="container">
-    <div class="elite-card" style="text-align:center;">
-      <h2 class="section-title" style="justify-content:center;">لوحة تحكم المطور</h2>
-      <p style="color:var(--text-muted); font-size:13px;">إدارة التخزين السحابي، القيادة العليا، الحسابات، وتطبيق الأندرويد</p>
-    </div>
+  <main class="page-container">
+    <section class="glass-card" style="text-align:center;">
+      <h1 class="section-title" style="justify-content:center; font-size:22px;">
+        <span id="devTitleIcon"></span>
+        <span>لوحة تحكم المطور</span>
+      </h1>
+      <p style="color:var(--text-muted); font-size:13px;">الإدارة العليا للنظام، التخزين السحابي، وتعيين القيادة</p>
+    </section>
 
-    <!-- 1. GitHub Storage Token synced via Firebase -->
-    <div class="elite-card">
-      <div class="section-title" id="tokenTitle"></div>
-
-      <!-- Input Box (Shown when no token is active) -->
+    <!-- 1. GitHub Storage Token Management (Synced with Firebase) -->
+    <section class="glass-card" id="tokenCard">
+      <h2 class="section-title">
+        <span id="keyIcon"></span>
+        <span>مفتاح التخزين السحابي (GitHub)</span>
+      </h2>
       <div id="tokenInputPanel">
-        <p style="font-size:12px; color:var(--text-muted); margin-bottom:10px;">
-          أدخل مفتاح GitHub (Personal Access Token) واضغط <b>تشغيل</b> لحفظه سحابياً في Firebase وتشغيل التخزين لجميع الزوار تلقائياً.
+        <p style="color:var(--text-muted); font-size:13px; margin-bottom:10px;">
+          أدخل مفتاح GitHub (Personal Access Token) الخاص بمستودع التخزين واضغط تشغيل لحفظه ومزامنته سحابياً لجميع الأجهزة.
         </p>
-        <input type="password" id="ghTokenInput" class="elite-input" placeholder="github_pat_..." />
-        <button type="button" id="activateTokenBtn" class="elite-btn gold">تشغيل</button>
+        <input type="password" id="ghTokenInput" class="elite-input" placeholder="github_pat_..." dir="ltr">
+        <button type="button" id="activateTokenBtn" class="btn-neon-gold" style="width:100%; margin-top:10px;">
+          تشغيل وحفظ المفتاح
+        </button>
       </div>
-
-      <!-- Active State Box (Shown after token is saved in Firebase) -->
-      <div id="tokenActivePanel" class="hidden" style="text-align:center;">
-        <div style="padding:12px; border-radius:12px; background:rgba(0,230,118,0.08); border:1px solid #00e676; color:#00e676; font-size:13px; margin-bottom:12px;">
-          ✓ التخزين السحابي متصل ومفعّل في Firebase لجميع الأجهزة
+      <div id="tokenActivePanel" class="hidden" style="text-align:center; padding:10px 0;">
+        <div style="color:#4ade80; font-weight:bold; margin-bottom:12px; font-size:14px;">
+          ✓ التخزين السحابي نشط ومتصل بنجاح
         </div>
-        <button type="button" id="changeTokenBtn" class="elite-btn danger">تغيير المفتاح</button>
+        <button type="button" id="changeTokenBtn" class="btn-neon-danger" style="width:100%;">
+          تغيير المفتاح
+        </button>
       </div>
-    </div>
+    </section>
 
-    <!-- 2. Assign Emperor / Vice Emperor -->
-    <div class="elite-card">
-      <div class="section-title" id="leaderTitle"></div>
-      <label class="field-label">المنصب القيادي</label>
-      <select id="leaderRole" class="elite-select">
-        <option value="emperor">الإمبراطور</option>
-        <option value="viceEmperor">نائب الإمبراطور</option>
-      </select>
-
-      <label class="field-label">صورة البطاقة (تظهر في النصف العلوي من البطاقة)</label>
-      <input type="file" id="leaderAvatar" accept="image/*" class="elite-input" />
-
-      <label class="field-label">التصميم (اختر فيديو من الهاتف أو ضع رابط YouTube Shorts)</label>
-      <input type="file" id="leaderVideoFile" accept="video/*" class="elite-input" />
-      <input type="url" id="leaderYoutubeUrl" class="elite-input" placeholder="https://youtube.com/shorts/..." />
-
-      <label class="field-label">اللقب</label>
-      <input type="text" id="leaderTitleInput" class="elite-input" placeholder="مثال: إمبراطور إيليت" />
-
-      <label class="field-label">اسم المستخدم</label>
-      <input type="text" id="leaderUsername" class="elite-input" placeholder="username" />
-
-      <label class="field-label">رقم الهاتف (مع رمز الدولة)</label>
-      <input type="tel" id="leaderPhone" class="elite-input" placeholder="2010xxxxxxxx" />
-
-      <label class="field-label">تعيين كلمة المرور للحساب</label>
-      <input type="password" id="leaderPassword" class="elite-input" placeholder="••••••••" />
-
-      <label class="field-label">النبذة</label>
-      <textarea id="leaderBio" class="elite-textarea" rows="3" placeholder="اكتب نبذة القائد..."></textarea>
-
-      <button type="button" id="saveLeaderBtn" class="elite-btn gold">حفظ وتعيين القائد</button>
-    </div>
-
-    <!-- 3. Register Account Manually -->
-    <div class="elite-card">
-      <div class="section-title" id="addUserTitle"></div>
-      <label class="field-label">الاسم</label>
-      <input type="text" id="manualName" class="elite-input" placeholder="الاسم الكامل" />
-      <label class="field-label">اسم المستخدم</label>
-      <input type="text" id="manualUsername" class="elite-input" placeholder="username" />
-      <label class="field-label">رقم الهاتف</label>
-      <input type="tel" id="manualPhone" class="elite-input" placeholder="2010xxxxxxxx" />
-      <label class="field-label">كلمة المرور</label>
-      <input type="password" id="manualPass" class="elite-input" placeholder="••••••••" />
-      <button type="button" id="addManualUserBtn" class="elite-btn">إضافة الحساب</button>
-    </div>
-
-    <!-- 4. APK Management -->
-    <div class="elite-card">
-      <div class="section-title" id="apkTitle"></div>
-      <p id="apkStatusText" style="font-size:13px; color:var(--text-muted); margin-bottom:10px;">جاري التحقق من ملف التطبيق...</p>
-      <input type="file" id="apkFileInput" accept=".apk" class="elite-input" />
-      <div style="display:flex; gap:10px;">
-        <button type="button" id="uploadApkBtn" class="elite-btn gold" style="flex:1;">رفع التطبيق APK</button>
-        <button type="button" id="deleteApkBtn" class="elite-btn danger" style="flex:1;">حذف التطبيق</button>
-      </div>
-    </div>
-
-    <!-- 5. Clear Entire Storage Space -->
-    <div class="elite-card" style="border-color:#ff4d4d;">
-      <div class="section-title" id="clearSpaceTitle" style="color:#ff6b6b;"></div>
-      <p style="font-size:12px; color:var(--text-muted); margin-bottom:12px;">
-        يقوم هذا الزر بتفريغ مساحة التخزين السحابي والمحلي بالكامل وحذف جميع البيانات والملفات المرفوعة.
+    <!-- 2. Clear Entire Storage Space -->
+    <section class="glass-card">
+      <h2 class="section-title">
+        <span id="trashSpaceIcon"></span>
+        <span>إدارة مساحة التخزين</span>
+      </h2>
+      <p style="color:var(--text-muted); font-size:13px; margin-bottom:12px;">
+        حذف وتفريغ كافة الملفات والبيانات والوسائط المخزنة في السحابة والذاكرة المؤقتة بالكامل.
       </p>
-      <button type="button" id="clearEntireSpaceBtn" class="elite-btn danger">حذف المساحة بالكامل</button>
-    </div>
+      <button type="button" id="clearSpaceBtn" class="btn-neon-danger" style="width:100%;">
+        حذف المساحة وتفريغ التخزين بالكامل
+      </button>
+    </section>
+
+    <!-- 3. Assign Emperor & Vice Emperor -->
+    <section class="glass-card">
+      <h2 class="section-title">
+        <span id="crownDevIcon"></span>
+        <span>تعيين الإمبراطور ونائب الإمبراطور</span>
+      </h2>
+      <div class="form-group">
+        <label class="form-label">المنصب القيادي</label>
+        <select id="leaderRoleSelect" class="elite-select">
+          <option value="emperor">الإمبراطور</option>
+          <option value="viceEmperor">نائب الإمبراطور</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="form-label">الاسم / اللقب</label>
+        <input type="text" id="leaderNameInput" class="elite-input" placeholder="مثال: كرولو">
+      </div>
+      <div class="form-group">
+        <label class="form-label">اسم المستخدم</label>
+        <input type="text" id="leaderUserInput" class="elite-input" placeholder="username" dir="ltr">
+      </div>
+      <div class="form-group">
+        <label class="form-label">رقم الهاتف (مع رمز الدولة)</label>
+        <input type="text" id="leaderPhoneInput" class="elite-input" placeholder="2010xxxxxxxx" dir="ltr">
+      </div>
+      <div class="form-group">
+        <label class="form-label">تعيين كلمة المرور للحساب</label>
+        <input type="password" id="leaderPassInput" class="elite-input" placeholder="••••••••">
+      </div>
+      <div class="form-group">
+        <label class="form-label">النبذة</label>
+        <textarea id="leaderBioInput" class="elite-textarea" rows="2" placeholder="اكتب نبذة القائد..."></textarea>
+      </div>
+      <div class="form-group">
+        <label class="form-label">صورة البطاقة (تظهر في النصف العلوي)</label>
+        <input type="file" id="leaderAvatarFile" class="elite-input" accept="image/*">
+      </div>
+      <div class="form-group">
+        <label class="form-label">فيديو التصميم (اختر ملف من الهاتف)</label>
+        <input type="file" id="leaderVideoFile" class="elite-input" accept="video/*">
+      </div>
+      <div class="form-group">
+        <label class="form-label">أو رابط يوتيوب Shorts للفيديو التصميمي</label>
+        <input type="url" id="leaderYoutubeInput" class="elite-input" placeholder="https://youtube.com/shorts/..." dir="ltr">
+      </div>
+      <button type="button" id="saveLeaderBtn" class="btn-neon-gold" style="width:100%;">
+        حفظ وتعيين القائد
+      </button>
+    </section>
+
+    <!-- 4. APK Upload Management -->
+    <section class="glass-card">
+      <h2 class="section-title">
+        <span id="apkDevIcon"></span>
+        <span>إدارة ملف التطبيق (APK)</span>
+      </h2>
+      <p style="color:var(--text-muted); font-size:13px; margin-bottom:10px;">
+        ارفع ملف التطبيق (.apk) ليتمكن الأعضاء من تحميله مباشرة من القائمة الجانبية.
+      </p>
+      <input type="file" id="apkFileInput" class="elite-input" accept=".apk,application/vnd.android.package-archive">
+      <button type="button" id="uploadApkBtn" class="btn-neon-purple" style="width:100%; margin-top:10px;">
+        رفع وتحديث ملف APK
+      </button>
+    </section>
+
+    <!-- 5. Create Manual Account -->
+    <section class="glass-card">
+      <h2 class="section-title">
+        <span id="addUserIcon"></span>
+        <span>إنشاء حساب عضو يدوياً</span>
+      </h2>
+      <div class="form-group">
+        <label class="form-label">الاسم الكامل</label>
+        <input type="text" id="newAccName" class="elite-input" placeholder="الاسم">
+      </div>
+      <div class="form-group">
+        <label class="form-label">اسم المستخدم</label>
+        <input type="text" id="newAccUser" class="elite-input" placeholder="username" dir="ltr">
+      </div>
+      <div class="form-group">
+        <label class="form-label">رقم الهاتف</label>
+        <input type="text" id="newAccPhone" class="elite-input" placeholder="2010xxxxxxxx" dir="ltr">
+      </div>
+      <div class="form-group">
+        <label class="form-label">كلمة المرور</label>
+        <input type="password" id="newAccPass" class="elite-input" placeholder="••••••••">
+      </div>
+      <button type="button" id="createAccBtn" class="btn-neon-purple" style="width:100%;">
+        إضافة الحساب
+      </button>
+    </section>
   </main>
 
   <script type="module">
     import {
       initLayout, getCurrentUser, isDeveloperUser, neonIcon,
-      ghGet, ghSet, uploadMediaToGitHub, clearEntireStorageSpace,
-      syncGitHubTokenFromCloud, saveGitHubTokenToCloud, deleteGitHubTokenFromCloud
+      ghGet, ghSet, uploadMediaToGitHub, clearEntireStorageSpace
     } from "./app.js";
 
     initLayout("dev-panel");
@@ -119,212 +162,244 @@
       window.location.href = "index.html";
     }
 
-    document.getElementById("tokenTitle").innerHTML = `${neonIcon("dev")} مفتاح التخزين السحابي (GitHub + Firebase)`;
-    document.getElementById("leaderTitle").innerHTML = `${neonIcon("crown")} تعيين الإمبراطور ونائب الإمبراطور`;
-    document.getElementById("addUserTitle").innerHTML = `${neonIcon("user")} إضافة حساب مسجل يدوياً`;
-    document.getElementById("apkTitle").innerHTML = `${neonIcon("apk")} إدارة تطبيق الأندرويد (.apk)`;
-    document.getElementById("clearSpaceTitle").innerHTML = `${neonIcon("trash")} إدارة مساحة التخزين`;
+    document.getElementById("devTitleIcon").innerHTML = neonIcon("dev");
+    document.getElementById("keyIcon").innerHTML = neonIcon("settings");
+    document.getElementById("trashSpaceIcon").innerHTML = neonIcon("trash");
+    document.getElementById("crownDevIcon").innerHTML = neonIcon("crown");
+    document.getElementById("apkDevIcon").innerHTML = neonIcon("apk");
+    document.getElementById("addUserIcon").innerHTML = neonIcon("user");
 
+    const FB_TOKEN_URL = "https://elite-20b16-default-rtdb.firebaseio.com/config/githubToken.json";
     const inputPanel = document.getElementById("tokenInputPanel");
     const activePanel = document.getElementById("tokenActivePanel");
 
-    async function refreshTokenUI() {
-      const tok = await syncGitHubTokenFromCloud(true);
-      if (tok) {
+    function updateTokenUI(hasToken) {
+      if (hasToken) {
         inputPanel.classList.add("hidden");
         activePanel.classList.remove("hidden");
       } else {
-        activePanel.classList.add("hidden");
         inputPanel.classList.remove("hidden");
+        activePanel.classList.add("hidden");
       }
     }
 
-    await refreshTokenUI();
+    async function syncTokenState() {
+      let localTok = localStorage.getItem("elite_gh_token") || "";
+      if (localTok) {
+        updateTokenUI(true);
+        return;
+      }
+      try {
+        const res = await fetch(FB_TOKEN_URL);
+        if (res.ok) {
+          const remoteTok = await res.json();
+          if (remoteTok && typeof remoteTok === "string") {
+            localStorage.setItem("elite_gh_token", remoteTok);
+            updateTokenUI(true);
+            return;
+          }
+        }
+      } catch {}
+      updateTokenUI(false);
+    }
+
+    syncTokenState();
 
     document.getElementById("activateTokenBtn").addEventListener("click", async () => {
       const val = document.getElementById("ghTokenInput").value.trim();
-      if (!val) return alert("يرجى إدخال مفتاح GitHub أولاً.");
+      if (!val) {
+        alert("يرجى إدخال مفتاح GitHub أولاً.");
+        return;
+      }
       const btn = document.getElementById("activateTokenBtn");
       btn.disabled = true;
-      btn.textContent = "جاري التشغيل والحفظ...";
+      btn.textContent = "جاري التحقق والتشغيل...";
+
       try {
-        await saveGitHubTokenToCloud(val);
+        const testRes = await fetch("https://api.github.com/user", {
+          headers: { Authorization: `Bearer ${val}`, Accept: "application/vnd.github+json" }
+        });
+        if (!testRes.ok) {
+          throw new Error("المفتاح غير صالح أو منتهي الصلاحية.");
+        }
+
+        localStorage.setItem("elite_gh_token", val);
+
+        // Save to Firebase Realtime Database (gracefully fallback if rules block)
+        try {
+          await fetch(FB_TOKEN_URL, {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(val)
+          });
+        } catch {}
+
         document.getElementById("ghTokenInput").value = "";
-        await refreshTokenUI();
-        alert("تم حفظ المفتاح في Firebase وتشغيل التخزين السحابي بنجاح.");
+        updateTokenUI(true);
+        alert("تم حفظ المفتاح وتشغيل التخزين السحابي بنجاح!");
       } catch (err) {
-        alert("حدث خطأ أثناء حفظ المفتاح: " + (err?.message || err));
+        alert(err.message || "تعذر تفعيل المفتاح.");
       } finally {
         btn.disabled = false;
-        btn.textContent = "تشغيل";
+        btn.textContent = "تشغيل وحفظ المفتاح";
       }
     });
 
     document.getElementById("changeTokenBtn").addEventListener("click", async () => {
-      if (!confirm("هل أنت متأكد من حذف المفتاح القديم وإدخال مفتاح جديد؟")) return;
-      const btn = document.getElementById("changeTokenBtn");
-      btn.disabled = true;
-      btn.textContent = "جاري الحذف...";
+      if (!confirm("هل أنت متأكد من حذف المفتاح الحالي وإدخال مفتاح جديد؟")) return;
+      localStorage.removeItem("elite_gh_token");
       try {
-        await deleteGitHubTokenFromCloud();
-        await refreshTokenUI();
-      } catch (err) {
-        alert("حدث خطأ: " + (err?.message || err));
+        await fetch(FB_TOKEN_URL, { method: "DELETE" });
+      } catch {}
+      updateTokenUI(false);
+    });
+
+    document.getElementById("clearSpaceBtn").addEventListener("click", async () => {
+      if (!confirm("تحذير نهائي: سيتم حذف جميع البيانات والصور والفيديوهات والمحادثات من مساحة التخزين بالكامل. هل تريد المتابعة؟")) return;
+      const btn = document.getElementById("clearSpaceBtn");
+      btn.disabled = true;
+      btn.textContent = "جاري تفريغ المساحة...";
+      try {
+        await clearEntireStorageSpace();
+        alert("تم تفريغ مساحة التخزين بالكامل بنجاح.");
+      } catch (e) {
+        alert("حدث خطأ أثناء التفريغ: " + (e.message || ""));
       } finally {
         btn.disabled = false;
-        btn.textContent = "تغيير المفتاح";
+        btn.textContent = "حذف المساحة وتفريغ التخزين بالكامل";
       }
     });
 
-    // Save Emperor / Vice Emperor
     document.getElementById("saveLeaderBtn").addEventListener("click", async () => {
-      const roleKey = document.getElementById("leaderRole").value;
-      const avatarFile = document.getElementById("leaderAvatar").files[0];
+      const roleKey = document.getElementById("leaderRoleSelect").value;
+      const name = document.getElementById("leaderNameInput").value.trim();
+      const username = document.getElementById("leaderUserInput").value.trim();
+      const phone = document.getElementById("leaderPhoneInput").value.trim().replace(/[^\d]/g, "");
+      const password = document.getElementById("leaderPassInput").value.trim();
+      const bio = document.getElementById("leaderBioInput").value.trim();
+      const avatarFile = document.getElementById("leaderAvatarFile").files[0];
       const videoFile = document.getElementById("leaderVideoFile").files[0];
-      const ytUrl = document.getElementById("leaderYoutubeUrl").value.trim();
-      const title = document.getElementById("leaderTitleInput").value.trim();
-      const username = document.getElementById("leaderUsername").value.trim().toLowerCase();
-      const phone = document.getElementById("leaderPhone").value.trim().replace(/[^0-9]/g, "");
-      const password = document.getElementById("leaderPassword").value;
-      const bio = document.getElementById("leaderBio").value.trim();
+      const ytUrl = document.getElementById("leaderYoutubeInput").value.trim();
 
-      if (!title || !phone || !password) {
-        return alert("يرجى ملء اللقب ورقم الهاتف وكلمة المرور.");
+      if (!name || !phone) {
+        alert("يرجى إدخال الاسم ورقم الهاتف على الأقل.");
+        return;
       }
 
       const btn = document.getElementById("saveLeaderBtn");
       btn.disabled = true;
-      btn.textContent = "جاري الحفظ...";
+      btn.textContent = "جاري الحفظ والرفع...";
 
       try {
-        const existingLeadership = (await ghGet("leadership")) || {};
-        const prev = existingLeadership[roleKey] || {};
+        const leadership = (await ghGet("leadership", true)) || {};
+        const existing = leadership[roleKey] || {};
 
-        let avatarUrl = prev.avatar || "";
-        let videoUrl = ytUrl || prev.video || "";
+        let avatarUrl = existing.avatar || "";
+        if (avatarFile) {
+          avatarUrl = await uploadMediaToGitHub(avatarFile, "leadership");
+        }
 
-        if (avatarFile) avatarUrl = await uploadMediaToGitHub(avatarFile, "leadership");
-        if (videoFile) videoUrl = await uploadMediaToGitHub(videoFile, "leadership");
+        let videoUrl = ytUrl || existing.video || "";
+        if (videoFile) {
+          videoUrl = await uploadMediaToGitHub(videoFile, "leadership");
+        }
 
-        const leaderObj = {
-          role: roleKey,
-          roleLabel: roleKey === "emperor" ? "الإمبراطور" : "نائب الإمبراطور",
-          title,
-          username: username || phone,
+        const titleLabel = roleKey === "emperor" ? "الإمبراطور" : "نائب الإمبراطور";
+        leadership[roleKey] = {
+          name,
+          username,
           phone,
           bio,
           avatar: avatarUrl,
           video: videoUrl,
+          title: titleLabel,
           updatedAt: Date.now()
         };
+        await ghSet("leadership", leadership);
 
-        existingLeadership[roleKey] = leaderObj;
-        await ghSet("leadership", existingLeadership);
-
-        const users = (await ghGet("users")) || {};
+        // Create/update user account for leader
+        const users = (await ghGet("users", true)) || {};
+        const prevUser = users[phone] || {};
         users[phone] = {
-          ...(users[phone] || {}),
-          name: title,
-          username: username || phone,
+          ...prevUser,
+          name,
+          username: username || prevUser.username || `elite_${phone.slice(-4)}`,
           phone,
-          password,
-          bio,
-          avatar: avatarUrl,
-          rank: roleKey === "emperor" ? "الإمبراطور" : "نائب الإمبراطور",
-          isEmperor: roleKey === "emperor",
-          isViceEmperor: roleKey === "viceEmperor",
-          createdAt: users[phone]?.createdAt || Date.now()
+          password: password || prevUser.password || "123456",
+          rank: titleLabel,
+          isEmperor: roleKey === "emperor" ? true : Boolean(prevUser.isEmperor),
+          isViceEmperor: roleKey === "viceEmperor" ? true : Boolean(prevUser.isViceEmperor),
+          avatar: prevUser.avatar || avatarUrl,
+          bio: prevUser.bio || bio,
+          createdAt: prevUser.createdAt || Date.now()
         };
         await ghSet("users", users);
 
-        alert(`تم تعيين ${leaderObj.roleLabel} وحفظه بنجاح!`);
-      } catch (err) {
-        alert("حدث خطأ أثناء الحفظ: " + (err?.message || err));
+        alert(`تم تعيين ${titleLabel} (${name}) وحفظ البيانات بنجاح!`);
+      } catch (e) {
+        alert("حدث خطأ أثناء الحفظ: " + (e.message || "تأكد من تفعيل مفتاح GitHub"));
       } finally {
         btn.disabled = false;
         btn.textContent = "حفظ وتعيين القائد";
       }
     });
 
-    // Manual User Registration
-    document.getElementById("addManualUserBtn").addEventListener("click", async () => {
-      const name = document.getElementById("manualName").value.trim();
-      const username = document.getElementById("manualUsername").value.trim().toLowerCase();
-      const phone = document.getElementById("manualPhone").value.trim().replace(/[^0-9]/g, "");
-      const password = document.getElementById("manualPass").value;
-
-      if (!name || !username || !phone || !password) return alert("يرجى إكمال جميع الحقول.");
-
+    document.getElementById("uploadApkBtn").addEventListener("click", async () => {
+      const file = document.getElementById("apkFileInput").files[0];
+      if (!file) {
+        alert("يرجى اختيار ملف APK أولاً.");
+        return;
+      }
+      const btn = document.getElementById("uploadApkBtn");
+      btn.disabled = true;
+      btn.textContent = "جاري رفع ملف APK...";
       try {
-        const users = (await ghGet("users")) || {};
+        const url = await uploadMediaToGitHub(file, "apk");
+        await ghSet("settings/apkFile", { url, name: file.name, updatedAt: Date.now() });
+        alert("تم رفع ملف التطبيق APK وتحديث رابط التحميل بنجاح!");
+      } catch (e) {
+        alert("فشل رفع التطبيق: " + (e.message || ""));
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "رفع وتحديث ملف APK";
+      }
+    });
+
+    document.getElementById("createAccBtn").addEventListener("click", async () => {
+      const name = document.getElementById("newAccName").value.trim();
+      const username = document.getElementById("newAccUser").value.trim();
+      const phone = document.getElementById("newAccPhone").value.trim().replace(/[^\d]/g, "");
+      const password = document.getElementById("newAccPass").value.trim();
+
+      if (!name || !username || !phone || !password) {
+        alert("يرجى ملء جميع الحقول لإنشاء الحساب.");
+        return;
+      }
+
+      const btn = document.getElementById("createAccBtn");
+      btn.disabled = true;
+      btn.textContent = "جاري الإنشاء...";
+      try {
+        const users = (await ghGet("users", true)) || {};
         users[phone] = {
           name,
           username,
           phone,
           password,
           rank: "عضو",
-          bio: "",
           createdAt: Date.now()
         };
         await ghSet("users", users);
-        alert("تم إضافة الحساب بنجاح!");
-      } catch (err) {
-        alert("خطأ: " + (err?.message || err));
-      }
-    });
-
-    // APK Status & Actions
-    async function loadApkStatus() {
-      const apk = await ghGet("settings/apkFile");
-      const el = document.getElementById("apkStatusText");
-      if (apk && apk.url) {
-        el.innerHTML = `التطبيق الحالي: <strong style="color:var(--gold-main);">${apk.name || "ELITE.apk"}</strong>`;
-      } else {
-        el.textContent = "لا يوجد ملف تطبيق مرفوع حالياً.";
-      }
-    }
-    loadApkStatus();
-
-    document.getElementById("uploadApkBtn").addEventListener("click", async () => {
-      const file = document.getElementById("apkFileInput").files[0];
-      if (!file) return alert("اختر ملف .apk أولاً.");
-      const btn = document.getElementById("uploadApkBtn");
-      btn.disabled = true;
-      btn.textContent = "جاري الرفع...";
-      try {
-        const url = await uploadMediaToGitHub(file, "apk");
-        await ghSet("settings/apkFile", { name: file.name, url, uploadedAt: Date.now() });
-        alert("تم رفع التطبيق بنجاح!");
-        loadApkStatus();
-      } catch (err) {
-        alert("خطأ: " + (err?.message || err));
+        alert("تم إنشاء الحساب وحفظه بنجاح!");
+        document.getElementById("newAccName").value = "";
+        document.getElementById("newAccUser").value = "";
+        document.getElementById("newAccPhone").value = "";
+        document.getElementById("newAccPass").value = "";
+      } catch (e) {
+        alert("خطأ: " + (e.message || ""));
       } finally {
         btn.disabled = false;
-        btn.textContent = "رفع التطبيق APK";
-      }
-    });
-
-    document.getElementById("deleteApkBtn").addEventListener("click", async () => {
-      if (!confirm("هل أنت متأكد من حذف ملف التطبيق APK؟")) return;
-      await ghSet("settings/apkFile", null);
-      alert("تم حذف التطبيق.");
-      loadApkStatus();
-    });
-
-    // Clear Entire Storage Space
-    document.getElementById("clearEntireSpaceBtn").addEventListener("click", async () => {
-      if (!confirm("تحذير نهائي: سيتم حذف جميع البيانات والصور والفيديوهات من مساحة التخزين بالكامل. هل تريد المتابعة؟")) return;
-      const btn = document.getElementById("clearEntireSpaceBtn");
-      btn.disabled = true;
-      btn.textContent = "جاري تفريغ المساحة...";
-      try {
-        await clearEntireStorageSpace();
-        alert("تم تفريغ مساحة التخزين بالكامل بنجاح.");
-      } catch (err) {
-        alert("حدث خطأ: " + (err?.message || err));
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "حذف المساحة بالكامل";
+        btn.textContent = "إضافة الحساب";
       }
     });
   </script>
