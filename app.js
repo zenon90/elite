@@ -1,88 +1,59 @@
-const CONFIG = {
-  owner: "zenon90",
-  siteRepo: "elite",
+// ELITE EMPIRE - Core Cloud Storage & UI Engine (zenon90/elite.storage)
+export const CONFIG = {
+  repoOwner: "zenon90",
   storageRepo: "elite.storage",
   branch: "main",
   firebaseDbUrl: "https://elite-20b16-default-rtdb.firebaseio.com",
   devPhone: "201117092028",
-  devPass: "zenon909",
-  telegramBotToken: "9068631897:AAFRSKxOZZS29lquSD9ACfzqaG4ZXNklIcc",
-  telegramBotUser: "ELITE_EMPIRE_90_BOT",
-  cacheVersion: "elite-v14"
+  devPass: "zenfar135792468"
 };
 
-const RANK_ORDER = [
-  "إمبراطور",
-  "نائب الإمبراطور",
-  "وزير",
-  "قائد أعلى",
-  "مستشار",
-  "حاكم",
-  "مارشال",
-  "جنرال",
-  "لواء",
-  "عميد",
-  "عقيد",
-  "مقدم",
-  "رائد",
-  "نقيب",
-  "ملازم أول",
-  "ملازم",
-  "حامل بيرق",
+export const RANK_ORDER = [
+  "متدرب",
   "فارس",
-  "مقاتل",
-  "عضو",
-  "متدرب"
+  "قائد فرقة",
+  "نائب قائد",
+  "قائد نقابة",
+  "أدميرال",
+  "حامل بيرق",
+  "دوق",
+  "ملك",
+  "چيروس",
+  "مستشار",
+  "نائب الإمبراطور",
+  "الإمبراطور",
+  "المطور"
 ];
 
-const RANK_GROUPS = [
-  {
-    id: "supreme",
-    title: "الرتب العليا",
-    subtitle: "قادة وأركان مملكة إيليت العليا",
-    ranks: ["إمبراطور", "نائب الإمبراطور", "وزير", "قائد أعلى", "مستشار"]
-  },
-  {
-    id: "gerousia",
-    title: "الرتب الچيروسية",
-    subtitle: "مجلس الشيوخ والقيادة الميدانية",
-    ranks: ["حاكم", "مارشال", "جنرال", "لواء", "عميد"]
-  },
-  {
-    id: "royal",
-    title: "الرتب الملكية",
-    subtitle: "نخبة الضباط وحراس المملكة",
-    ranks: ["عقيد", "مقدم", "رائد", "نقيب", "ملازم أول", "ملازم"]
-  },
-  {
-    id: "ducal",
-    title: "الرتب الدوقية",
-    subtitle: "فرسان ومقاتلو الصفوف الأمامية",
-    ranks: ["حامل بيرق", "فارس", "مقاتل", "عضو", "متدرب"]
-  }
+export const RANK_GROUPS = [
+  { id: "supreme", title: "الرتب العليا", ranks: ["المطور", "الإمبراطور", "نائب الإمبراطور", "مستشار"] },
+  { id: "jerus", title: "الرتب الچيروسية", ranks: ["چيروس"] },
+  { id: "royal", title: "الرتب الملكية", ranks: ["ملك"] },
+  { id: "ducal", title: "الرتب الدوقية", ranks: ["دوق", "حامل بيرق"] }
 ];
 
-const DEFAULT_GUILDS = [
-  { id: "vanguard", name: "نقابة الطليعة", icon: "shield", desc: "خط الدفاع الأول وحماة حدود المملكة" },
-  { id: "shadow", name: "نقابة الظلال", icon: "eye", desc: "الاستطلاع والمهام السرية الخاصة" },
-  { id: "phoenix", name: "نقابة العنقاء", icon: "flame", desc: "نخبة الهجوم والعمليات الكبرى" },
-  { id: "guardians", name: "نقابة الحراس", icon: "crown", desc: "حرس القصر الملكي والنظام العام" },
-  { id: "scholars", name: "نقابة الحكماء", icon: "book", desc: "التخطيط الاستراتيجي والدعم المعرفي" }
+export const DEFAULT_GUILDS = [
+  { id: "guild_1", name: "نقابة فرسان الظلام", icon: "shield", desc: "نخبة فرسان وحماة الإمبراطورية" },
+  { id: "guild_2", name: "نقابة صقور النيون", icon: "crown", desc: "طليعة الهجوم والاستطلاع الملكي" },
+  { id: "guild_3", name: "نقابة حراس العرش", icon: "sparkles", desc: "حماة القوانين والنظام الإمبراطوري" }
 ];
 
-const STATE = {
-  token: localStorage.getItem("elite_gh_token") || "",
-  tokenLoaded: false,
-  cache: new Map(),
-  audio: null,
-  presenceTimer: null
-};
+// Unregister stale service workers & apply permanent dark mode immediately
+(function bootstrapImmediate() {
+  try {
+    if (document.documentElement) {
+      document.documentElement.setAttribute("data-theme", "dark");
+      document.documentElement.style.colorScheme = "dark";
+    }
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.getRegistrations().then(regs => {
+        for (const r of regs) r.update().catch(() => {});
+      }).catch(() => {});
+    }
+  } catch (e) {}
+})();
 
-function generateId(prefix = "id") {
-  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-}
-
-function escapeHtml(str) {
+export function escapeHtml(str) {
   if (str === null || str === undefined) return "";
   return String(str)
     .replace(/&/g, "&amp;")
@@ -92,246 +63,118 @@ function escapeHtml(str) {
     .replace(/'/g, "&#39;");
 }
 
-function escapeAttr(str) {
-  return escapeHtml(str).replace(/`/g, "&#96;");
+export function escapeAttr(str) {
+  return escapeHtml(str);
 }
 
-function formatTime(ts) {
+export function generateId(prefix = "id") {
+  return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+export function formatTime(ts) {
   if (!ts) return "";
-  const d = new Date(Number(ts));
-  if (isNaN(d.getTime())) return "";
-  return d.toLocaleString("ar-EG", {
-    hour: "2-digit",
-    minute: "2-digit",
-    day: "numeric",
-    month: "short"
-  });
-}
-
-function linkifyText(text) {
-  const safe = escapeHtml(text || "");
-  return safe.replace(
-    /(https?:\/\/[^\s<]+)/g,
-    '<a href="$1" target="_blank" rel="noopener noreferrer" class="chat-link">$1</a>'
-  );
-}
-
-function buildLinkPreviewHTML(text) {
-  if (!text) return "";
-  const match = String(text).match(/https?:\/\/[^\s<]+/);
-  if (!match) return "";
-  const url = match[0];
   try {
-    const u = new URL(url);
-    const domain = u.hostname.replace(/^www\./, "");
-    const pathName = decodeURIComponent(u.pathname).replace(/^\/|\/$/g, "") || domain;
-    const isYt = domain.includes("youtube.com") || domain.includes("youtu.be");
-    let thumb = "";
-    if (isYt) {
-      const vidMatch = url.match(/(?:shorts\/|v=|youtu\.be\/)([a-zA-Z0-9_-]{6,})/);
-      if (vidMatch) {
-        thumb = `https://i.ytimg.com/vi/${vidMatch[1]}/hqdefault.jpg`;
-      }
-    }
-    return `
-      <a href="${escapeAttr(url)}" target="_blank" rel="noopener noreferrer" class="wa-link-preview">
-        ${thumb ? `<img src="${escapeAttr(thumb)}" alt="preview" class="wa-preview-thumb" loading="lazy">` : ""}
-        <div class="wa-preview-body">
-          <div class="wa-preview-domain">${escapeHtml(domain)}</div>
-          <div class="wa-preview-title">${escapeHtml(pathName.slice(0, 70))}</div>
-          <div class="wa-preview-url">${escapeHtml(url.slice(0, 60))}</div>
-        </div>
-      </a>
-    `;
-  } catch (_) {
+    const d = new Date(Number(ts));
+    return d.toLocaleTimeString("ar-EG", { hour: "2-digit", minute: "2-digit" });
+  } catch {
     return "";
   }
 }
 
-function renderDesignMediaHTML(mediaUrl, title = "تصميم") {
+export function linkifyText(text) {
+  const safe = escapeHtml(text || "");
+  return safe.replace(/(https?:\/\/[^\s<]+)/g, url => `<a href="${url}" target="_blank" rel="noopener noreferrer" style="color:var(--gold);text-decoration:underline;">${url}</a>`);
+}
+
+export function buildLinkPreviewHTML(text) {
+  if (!text) return "";
+  const match = String(text).match(/(https?:\/\/[^\s<]+)/);
+  if (!match) return "";
+  const url = match[1];
+  let domain = url;
+  try { domain = new URL(url).hostname; } catch {}
+  return `
+    <a href="${escapeAttr(url)}" target="_blank" rel="noopener noreferrer" class="wa-link-preview" style="display:block;margin-top:8px;padding:10px 12px;border-radius:12px;background:rgba(139,92,246,0.12);border-right:3px solid var(--gold);text-decoration:none;color:inherit;">
+      <div style="font-size:11px;color:var(--gold);font-weight:700;margin-bottom:2px;">${escapeHtml(domain)}</div>
+      <div style="font-size:12px;color:#e5e7eb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(url)}</div>
+    </a>
+  `;
+}
+
+export function fleurSVG(size = 24) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" style="filter:drop-shadow(0 0 8px rgba(245,197,66,0.85));vertical-align:middle;">
+    <defs>
+      <linearGradient id="eliteGoldGrad" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+        <stop offset="0%" stop-color="#FFF3B0"/>
+        <stop offset="50%" stop-color="#F5C542"/>
+        <stop offset="100%" stop-color="#D97706"/>
+      </linearGradient>
+    </defs>
+    <path d="M32 6C27 16 25 24 28 34H36C39 24 37 16 32 6Z" fill="url(#eliteGoldGrad)"/>
+    <path d="M26 34C18 24 10 24 8 32C6 39 14 43 22 39L26 34Z" fill="url(#eliteGoldGrad)"/>
+    <path d="M38 34C46 24 54 24 56 32C58 39 50 43 42 39L38 34Z" fill="url(#eliteGoldGrad)"/>
+    <rect x="18" y="37" width="28" height="5" rx="2.5" fill="url(#eliteGoldGrad)"/>
+    <path d="M26 42L32 58L38 42H26Z" fill="url(#eliteGoldGrad)"/>
+  </svg>`;
+}
+
+export function neonIcon(name, size = 24) {
+  const paths = {
+    ranks: `<path d="M12 2L15 8L22 9L17 14L18 21L12 18L6 21L7 14L2 9L9 8L12 2Z" stroke="#F5C542" stroke-width="2" stroke-linejoin="round"/>`,
+    crown: `<path d="M3 18H21L19 7L14 12L12 5L10 12L5 7L3 18Z" stroke="#F5C542" stroke-width="2" stroke-linejoin="round"/>`,
+    guilds: `<path d="M12 3L20 7V13C20 17.5 16.5 21 12 22C7.5 21 4 17.5 4 13V7L12 3Z" stroke="#A855F7" stroke-width="2" stroke-linejoin="round"/>`,
+    shield: `<path d="M12 3L20 7V13C20 17.5 16.5 21 12 22C7.5 21 4 17.5 4 13V7L12 3Z" stroke="#A855F7" stroke-width="2" stroke-linejoin="round"/>`,
+    news: `<rect x="4" y="4" width="16" height="16" rx="3" stroke="#F5C542" stroke-width="2"/><path d="M8 9H16M8 13H16M8 17H12" stroke="#A855F7" stroke-width="2" stroke-linecap="round"/>`,
+    chats: `<path d="M21 11.5C21 16.2 16.9 20 12 20C10.3 20 8.7 19.5 7.3 18.7L3 20L4.3 15.8C3.5 14.5 3 13 3 11.5C3 6.8 7.1 3 12 3C16.9 3 21 6.8 21 11.5Z" stroke="#A855F7" stroke-width="2" stroke-linejoin="round"/>`,
+    rules: `<path d="M6 3H16L20 7V21H6V3Z" stroke="#F5C542" stroke-width="2" stroke-linejoin="round"/><path d="M10 11H16M10 15H16" stroke="#A855F7" stroke-width="2" stroke-linecap="round"/>`,
+    bank: `<path d="M3 10L12 4L21 10H3Z" stroke="#F5C542" stroke-width="2" stroke-linejoin="round"/><path d="M5 10V18M10 10V18M14 10V18M19 10V18M3 20H21" stroke="#A855F7" stroke-width="2" stroke-linecap="round"/>`,
+    forms: `<rect x="5" y="3" width="14" height="18" rx="2" stroke="#A855F7" stroke-width="2"/><path d="M9 8H15M9 12H15M9 16H13" stroke="#F5C542" stroke-width="2" stroke-linecap="round"/>`,
+    admin: `<circle cx="12" cy="8" r="4" stroke="#F5C542" stroke-width="2"/><path d="M5 20C5 16.5 8 14 12 14C16 14 19 16.5 19 20" stroke="#A855F7" stroke-width="2" stroke-linecap="round"/>`,
+    profile: `<circle cx="12" cy="8" r="4" stroke="#F5C542" stroke-width="2"/><path d="M5 20C5 16.5 8 14 12 14C16 14 19 16.5 19 20" stroke="#F5C542" stroke-width="2" stroke-linecap="round"/>`,
+    settings: `<circle cx="12" cy="12" r="3" stroke="#F5C542" stroke-width="2"/><path d="M12 2V5M12 19V22M4.9 4.9L7.1 7.1M16.9 16.9L19.1 19.1M2 12H5M19 12H22M4.9 19.1L7.1 16.9M16.9 7.1L19.1 4.9" stroke="#A855F7" stroke-width="2" stroke-linecap="round"/>`,
+    bot: `<rect x="4" y="7" width="16" height="12" rx="3" stroke="#A855F7" stroke-width="2"/><circle cx="9" cy="13" r="1.5" fill="#F5C542"/><circle cx="15" cy="13" r="1.5" fill="#F5C542"/><path d="M12 3V7" stroke="#F5C542" stroke-width="2" stroke-linecap="round"/>`,
+    empire: `<path d="M3 18H21L19 7L14 12L12 5L10 12L5 7L3 18Z" stroke="#F5C542" stroke-width="2" stroke-linejoin="round"/>`,
+    dev: `<path d="M8 9L4 12L8 15M16 9L20 12L16 15M13 6L11 18" stroke="#F5C542" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`,
+    sparkles: `<path d="M12 3L13.8 8.2L19 10L13.8 11.8L12 17L10.2 11.8L5 10L10.2 8.2L12 3Z" stroke="#F5C542" stroke-width="2" stroke-linejoin="round"/>`,
+    home: `<path d="M3 11L12 4L21 11V20H14V14H10V20H3V11Z" stroke="#F5C542" stroke-width="2" stroke-linejoin="round"/>`,
+    logout: `<path d="M15 3H19C20.1 3 21 3.9 21 5V19C21 20.1 20.1 21 19 21H15M10 17L15 12L10 7M15 12H3" stroke="#EF4444" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`,
+    apk: `<path d="M12 3V15M12 15L7 10M12 15L17 10M4 19H20" stroke="#F5C542" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`
+  };
+  const inner = paths[name] || paths.sparkles;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" style="filter:drop-shadow(0 0 6px rgba(168,85,247,0.75));vertical-align:middle;">${inner}</svg>`;
+}
+
+export function renderDesignMediaHTML(mediaUrl, altText = "") {
   if (!mediaUrl) return "";
   const url = String(mediaUrl).trim();
   const ytMatch = url.match(/(?:youtube\.com\/(?:shorts\/|watch\?v=|embed\/)|youtu\.be\/)([a-zA-Z0-9_-]{6,})/);
   if (ytMatch) {
     const vid = ytMatch[1];
-    const embedSrc = `https://www.youtube.com/embed/${vid}?autoplay=1&loop=1&playlist=${vid}&rel=0&modestbranding=1`;
-    return `
-      <div class="design-media-wrap">
-        <iframe src="${escapeAttr(embedSrc)}" title="${escapeAttr(title)}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen class="design-iframe"></iframe>
-      </div>
-    `;
+    return `<div style="position:relative;width:100%;padding-top:125%;border-radius:14px;overflow:hidden;background:#000;margin-bottom:12px;">
+      <iframe src="https://www.youtube.com/embed/${vid}?autoplay=1&loop=1&playlist=${vid}&rel=0" style="position:absolute;inset:0;width:100%;height:100%;border:0;" allow="autoplay; encrypted-media" allowfullscreen></iframe>
+    </div>`;
   }
-  const cdnUrl = toFastCdnUrl(url);
-  return `
-    <div class="design-media-wrap">
-      <video src="${escapeAttr(cdnUrl)}" controls autoplay loop playsinline preload="metadata" class="design-video"></video>
-    </div>
-  `;
+  return `<video src="${escapeAttr(url)}" autoplay loop muted playsinline controls style="width:100%;max-height:360px;border-radius:14px;background:#000;object-fit:cover;margin-bottom:12px;"></video>`;
 }
 
-function toFastCdnUrl(url) {
-  if (!url) return "";
-  if (url.startsWith("data:") || url.startsWith("blob:")) return url;
-  const rawMatch = url.match(/^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/(.+)$/);
-  if (rawMatch) {
-    return `https://cdn.jsdelivr.net/gh/${rawMatch[1]}/${rawMatch[2]}@${rawMatch[3]}/${rawMatch[4]}`;
-  }
-  return url;
-}
-
-function fleurSVG(size = 24, glow = true) {
-  const uid = `fg_${Math.random().toString(36).slice(2, 7)}`;
-  return `
-    <svg width="${size}" height="${size}" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" style="${glow ? "filter: drop-shadow(0 0 8px rgba(245, 200, 66, 0.85));" : ""}">
-      <defs>
-        <linearGradient id="${uid}" x1="12" y1="6" x2="52" y2="58" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stop-color="#FFF3B0"/>
-          <stop offset="45%" stop-color="#F5C842"/>
-          <stop offset="100%" stop-color="#C88A04"/>
-        </linearGradient>
-      </defs>
-      <path d="M32 5C28.5 12 26 20 27.5 29C28.2 33 29.5 36.5 30 40H34C34.5 36.5 35.8 33 36.5 29C38 20 35.5 12 32 5Z" fill="url(#${uid})"/>
-      <path d="M27.5 34C22 25 12 23 8 29C5.5 33 7.5 39 13 40.5C17.5 41.8 22 39.5 25.5 37.5L27.5 34Z" fill="url(#${uid})"/>
-      <path d="M36.5 34C42 25 52 23 56 29C58.5 33 56.5 39 51 40.5C46.5 41.8 42 39.5 38.5 37.5L36.5 34Z" fill="url(#${uid})"/>
-      <rect x="17" y="40" width="30" height="4.5" rx="2.25" fill="url(#${uid})"/>
-      <path d="M27 44.5H37L39.5 56L32 52L24.5 56L27 44.5Z" fill="url(#${uid})"/>
-    </svg>
-  `;
-}
-
-function blackHoleSVG(size = 38) {
-  const uid = `bh_${Math.random().toString(36).slice(2, 7)}`;
-  return `
-    <svg width="${size}" height="${size}" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg" style="filter: drop-shadow(0 0 10px rgba(178, 75, 243, 0.9));">
-      <defs>
-        <radialGradient id="${uid}_core" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stop-color="#05020A"/>
-          <stop offset="68%" stop-color="#140626"/>
-          <stop offset="88%" stop-color="#B24BF3"/>
-          <stop offset="100%" stop-color="#6A0DAD" stop-opacity="0"/>
-        </radialGradient>
-        <linearGradient id="${uid}_ring" x1="6" y1="20" x2="58" y2="44" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stop-color="#D580FF"/>
-          <stop offset="50%" stop-color="#9D00FF"/>
-          <stop offset="100%" stop-color="#F5C842"/>
-        </linearGradient>
-      </defs>
-      <circle cx="32" cy="32" r="22" fill="url(#${uid}_core)"/>
-      <ellipse cx="32" cy="32" rx="28" ry="9" transform="rotate(-18 32 32)" stroke="url(#${uid}_ring)" stroke-width="2.6"/>
-      <circle cx="32" cy="32" r="11" fill="#040108" stroke="#C77DFF" stroke-width="1.6"/>
-    </svg>
-  `;
-}
-
-function neonIcon(name, color = "#F5C842", size = 28) {
-  const stroke = color;
-  const glow = `style="filter: drop-shadow(0 0 7px ${color}99);"`;
-  const icons = {
-    crown: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" ${glow}><path d="M3 18h18M4 15l2-9 6 5 6-5 2 9H4z"/></svg>`,
-    shield: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" ${glow}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>`,
-    news: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" ${glow}><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="8" x2="17" y2="8"/><line x1="7" y1="12" x2="17" y2="12"/><line x1="7" y1="16" x2="13" y2="16"/></svg>`,
-    star: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" ${glow}><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>`,
-    chat: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" ${glow}><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="13" y2="13"/></svg>`,
-    forms: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" ${glow}><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="14" y2="17"/></svg>`,
-    rules: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" ${glow}><rect x="5" y="3" width="14" height="18" rx="2"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="9" y1="12" x2="15" y2="12"/><line x1="9" y1="16" x2="13" y2="16"/></svg>`,
-    bank: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" ${glow}><polygon points="12 2 2 7 22 7 12 2"/><line x1="6" y1="10" x2="6" y2="17"/><line x1="10" y1="10" x2="10" y2="17"/><line x1="14" y1="10" x2="14" y2="17"/><line x1="18" y1="10" x2="18" y2="17"/><rect x="3" y="17" width="18" height="3" rx="1"/></svg>`,
-    settings: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" ${glow}><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.42 1.15H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`,
-    bot: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" ${glow}><rect x="4" y="8" width="16" height="12" rx="3"/><line x1="12" y1="3" x2="12" y2="8"/><circle cx="12" cy="2" r="1"/><circle cx="9" cy="13" r="1.3"/><circle cx="15" cy="13" r="1.3"/><line x1="9" y1="17" x2="15" y2="17"/></svg>`,
-    user: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" ${glow}><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`,
-    bell: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" ${glow}><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>`,
-    heart: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" ${glow}><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>`,
-    download: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" ${glow}><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>`,
-    trash: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" ${glow}><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>`,
-    eye: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" ${glow}><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`,
-    flame: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" ${glow}><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>`,
-    book: `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${stroke}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" ${glow}><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>`
-  };
-  return icons[name] || icons.crown;
-}
-
-function getCurrentUser() {
+// Token Management (Firebase + LocalStorage)
+export async function fetchGithubTokenFromCloud() {
+  const local = localStorage.getItem("elite_gh_token") || "";
   try {
-    const raw = localStorage.getItem("elite_current_user");
-    return raw ? JSON.parse(raw) : null;
-  } catch (_) {
-    return null;
-  }
-}
-
-function setCurrentUser(user) {
-  if (!user) {
-    localStorage.removeItem("elite_current_user");
-    return;
-  }
-  localStorage.setItem("elite_current_user", JSON.stringify(user));
-}
-
-function getEffectiveRole(user = getCurrentUser()) {
-  if (!user) return "visitor";
-  if (user.phone === CONFIG.devPhone || user.role === "developer") return "developer";
-  return user.rank || user.role || "عضو";
-}
-
-function showToast(msg, type = "info") {
-  let box = document.getElementById("elite-toast");
-  if (!box) {
-    box = document.createElement("div");
-    box.id = "elite-toast";
-    box.className = "elite-toast";
-    document.body.appendChild(box);
-  }
-  box.textContent = msg;
-  box.dataset.type = type;
-  box.classList.add("show");
-  clearTimeout(box._t);
-  box._t = setTimeout(() => box.classList.remove("show"), 3200);
-}
-
-function showConfirm(message) {
-  return new Promise((resolve) => {
-    const backdrop = document.createElement("div");
-    backdrop.className = "modal-backdrop";
-    backdrop.innerHTML = `
-      <div class="modal-card" style="max-width: 380px; text-align: center;">
-        <div style="margin-bottom: 12px;">${fleurSVG(36)}</div>
-        <p style="color: #fff; font-size: 1rem; line-height: 1.6; margin-bottom: 20px;">${escapeHtml(message)}</p>
-        <div style="display: flex; gap: 10px; justify-content: center;">
-          <button type="button" class="btn-gold" id="cf-yes" style="flex:1;">تأكيد</button>
-          <button type="button" class="btn-ghost" id="cf-no" style="flex:1;">إلغاء</button>
-        </div>
-      </div>
-    `;
-    document.body.appendChild(backdrop);
-    backdrop.querySelector("#cf-yes").onclick = () => {
-      backdrop.remove();
-      resolve(true);
-    };
-    backdrop.querySelector("#cf-no").onclick = () => {
-      backdrop.remove();
-      resolve(false);
-    };
-  });
-}
-
-async function fetchGithubTokenFromCloud() {
-  if (STATE.token) return STATE.token;
-  try {
-    const res = await fetch(`${CONFIG.firebaseDbUrl}/config/githubToken.json?t=${Date.now()}`);
+    const res = await fetch(`${CONFIG.firebaseDbUrl}/config/githubToken.json`);
     if (res.ok) {
       const val = await res.json();
-      if (val && typeof val === "string") {
-        STATE.token = val.trim();
-        localStorage.setItem("elite_gh_token", STATE.token);
-        return STATE.token;
+      if (val && typeof val === "string" && val.trim()) {
+        localStorage.setItem("elite_gh_token", val.trim());
+        return val.trim();
       }
     }
-  } catch (_) {}
-  return STATE.token || "";
+  } catch {}
+  return local;
 }
 
-async function saveGithubTokenToCloud(token) {
+export async function saveGithubTokenToCloud(token) {
   const clean = String(token || "").trim();
-  STATE.token = clean;
   localStorage.setItem("elite_gh_token", clean);
   try {
     await fetch(`${CONFIG.firebaseDbUrl}/config/githubToken.json`, {
@@ -339,219 +182,152 @@ async function saveGithubTokenToCloud(token) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(clean)
     });
-  } catch (_) {}
-  return true;
+  } catch {}
+  return clean;
 }
 
-async function deleteGithubTokenFromCloud() {
-  STATE.token = "";
+export async function deleteGithubTokenFromCloud() {
   localStorage.removeItem("elite_gh_token");
   try {
     await fetch(`${CONFIG.firebaseDbUrl}/config/githubToken.json`, {
       method: "DELETE"
     });
-  } catch (_) {}
-  return true;
+  } catch {}
+}
+
+// GitHub Storage Engine (zenon90/elite.storage)
+const memCache = new Map();
+
+function normalizeStoragePath(path) {
+  let p = String(path || "").replace(/^\/+/, "");
+  if (!p.endsWith(".json") && !p.includes(".")) p = `data/${p}.json`;
+  return p;
 }
 
 function utf8ToBase64(str) {
   const bytes = new TextEncoder().encode(str);
-  let binary = "";
-  for (let i = 0; i < bytes.length; i++) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary);
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
 }
 
 function base64ToUtf8(b64) {
-  const clean = b64.replace(/\s/g, "");
-  const binary = atob(clean);
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i++) {
-    bytes[i] = binary.charCodeAt(i);
-  }
+  const bin = atob(b64.replace(/\s/g, ""));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   return new TextDecoder().decode(bytes);
 }
 
-async function ghGet(path, fallback = null, bypassCache = false) {
-  const cleanPath = path.replace(/^\/+/, "");
-  if (!bypassCache && STATE.cache.has(cleanPath)) {
-    const entry = STATE.cache.get(cleanPath);
-    if (Date.now() - entry.ts < 8000) return JSON.parse(JSON.stringify(entry.data));
+export async function ghGet(path, fallback = null, forceFresh = false) {
+  const filePath = normalizeStoragePath(path);
+  const now = Date.now();
+  if (!forceFresh && memCache.has(filePath)) {
+    const entry = memCache.get(filePath);
+    if (now - entry.ts < 3500) return entry.data;
   }
 
   const token = await fetchGithubTokenFromCloud();
-  const apiUrl = `https://api.github.com/repos/${CONFIG.owner}/${CONFIG.storageRepo}/contents/${cleanPath}?ref=${CONFIG.branch}&t=${Date.now()}`;
   const headers = { Accept: "application/vnd.github+json" };
   if (token) headers.Authorization = `Bearer ${token}`;
 
   try {
+    const apiUrl = `https://api.github.com/repos/${CONFIG.repoOwner}/${CONFIG.storageRepo}/contents/${filePath}?ref=${CONFIG.branch}&t=${now}`;
     const res = await fetch(apiUrl, { headers, cache: "no-store" });
-    if (res.status === 404) return fallback;
+    if (res.status === 404) {
+      memCache.set(filePath, { ts: now, data: fallback });
+      return fallback;
+    }
     if (res.ok) {
       const json = await res.json();
       if (json && json.content) {
-        const text = base64ToUtf8(json.content);
-        const parsed = JSON.parse(text);
-        STATE.cache.set(cleanPath, { data: parsed, sha: json.sha, ts: Date.now() });
+        const parsed = JSON.parse(base64ToUtf8(json.content));
+        memCache.set(filePath, { ts: now, data: parsed });
         return parsed;
       }
     }
-  } catch (_) {}
+  } catch {}
 
   try {
-    const rawUrl = `https://raw.githubusercontent.com/${CONFIG.owner}/${CONFIG.storageRepo}/${CONFIG.branch}/${cleanPath}?t=${Date.now()}`;
-    const rawRes = await fetch(rawUrl, { cache: "no-store" });
-    if (rawRes.ok) {
-      const parsed = await rawRes.json();
-      STATE.cache.set(cleanPath, { data: parsed, sha: null, ts: Date.now() });
+    const cdnUrl = `https://cdn.jsdelivr.net/gh/${CONFIG.repoOwner}/${CONFIG.storageRepo}@${CONFIG.branch}/${filePath}?t=${now}`;
+    const cdnRes = await fetch(cdnUrl, { cache: "no-store" });
+    if (cdnRes.ok) {
+      const parsed = await cdnRes.json();
+      memCache.set(filePath, { ts: now, data: parsed });
       return parsed;
     }
-  } catch (_) {}
+  } catch {}
 
   return fallback;
 }
 
-async function ghSet(path, data, message = "Update data") {
-  const cleanPath = path.replace(/^\/+/, "");
+export async function ghSet(path, data) {
+  const filePath = normalizeStoragePath(path);
   const token = await fetchGithubTokenFromCloud();
-  if (!token) {
-    throw new Error("لم يتم تفعيل مفتاح التخزين السحابي في لوحة تحكم المطور بعد.");
-  }
+  if (!token) throw new Error("مفتاح GitHub غير مفعّل. يرجى إدخاله من لوحة تحكم المطور.");
 
-  const apiUrl = `https://api.github.com/repos/${CONFIG.owner}/${CONFIG.storageRepo}/contents/${cleanPath}`;
+  const apiUrl = `https://api.github.com/repos/${CONFIG.repoOwner}/${CONFIG.storageRepo}/contents/${filePath}`;
   const headers = {
     Accept: "application/vnd.github+json",
     Authorization: `Bearer ${token}`,
     "Content-Type": "application/json"
   };
 
-  for (let attempt = 0; attempt < 3; attempt++) {
-    let sha = null;
-    try {
-      const check = await fetch(`${apiUrl}?ref=${CONFIG.branch}&t=${Date.now()}`, { headers, cache: "no-store" });
-      if (check.ok) {
-        const existing = await check.json();
-        sha = existing.sha || null;
-      }
-    } catch (_) {}
-
-    const contentB64 = utf8ToBase64(JSON.stringify(data, null, 2));
-    const body = {
-      message,
-      content: contentB64,
-      branch: CONFIG.branch
-    };
-    if (sha) body.sha = sha;
-
-    const putRes = await fetch(apiUrl, {
-      method: "PUT",
-      headers,
-      body: JSON.stringify(body)
-    });
-
-    if (putRes.ok) {
-      const saved = await putRes.json();
-      STATE.cache.set(cleanPath, {
-        data: JSON.parse(JSON.stringify(data)),
-        sha: saved?.content?.sha || null,
-        ts: Date.now()
-      });
-      return true;
+  let sha = undefined;
+  try {
+    const check = await fetch(`${apiUrl}?ref=${CONFIG.branch}&t=${Date.now()}`, { headers, cache: "no-store" });
+    if (check.ok) {
+      const existing = await check.json();
+      sha = existing.sha;
     }
+  } catch {}
 
-    if (putRes.status === 409 && attempt < 2) {
-      await new Promise((r) => setTimeout(r, 350));
-      continue;
-    }
+  const contentB64 = utf8ToBase64(JSON.stringify(data, null, 2));
+  const body = {
+    message: `Update ${filePath}`,
+    content: contentB64,
+    branch: CONFIG.branch
+  };
+  if (sha) body.sha = sha;
 
-    let errDetail = `خطأ في التخزين (${putRes.status})`;
-    try {
-      const errJson = await putRes.json();
-      if (errJson && errJson.message) errDetail = errJson.message;
-    } catch (_) {}
-    throw new Error(errDetail);
+  const res = await fetch(apiUrl, {
+    method: "PUT",
+    headers,
+    body: JSON.stringify(body)
+  });
+
+  if (!res.ok) {
+    const errObj = await res.json().catch(() => ({}));
+    throw new Error(errObj.message || `HTTP ${res.status}`);
   }
-  return false;
+
+  memCache.set(filePath, { ts: Date.now(), data });
+  return true;
 }
 
-function fileToBase64(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || ""));
-    reader.onerror = () => reject(new Error("تعذر قراءة الملف"));
-    reader.readAsDataURL(file);
-  });
-}
-
-function compressImageFile(file, maxWidth = 1080, quality = 0.82) {
-  return new Promise((resolve) => {
-    if (!file || !file.type.startsWith("image/") || file.type === "image/gif") {
-      fileToBase64(file).then(resolve).catch(() => resolve(""));
-      return;
-    }
-    const img = new Image();
-    const url = URL.createObjectURL(file);
-    img.onload = () => {
-      URL.revokeObjectURL(url);
-      let w = img.width;
-      let h = img.height;
-      if (w > maxWidth) {
-        h = Math.round((h * maxWidth) / w);
-        w = maxWidth;
-      }
-      const canvas = document.createElement("canvas");
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext("2d");
-      ctx.drawImage(img, 0, 0, w, h);
-      resolve(canvas.toDataURL("image/jpeg", quality));
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      fileToBase64(file).then(resolve).catch(() => resolve(""));
-    };
-    img.src = url;
-  });
-}
-
-async function compressVideoIfNeeded(file) {
-  return fileToBase64(file);
-}
-
-async function uploadToGitHubStorage(fileOrDataUrl, folder = "media", customName = null) {
+export async function uploadToGitHubStorage(fileOrDataUrl, folder = "uploads") {
   const token = await fetchGithubTokenFromCloud();
-  if (!token) {
-    throw new Error("مفتاح التخزين السحابي غير مفعّل في لوحة المطور.");
-  }
+  if (!token) throw new Error("مفتاح GitHub غير مفعّل.");
 
-  let dataUrl = "";
+  let base64Data = "";
   let ext = "bin";
-  if (typeof fileOrDataUrl === "string") {
-    dataUrl = fileOrDataUrl;
-    const mimeMatch = dataUrl.match(/^data:([^;]+);base64,/);
-    if (mimeMatch) {
-      const mime = mimeMatch[1];
-      if (mime.includes("jpeg") || mime.includes("jpg")) ext = "jpg";
-      else if (mime.includes("png")) ext = "png";
-      else if (mime.includes("webp")) ext = "webp";
-      else if (mime.includes("mp4")) ext = "mp4";
-      else if (mime.includes("webm")) ext = "webm";
-      else if (mime.includes("ogg")) ext = "ogg";
-      else if (mime.includes("mpeg") || mime.includes("mp3")) ext = "mp3";
-    }
+
+  if (typeof fileOrDataUrl === "string" && fileOrDataUrl.startsWith("data:")) {
+    const m = fileOrDataUrl.match(/^data:([^;]+);base64,(.+)$/);
+    if (!m) throw new Error("صيغة الملف غير صالحة");
+    const mime = m[1];
+    base64Data = m[2];
+    ext = mime.split("/")[1]?.split("+")[0] || "bin";
   } else if (fileOrDataUrl instanceof File || fileOrDataUrl instanceof Blob) {
-    const origName = fileOrDataUrl.name || "";
-    if (origName.includes(".")) ext = origName.split(".").pop().toLowerCase();
-    dataUrl = fileOrDataUrl.type.startsWith("image/")
-      ? await compressImageFile(fileOrDataUrl)
-      : await fileToBase64(fileOrDataUrl);
+    const dataUrl = await fileToBase64(fileOrDataUrl);
+    const m = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
+    base64Data = m[2];
+    ext = (fileOrDataUrl.name && fileOrDataUrl.name.split(".").pop()) || (fileOrDataUrl.type.split("/")[1]) || "bin";
+  } else {
+    return String(fileOrDataUrl || "");
   }
 
-  const base64Content = dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl;
-  const fileName = customName || `${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${ext}`;
-  const fullPath = `${folder.replace(/^\/+|\/+$/g, "")}/${fileName}`;
-  const apiUrl = `https://api.github.com/repos/${CONFIG.owner}/${CONFIG.storageRepo}/contents/${fullPath}`;
+  const filePath = `${folder}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}.${ext}`;
+  const apiUrl = `https://api.github.com/repos/${CONFIG.repoOwner}/${CONFIG.storageRepo}/contents/${filePath}`;
 
   const res = await fetch(apiUrl, {
     method: "PUT",
@@ -561,470 +337,426 @@ async function uploadToGitHubStorage(fileOrDataUrl, folder = "media", customName
       "Content-Type": "application/json"
     },
     body: JSON.stringify({
-      message: `Upload ${fileName}`,
-      content: base64Content,
+      message: `Upload ${filePath}`,
+      content: base64Data,
       branch: CONFIG.branch
     })
   });
 
   if (!res.ok) {
-    let msg = `فشل الرفع (${res.status})`;
-    try {
-      const j = await res.json();
-      if (j && j.message) msg = j.message;
-    } catch (_) {}
-    throw new Error(msg);
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.message || `فشل الرفع (${res.status})`);
   }
 
-  return `https://cdn.jsdelivr.net/gh/${CONFIG.owner}/${CONFIG.storageRepo}@${CONFIG.branch}/${fullPath}`;
+  return `https://cdn.jsdelivr.net/gh/${CONFIG.repoOwner}/${CONFIG.storageRepo}@${CONFIG.branch}/${filePath}`;
 }
 
-async function deleteFromGitHubStorage(fileUrlOrPath) {
-  if (!fileUrlOrPath) return false;
-  const token = await fetchGithubTokenFromCloud();
-  if (!token) return false;
-
-  let cleanPath = fileUrlOrPath;
-  const cdnMatch = fileUrlOrPath.match(/cdn\.jsdelivr\.net\/gh\/[^/]+\/[^@]+@[^/]+\/(.+)$/);
-  const rawMatch = fileUrlOrPath.match(/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/[^/]+\/(.+)$/);
-  if (cdnMatch) cleanPath = cdnMatch[1];
-  else if (rawMatch) cleanPath = rawMatch[1];
-  cleanPath = cleanPath.split("?")[0].replace(/^\/+/, "");
-
-  const apiUrl = `https://api.github.com/repos/${CONFIG.owner}/${CONFIG.storageRepo}/contents/${cleanPath}`;
-  const headers = {
-    Accept: "application/vnd.github+json",
-    Authorization: `Bearer ${token}`,
-    "Content-Type": "application/json"
-  };
-
+export async function deleteFromGitHubStorage(cdnOrPath) {
   try {
-    const check = await fetch(`${apiUrl}?ref=${CONFIG.branch}&t=${Date.now()}`, { headers });
-    if (!check.ok) return false;
-    const info = await check.json();
-    if (!info.sha) return false;
-
-    const delRes = await fetch(apiUrl, {
+    const token = await fetchGithubTokenFromCloud();
+    if (!token || !cdnOrPath) return;
+    let filePath = String(cdnOrPath);
+    const marker = `@${CONFIG.branch}/`;
+    if (filePath.includes(marker)) filePath = filePath.split(marker)[1].split("?")[0];
+    const apiUrl = `https://api.github.com/repos/${CONFIG.repoOwner}/${CONFIG.storageRepo}/contents/${filePath}`;
+    const headers = { Accept: "application/vnd.github+json", Authorization: `Bearer ${token}` };
+    const getRes = await fetch(apiUrl, { headers });
+    if (!getRes.ok) return;
+    const info = await getRes.json();
+    await fetch(apiUrl, {
       method: "DELETE",
-      headers,
-      body: JSON.stringify({
-        message: `Delete ${cleanPath}`,
-        sha: info.sha,
-        branch: CONFIG.branch
-      })
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ message: `Delete ${filePath}`, sha: info.sha, branch: CONFIG.branch })
     });
-    STATE.cache.delete(cleanPath);
-    return delRes.ok;
-  } catch (_) {
-    return false;
-  }
+  } catch {}
 }
 
-async function clearEntireStorageSpace() {
+export async function clearEntireStorageSpace() {
   const token = await fetchGithubTokenFromCloud();
-  if (!token) throw new Error("مفتاح التخزين السحابي غير مفعّل.");
-
-  const headers = {
-    Accept: "application/vnd.github+json",
-    Authorization: `Bearer ${token}`,
-    "Content-Type": "application/json"
-  };
-
-  const treeUrl = `https://api.github.com/repos/${CONFIG.owner}/${CONFIG.storageRepo}/git/trees/${CONFIG.branch}?recursive=1&t=${Date.now()}`;
-  const res = await fetch(treeUrl, { headers });
-  if (!res.ok) {
-    if (res.status === 404 || res.status === 409) {
-      STATE.cache.clear();
-      return 0;
-    }
-    throw new Error("تعذر الوصول إلى شجرة ملفات المستودع.");
-  }
-
-  const treeData = await res.json();
-  const blobs = (treeData.tree || []).filter((item) => item.type === "blob");
-  let deletedCount = 0;
-
-  for (const blob of blobs) {
-    try {
-      const delUrl = `https://api.github.com/repos/${CONFIG.owner}/${CONFIG.storageRepo}/contents/${blob.path}`;
-      const dRes = await fetch(delUrl, {
+  if (!token) throw new Error("مفتاح GitHub غير مفعّل.");
+  const headers = { Accept: "application/vnd.github+json", Authorization: `Bearer ${token}` };
+  const treeRes = await fetch(`https://api.github.com/repos/${CONFIG.repoOwner}/${CONFIG.storageRepo}/git/trees/${CONFIG.branch}?recursive=1`, { headers });
+  if (treeRes.ok) {
+    const treeData = await treeRes.json();
+    const files = (treeData.tree || []).filter(item => item.type === "blob");
+    for (const f of files) {
+      await fetch(`https://api.github.com/repos/${CONFIG.repoOwner}/${CONFIG.storageRepo}/contents/${f.path}`, {
         method: "DELETE",
-        headers,
-        body: JSON.stringify({
-          message: `Clear storage: ${blob.path}`,
-          sha: blob.sha,
-          branch: CONFIG.branch
-        })
-      });
-      if (dRes.ok) deletedCount++;
-    } catch (_) {}
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({ message: `Clear ${f.path}`, sha: f.sha, branch: CONFIG.branch })
+      }).catch(() => {});
+    }
   }
-
-  STATE.cache.clear();
-  return deletedCount;
+  memCache.clear();
+  return true;
 }
 
-function formatPresenceText(user) {
-  if (!user) return "غير متصل";
-  if (user.hideOnline) return "آخر ظهور مخفي";
-  const lastSeen = Number(user.lastSeen || 0);
+// Media Helpers
+export function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+export function compressImageFile(file, maxW = 1080, quality = 0.82) {
+  return new Promise(resolve => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      let w = img.width;
+      let h = img.height;
+      if (w > maxW) {
+        h = Math.round((h * maxW) / w);
+        w = maxW;
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, w, h);
+      URL.revokeObjectURL(url);
+      resolve(canvas.toDataURL("image/jpeg", quality));
+    };
+    img.onerror = async () => {
+      URL.revokeObjectURL(url);
+      resolve(await fileToBase64(file));
+    };
+    img.src = url;
+  });
+}
+
+export async function compressVideoIfNeeded(file) {
+  return await fileToBase64(file);
+}
+
+// User Session & Roles
+export function getCurrentUser() {
+  try {
+    const raw = localStorage.getItem("elite_current_user");
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function setCurrentUser(user) {
+  if (!user) {
+    localStorage.removeItem("elite_current_user");
+  } else {
+    localStorage.setItem("elite_current_user", JSON.stringify(user));
+  }
+}
+
+export function getEffectiveRole(user) {
+  if (!user) return "عضو";
+  const phone = String(user.phone || "").replace(/\D/g, "");
+  if (phone === CONFIG.devPhone || user.role === "المطور") return "المطور";
+  return user.rank || user.role || "عضو";
+}
+
+// Presence
+export function formatPresenceText(lastSeen) {
   if (!lastSeen) return "غير متصل";
-  const diff = Date.now() - lastSeen;
+  const diff = Date.now() - Number(lastSeen);
   if (diff < 90000) return "متصل الآن";
   const mins = Math.floor(diff / 60000);
-  if (mins < 60) return `آخر ظهور منذ ${mins} دقيقة`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `آخر ظهور منذ ${hours} ساعة`;
-  const days = Math.floor(hours / 24);
-  return `آخر ظهور منذ ${days} يوم`;
+  if (mins < 60) return `آخر ظهور منذ ${mins} د`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `آخر ظهور منذ ${hrs} س`;
+  return `آخر ظهور منذ ${Math.floor(hrs / 24)} ي`;
 }
 
-function startPresenceHeartbeat() {
-  if (STATE.presenceTimer) clearInterval(STATE.presenceTimer);
+let presenceTimer = null;
+export function startPresenceHeartbeat() {
+  if (presenceTimer) return;
   const beat = async () => {
-    const me = getCurrentUser();
-    if (!me || !me.phone || me.hideOnline) return;
+    const u = getCurrentUser();
+    if (!u || !u.phone) return;
     try {
-      const users = (await ghGet("data/users.json", {})) || {};
-      if (users[me.phone]) {
-        users[me.phone].lastSeen = Date.now();
-        me.lastSeen = users[me.phone].lastSeen;
-        setCurrentUser(me);
-        await ghSet("data/users.json", users, "Presence heartbeat");
+      const users = (await ghGet("users", {})) || {};
+      if (users[u.phone]) {
+        users[u.phone].lastSeen = Date.now();
+        await ghSet("users", users);
       }
-    } catch (_) {}
+    } catch {}
   };
   beat();
-  STATE.presenceTimer = setInterval(beat, 45000);
+  presenceTimer = setInterval(beat, 60000);
 }
 
-async function createNotification(targetPhone, title, body, link = "") {
-  if (!targetPhone) return;
-  try {
-    const all = (await ghGet("data/notifications.json", {})) || {};
-    if (!Array.isArray(all[targetPhone])) all[targetPhone] = [];
-    all[targetPhone].unshift({
-      id: generateId("notif"),
-      title,
-      body,
-      link,
-      read: false,
-      createdAt: Date.now()
-    });
-    all[targetPhone] = all[targetPhone].slice(0, 50);
-    await ghSet("data/notifications.json", all, "Add notification");
-  } catch (_) {}
-}
-
-async function toggleFavorite(item) {
-  const me = getCurrentUser();
-  if (!me) {
-    showToast("سجل الدخول أولاً لإضافة المفضلة");
+// Favorites & Notifications
+export async function toggleFavorite(item) {
+  const u = getCurrentUser();
+  if (!u) {
+    showToast("يرجى تسجيل الدخول أولاً");
     return false;
   }
-  const favs = (await ghGet("data/favorites.json", {})) || {};
-  if (!Array.isArray(favs[me.phone])) favs[me.phone] = [];
-  const idx = favs[me.phone].findIndex((x) => x.id === item.id);
-  let added = false;
+  const favs = (await ghGet(`favorites/${u.phone}`, [])) || [];
+  const idx = favs.findIndex(f => f.id === item.id);
   if (idx >= 0) {
-    favs[me.phone].splice(idx, 1);
+    favs.splice(idx, 1);
+    await ghSet(`favorites/${u.phone}`, favs);
+    showToast("تمت الإزالة من المفضلة");
+    return false;
   } else {
-    favs[me.phone].unshift({ ...item, savedAt: Date.now() });
-    added = true;
-  }
-  await ghSet("data/favorites.json", favs, "Toggle favorite");
-  showToast(added ? "تمت الإضافة إلى المفضلة" : "تمت الإزالة من المفضلة");
-  return added;
-}
-
-function enforceDarkModeAlways() {
-  document.documentElement.setAttribute("data-theme", "dark");
-  document.body.classList.add("dark-mode");
-  localStorage.setItem("elite_theme_mode", "dark");
-}
-
-function setupPersistentAudio() {
-  let audio = document.getElementById("elite-bg-audio");
-  if (!audio) {
-    audio = document.createElement("audio");
-    audio.id = "elite-bg-audio";
-    audio.src = "audio.mp3";
-    audio.loop = true;
-    audio.preload = "auto";
-    document.body.appendChild(audio);
-  }
-  STATE.audio = audio;
-
-  const savedTime = parseFloat(sessionStorage.getItem("elite_audio_time") || "0");
-  const shouldPlay = sessionStorage.getItem("elite_audio_playing") === "1";
-
-  if (!isNaN(savedTime) && savedTime > 0) {
-    audio.addEventListener(
-      "loadedmetadata",
-      () => {
-        try {
-          if (savedTime < audio.duration) audio.currentTime = savedTime;
-        } catch (_) {}
-      },
-      { once: true }
-    );
-  }
-
-  setInterval(() => {
-    if (!audio.paused) {
-      sessionStorage.setItem("elite_audio_time", String(audio.currentTime || 0));
-      sessionStorage.setItem("elite_audio_playing", "1");
-    }
-  }, 500);
-
-  window.addEventListener("beforeunload", () => {
-    sessionStorage.setItem("elite_audio_time", String(audio.currentTime || 0));
-    sessionStorage.setItem("elite_audio_playing", audio.paused ? "0" : "1");
-  });
-
-  let btn = document.getElementById("elite-music-fab");
-  if (!btn) {
-    btn = document.createElement("button");
-    btn.id = "elite-music-fab";
-    btn.type = "button";
-    btn.className = "music-fab";
-    btn.title = "تشغيل / إيقاف الموسيقى";
-    btn.innerHTML = `
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F5C842" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M3 18v-6a9 9 0 0 1 18 0v6"/>
-        <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/>
-      </svg>
-    `;
-    document.body.appendChild(btn);
-  }
-
-  const updateBtnState = () => {
-    if (audio.paused) btn.classList.remove("playing");
-    else btn.classList.add("playing");
-  };
-
-  btn.onclick = () => {
-    if (audio.paused) {
-      audio.play().then(() => {
-        sessionStorage.setItem("elite_audio_playing", "1");
-        updateBtnState();
-      }).catch(() => {});
-    } else {
-      audio.pause();
-      sessionStorage.setItem("elite_audio_playing", "0");
-      updateBtnState();
-    }
-  };
-
-  if (shouldPlay) {
-    audio.play().then(updateBtnState).catch(() => {
-      const resumeOnTouch = () => {
-        if (sessionStorage.getItem("elite_audio_playing") === "1" && audio.paused) {
-          audio.play().then(updateBtnState).catch(() => {});
-        }
-        document.removeEventListener("pointerdown", resumeOnTouch);
-      };
-      document.addEventListener("pointerdown", resumeOnTouch, { once: true });
-    });
-  }
-  updateBtnState();
-}
-
-function unregisterOldServiceWorkers() {
-  if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.getRegistrations().then((regs) => {
-      for (const reg of regs) {
-        reg.update().catch(() => {});
-      }
-    }).catch(() => {});
+    favs.unshift({ ...item, savedAt: Date.now() });
+    await ghSet(`favorites/${u.phone}`, favs);
+    showToast("تمت الإضافة إلى المفضلة ⭐");
+    return true;
   }
 }
 
-function hydrateInlineNeonIcons() {
-  document.querySelectorAll("[data-neon-icon]").forEach((el) => {
-    const name = el.getAttribute("data-neon-icon");
-    const color = el.getAttribute("data-neon-color") || "#F5C842";
-    const size = Number(el.getAttribute("data-neon-size") || 28);
-    el.innerHTML = neonIcon(name, color, size);
-  });
+export async function createNotification(targetPhone, notif) {
+  if (!targetPhone) return;
+  try {
+    const list = (await ghGet(`notifications/${targetPhone}`, [])) || [];
+    list.unshift({ id: generateId("ntf"), read: false, createdAt: Date.now(), ...notif });
+    await ghSet(`notifications/${targetPhone}`, list.slice(0, 50));
+  } catch {}
 }
 
-function buildTopbarAndDrawer() {
-  const me = getCurrentUser();
-  const role = getEffectiveRole(me);
-
-  let topbar = document.querySelector(".topbar");
-  if (!topbar) {
-    topbar = document.createElement("header");
-    topbar.className = "topbar";
-    document.body.prepend(topbar);
+// UI Helpers (Toast & Confirm)
+export function showToast(msg) {
+  let box = document.getElementById("eliteToastBox");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "eliteToastBox";
+    box.style.cssText = "position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:99999;display:flex;flex-direction:column;gap:8px;pointer-events:none;width:90%;max-width:380px;";
+    document.body.appendChild(box);
   }
+  const item = document.createElement("div");
+  item.style.cssText = "background:rgba(18,12,32,0.96);border:1px solid rgba(245,197,66,0.6);color:#fff;padding:12px 16px;border-radius:14px;font-size:13px;font-weight:600;text-align:center;box-shadow:0 8px 25px rgba(0,0,0,0.6),0 0 15px rgba(168,85,247,0.35);transition:opacity 0.3s;";
+  item.textContent = msg;
+  box.appendChild(item);
+  setTimeout(() => {
+    item.style.opacity = "0";
+    setTimeout(() => item.remove(), 300);
+  }, 3000);
+}
 
-  const avatarHtml = me && me.avatar
-    ? `<img src="${escapeAttr(toFastCdnUrl(me.avatar))}" alt="profile" class="topbar-avatar-img">`
-    : fleurSVG(22);
-
-  topbar.innerHTML = `
-    <button type="button" class="topbar-icon-btn" id="elite-menu-btn" aria-label="القائمة">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#F5C842" stroke-width="2.2" stroke-linecap="round">
-        <line x1="4" y1="6" x2="20" y2="6"/>
-        <line x1="4" y1="12" x2="20" y2="12"/>
-        <line x1="4" y1="18" x2="20" y2="18"/>
-      </svg>
-    </button>
-    <a href="index.html" class="topbar-brand">
-      ${fleurSVG(20)}
-      <span>ELITE</span>
-      ${fleurSVG(20)}
-    </a>
-    <a href="${me ? "profile.html" : "auth.html"}" class="topbar-profile-btn" title="${me ? escapeAttr(me.name || "الملف الشخصي") : "تسجيل الدخول"}">
-      ${avatarHtml}
-    </a>
-  `;
-
-  let drawerBackdrop = document.getElementById("elite-drawer-backdrop");
-  if (!drawerBackdrop) {
-    drawerBackdrop = document.createElement("div");
-    drawerBackdrop.id = "elite-drawer-backdrop";
-    drawerBackdrop.className = "drawer-backdrop hidden";
-    document.body.appendChild(drawerBackdrop);
-  }
-
-  let drawer = document.getElementById("elite-drawer");
-  if (!drawer) {
-    drawer = document.createElement("aside");
-    drawer.id = "elite-drawer";
-    drawer.className = "side-drawer";
-    document.body.appendChild(drawer);
-  }
-
-  const isDev = role === "developer";
-  const isEmpireLeader = isDev || role === "إمبراطور" || role === "نائب الإمبراطور";
-
-  drawer.innerHTML = `
-    <div class="drawer-header">
-      <div style="display:flex;align-items:center;gap:10px;">
-        ${fleurSVG(26)}
-        <div>
-          <div style="color:#F5C842;font-weight:800;font-size:1.05rem;">ELITE EMPIRE</div>
-          <div style="color:#b8a9d6;font-size:0.78rem;">${me ? escapeHtml(me.name || me.username) + " • " + escapeHtml(role) : "زائر المملكة"}</div>
+export function showConfirm(title, message) {
+  return new Promise(resolve => {
+    const overlay = document.createElement("div");
+    overlay.style.cssText = "position:fixed;inset:0;background:rgba(5,3,12,0.85);backdrop-filter:blur(6px);z-index:99998;display:flex;align-items:center;justify-content:center;padding:16px;";
+    overlay.innerHTML = `
+      <div style="background:#120c24;border:1px solid rgba(245,197,66,0.45);border-radius:18px;padding:20px;max-width:360px;width:100%;text-align:center;box-shadow:0 0 30px rgba(168,85,247,0.35);">
+        <h3 style="color:var(--gold,#F5C542);margin:0 0 10px;font-size:17px;">${escapeHtml(title)}</h3>
+        <p style="color:#d1d5db;font-size:13.5px;line-height:1.6;margin:0 0 18px;">${escapeHtml(message)}</p>
+        <div style="display:flex;gap:10px;justify-content:center;">
+          <button id="elConfYes" style="flex:1;padding:10px;border-radius:12px;border:none;background:linear-gradient(135deg,#F5C542,#D97706);color:#090612;font-weight:800;cursor:pointer;">تأكيد</button>
+          <button id="elConfNo" style="flex:1;padding:10px;border-radius:12px;border:1px solid rgba(168,85,247,0.5);background:rgba(168,85,247,0.15);color:#fff;font-weight:700;cursor:pointer;">إلغاء</button>
         </div>
       </div>
-      <button type="button" class="topbar-icon-btn" id="elite-drawer-close">✕</button>
-    </div>
-
-    <nav class="drawer-nav">
-      <a href="index.html" class="drawer-item">${neonIcon("crown", "#F5C842", 20)}<span>الشاشة الرئيسية</span></a>
-      <a href="${me ? "profile.html" : "auth.html"}" class="drawer-item">${neonIcon("user", "#F5C842", 20)}<span>${me ? "الملف الشخصي" : "تسجيل الدخول / إنشاء حساب"}</span></a>
-      <a href="ranks.html" class="drawer-item">${neonIcon("crown", "#F5C842", 20)}<span>الرتب</span></a>
-      <a href="guilds.html" class="drawer-item">${neonIcon("shield", "#F5C842", 20)}<span>النقابات</span></a>
-      <a href="news.html" class="drawer-item">${neonIcon("news", "#F5C842", 20)}<span>الصحيفة</span></a>
-      <a href="admin.html" class="drawer-item">${neonIcon("star", "#F5C842", 20)}<span>الأدمن</span></a>
-      <a href="chats.html" class="drawer-item">${neonIcon("chat", "#F5C842", 20)}<span>المحادثات</span></a>
-      <a href="forms.html" class="drawer-item">${neonIcon("forms", "#F5C842", 20)}<span>الإستمارات</span></a>
-      <a href="rules.html" class="drawer-item">${neonIcon("rules", "#F5C842", 20)}<span>القوانين</span></a>
-      <a href="bank.html" class="drawer-item">${neonIcon("bank", "#F5C842", 20)}<span>البنك</span></a>
-      <a href="settings.html" class="drawer-item">${neonIcon("settings", "#B24BF3", 20)}<span>الإعدادات</span></a>
-      ${isEmpireLeader ? `<a href="empire-panel.html" class="drawer-item" style="border-color:rgba(245,200,66,0.45);">${neonIcon("crown", "#F5C842", 20)}<span>لوحة تحكم الإمبراطورية</span></a>` : ""}
-      ${isDev ? `<a href="dev-panel.html" class="drawer-item" style="border-color:rgba(178,75,243,0.55);">${neonIcon("settings", "#B24BF3", 20)}<span>لوحة تحكم المطور</span></a>` : ""}
-      ${isDev ? `<a href="bot-panel.html" class="drawer-item" style="border-color:rgba(178,75,243,0.55);">${neonIcon("bot", "#B24BF3", 20)}<span>لوحة تحكم البوت</span></a>` : ""}
-      <a href="elite.apk" download="ELITE-EMPIRE.apk" class="drawer-item" style="background:linear-gradient(135deg,rgba(245,200,66,0.16),rgba(178,75,243,0.16));border-color:rgba(245,200,66,0.5);">
-        ${neonIcon("download", "#F5C842", 20)}
-        <span>تثبيت التطبيق (APK)</span>
-      </a>
-      ${me ? `<button type="button" id="elite-logout-btn" class="drawer-item" style="width:100%;text-align:right;color:#ff6b8b;border-color:rgba(255,107,139,0.35);"><span>تسجيل الخروج</span></button>` : ""}
-    </nav>
-  `;
-
-  const openDrawer = () => {
-    drawer.classList.add("open");
-    drawerBackdrop.classList.remove("hidden");
-  };
-  const closeDrawer = () => {
-    drawer.classList.remove("open");
-    drawerBackdrop.classList.add("hidden");
-  };
-
-  topbar.querySelector("#elite-menu-btn").onclick = openDrawer;
-  drawer.querySelector("#elite-drawer-close").onclick = closeDrawer;
-  drawerBackdrop.onclick = closeDrawer;
-
-  const logoutBtn = drawer.querySelector("#elite-logout-btn");
-  if (logoutBtn) {
-    logoutBtn.onclick = () => {
-      setCurrentUser(null);
-      showToast("تم تسجيل الخروج بنجاح");
-      setTimeout(() => (window.location.href = "index.html"), 500);
-    };
-  }
+    `;
+    document.body.appendChild(overlay);
+    overlay.querySelector("#elConfYes").onclick = () => { overlay.remove(); resolve(true); };
+    overlay.querySelector("#elConfNo").onclick = () => { overlay.remove(); resolve(false); };
+  });
 }
 
-function buildGlassFooter() {
-  let footer = document.querySelector(".glass-footer");
-  if (!footer) {
-    footer = document.createElement("footer");
-    footer.className = "glass-footer";
-    document.body.appendChild(footer);
-  }
-  footer.innerHTML = `
-    <a href="https://wa.me/${CONFIG.devPhone}" target="_blank" rel="noopener noreferrer" class="footer-dev-link" title="التواصل المباشر مع المطور">
-      <div class="blackhole-wrap">${blackHoleSVG(42)}</div>
-      <div class="footer-complaint-text">التواصل مع المطور للشكاوى و الإقتراحات</div>
-    </a>
-    <div class="footer-copy">جميع الحقوق محفوظة ELITE EMPIRE ☑</div>
-  `;
-}
+// Persistent Topbar, Sidebar, Favicon & Audio Player
+export function initLayout(activeKey = "") {
+  try {
+    // 1. Favicon
+    let link = document.querySelector("link[rel~='icon']");
+    if (!link) {
+      link = document.createElement("link");
+      link.rel = "icon";
+      document.head.appendChild(link);
+    }
+    const svgFav = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="16" fill="#0b0716"/><path d="M32 8C27 17 25 25 28 34H36C39 25 37 17 32 8Z" fill="#F5C542"/><path d="M26 34C18 25 10 25 8 32C6 39 14 43 22 39L26 34Z" fill="#F5C542"/><path d="M38 34C46 25 54 25 56 32C58 39 50 43 42 39L38 34Z" fill="#F5C542"/><rect x="18" y="37" width="28" height="5" rx="2.5" fill="#F5C542"/><path d="M26 42L32 56L38 42H26Z" fill="#F5C542"/></svg>`;
+    link.href = "data:image/svg+xml;utf8," + encodeURIComponent(svgFav);
 
-async function initLayout(options = {}) {
-  enforceDarkModeAlways();
-  unregisterOldServiceWorkers();
-  await fetchGithubTokenFromCloud();
-  buildTopbarAndDrawer();
-  if (!options.hideFooter) {
-    buildGlassFooter();
-  }
-  hydrateInlineNeonIcons();
-  setupPersistentAudio();
-  if (getCurrentUser()) {
+    // 2. Replace any [data-neon-icon] placeholders
+    document.querySelectorAll("[data-neon-icon]").forEach(el => {
+      const iconName = el.getAttribute("data-neon-icon");
+      const sz = Number(el.getAttribute("data-size") || 26);
+      el.innerHTML = neonIcon(iconName, sz);
+    });
+
+    // 3. Inject Topbar & Sidebar if not already present
+    if (!document.getElementById("eliteTopbar")) {
+      const user = getCurrentUser();
+      const role = getEffectiveRole(user);
+      const isDev = role === "المطور";
+      const isEmp = isDev || role === "الإمبراطور" || role === "نائب الإمبراطور";
+      const rankIdx = RANK_ORDER.indexOf(role);
+      const isAdminRank = isEmp || rankIdx >= RANK_ORDER.indexOf("حامل بيرق");
+
+      const topbar = document.createElement("header");
+      topbar.id = "eliteTopbar";
+      topbar.style.cssText = "position:sticky;top:0;z-index:900;display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:rgba(10,6,22,0.92);backdrop-filter:blur(12px);border-bottom:1px solid rgba(245,197,66,0.28);";
+      topbar.innerHTML = `
+        <button id="eliteMenuBtn" aria-label="القائمة" style="width:40px;height:40px;border-radius:12px;border:1px solid rgba(245,197,66,0.4);background:rgba(168,85,247,0.16);color:#F5C542;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:20px;">☰</button>
+        <a href="index.html" style="display:flex;align-items:center;gap:8px;text-decoration:none;">
+          ${fleurSVG(26)}
+          <span style="font-weight:900;font-size:18px;letter-spacing:2px;background:linear-gradient(90deg,#FFF3B0,#F5C542,#A855F7);-webkit-background-clip:text;-webkit-text-fill-color:transparent;">ELITE</span>
+        </a>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <button id="eliteMusicBtn" title="الموسيقى" style="width:38px;height:38px;border-radius:50%;border:1px solid rgba(168,85,247,0.55);background:rgba(168,85,247,0.18);color:#F5C542;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:16px;">🎵</button>
+          <a href="${user ? "profile.html" : "auth.html"}" style="width:38px;height:38px;border-radius:50%;border:1px solid rgba(245,197,66,0.5);background:rgba(245,197,66,0.12);display:flex;align-items:center;justify-content:center;overflow:hidden;text-decoration:none;">
+            ${user && user.avatar ? `<img src="${escapeAttr(user.avatar)}" style="width:100%;height:100%;object-fit:cover;">` : neonIcon("profile", 20)}
+          </a>
+        </div>
+      `;
+      document.body.prepend(topbar);
+
+      const drawerBackdrop = document.createElement("div");
+      drawerBackdrop.id = "eliteDrawerBackdrop";
+      drawerBackdrop.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.72);backdrop-filter:blur(4px);z-index:990;display:none;";
+
+      const navItems = [
+        { key: "home", href: "index.html", icon: "home", label: "الرئيسية" },
+        { key: "ranks", href: "ranks.html", icon: "ranks", label: "الرتب" },
+        { key: "guilds", href: "guilds.html", icon: "guilds", label: "النقابات" },
+        { key: "news", href: "news.html", icon: "news", label: "الصحيفة" },
+        { key: "chats", href: "chats.html", icon: "chats", label: "المحادثات" },
+        { key: "rules", href: "rules.html", icon: "rules", label: "القوانين" },
+        { key: "bank", href: "bank.html", icon: "bank", label: "البنك" }
+      ];
+      if (user) {
+        navItems.push({ key: "forms", href: "forms.html", icon: "forms", label: "الاستمارات" });
+        if (isAdminRank) navItems.push({ key: "admin", href: "admin.html", icon: "admin", label: "الأدمن" });
+        navItems.push({ key: "profile", href: "profile.html", icon: "profile", label: "الملف الشخصي" });
+        navItems.push({ key: "settings", href: "settings.html", icon: "settings", label: "الإعدادات" });
+      }
+      if (isEmp) {
+        navItems.push({ key: "empire-panel", href: "empire-panel.html", icon: "empire", label: "لوحة تحكم الإمبراطورية" });
+        navItems.push({ key: "bot-panel", href: "bot-panel.html", icon: "bot", label: "لوحة تحكم البوت" });
+      }
+      if (isDev) {
+        navItems.push({ key: "dev-panel", href: "dev-panel.html", icon: "dev", label: "لوحة تحكم المطور" });
+      }
+
+      const drawer = document.createElement("aside");
+      drawer.id = "eliteSidebar";
+      drawer.style.cssText = "position:fixed;top:0;right:-290px;width:275px;height:100dvh;background:linear-gradient(180deg,#120b24 0%,#080510 100%);border-left:1px solid rgba(245,197,66,0.35);z-index:995;transition:right 0.22s ease;display:flex;flex-direction:column;padding:16px 12px;overflow-y:auto;";
+      drawer.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:14px;border-bottom:1px solid rgba(255,255,255,0.08);margin-bottom:12px;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            ${fleurSVG(24)}
+            <span style="font-weight:900;color:#F5C542;font-size:16px;">ELITE EMPIRE</span>
+          </div>
+          <button id="eliteCloseDrawer" style="background:none;border:none;color:#9ca3af;font-size:20px;cursor:pointer;">✕</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;flex:1;">
+          ${navItems.map(it => `
+            <a href="${it.href}" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;text-decoration:none;color:${activeKey === it.key ? "#F5C542" : "#e5e7eb"};background:${activeKey === it.key ? "rgba(245,197,66,0.14)" : "transparent"};border:1px solid ${activeKey === it.key ? "rgba(245,197,66,0.35)" : "transparent"};font-weight:700;font-size:14px;">
+              ${neonIcon(it.icon, 20)}
+              <span>${it.label}</span>
+            </a>
+          `).join("")}
+          <a id="eliteDownloadApkBtn" href="#" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;text-decoration:none;color:#F5C542;background:rgba(168,85,247,0.14);border:1px solid rgba(168,85,247,0.35);font-weight:700;font-size:14px;margin-top:6px;">
+            ${neonIcon("apk", 20)}
+            <span>تثبيت التطبيق (APK)</span>
+          </a>
+        </div>
+        <div style="padding-top:12px;border-top:1px solid rgba(255,255,255,0.08);margin-top:12px;">
+          ${user ? `
+            <button id="eliteLogoutBtn" style="width:100%;display:flex;align-items:center;justify-content:center;gap:8px;padding:10px;border-radius:12px;border:1px solid rgba(239,68,68,0.45);background:rgba(239,68,68,0.12);color:#fca5a5;font-weight:700;cursor:pointer;">
+              ${neonIcon("logout", 18)}
+              <span>تسجيل الخروج</span>
+            </button>
+          ` : `
+            <a href="auth.html" style="display:block;text-align:center;padding:10px;border-radius:12px;background:linear-gradient(135deg,#F5C542,#D97706);color:#090612;font-weight:800;text-decoration:none;">تسجيل الدخول / إنشاء حساب</a>
+          `}
+        </div>
+      `;
+      document.body.appendChild(drawerBackdrop);
+      document.body.appendChild(drawer);
+
+      const openDrawer = () => {
+        drawerBackdrop.style.display = "block";
+        drawer.style.right = "0";
+      };
+      const closeDrawer = () => {
+        drawerBackdrop.style.display = "none";
+        drawer.style.right = "-290px";
+      };
+
+      document.getElementById("eliteMenuBtn").onclick = openDrawer;
+      document.getElementById("eliteCloseDrawer").onclick = closeDrawer;
+      drawerBackdrop.onclick = closeDrawer;
+
+      const logoutBtn = document.getElementById("eliteLogoutBtn");
+      if (logoutBtn) {
+        logoutBtn.onclick = () => {
+          setCurrentUser(null);
+          location.href = "auth.html";
+        };
+      }
+
+      const apkBtn = document.getElementById("eliteDownloadApkBtn");
+      if (apkBtn) {
+        apkBtn.onclick = async e => {
+          e.preventDefault();
+          const meta = await ghGet("app_release", null);
+          if (meta && meta.url) {
+            window.open(meta.url, "_blank");
+          } else {
+            showToast("سيتم توفير رابط تحميل التطبيق قريباً من لوحة المطور");
+          }
+        };
+      }
+
+      // 4. Persistent Audio Player
+      const audio = document.createElement("audio");
+      audio.id = "eliteBgAudio";
+      audio.src = "audio.mp3";
+      audio.loop = true;
+      audio.preload = "auto";
+      document.body.appendChild(audio);
+
+      const savedPos = parseFloat(sessionStorage.getItem("elite_audio_time") || "0");
+      const wasPlaying = sessionStorage.getItem("elite_audio_playing") === "true";
+      if (!isNaN(savedPos) && savedPos > 0) {
+        audio.currentTime = savedPos;
+      }
+
+      const musicBtn = document.getElementById("eliteMusicBtn");
+      const updateMusicUI = () => {
+        if (!musicBtn) return;
+        musicBtn.style.boxShadow = !audio.paused ? "0 0 14px rgba(245,197,66,0.85)" : "none";
+        musicBtn.style.borderColor = !audio.paused ? "#F5C542" : "rgba(168,85,247,0.55)";
+      };
+
+      if (wasPlaying) {
+        audio.play().then(updateMusicUI).catch(() => {});
+      }
+
+      musicBtn.onclick = () => {
+        if (audio.paused) {
+          audio.play().then(() => {
+            sessionStorage.setItem("elite_audio_playing", "true");
+            updateMusicUI();
+          }).catch(() => showToast("اضغط مرة أخرى لتشغيل الصوت"));
+        } else {
+          audio.pause();
+          sessionStorage.setItem("elite_audio_playing", "false");
+          updateMusicUI();
+        }
+      };
+
+      window.addEventListener("beforeunload", () => {
+        sessionStorage.setItem("elite_audio_time", String(audio.currentTime || 0));
+        sessionStorage.setItem("elite_audio_playing", String(!audio.paused));
+      });
+    }
+
     startPresenceHeartbeat();
+  } catch (err) {
+    console.error("initLayout error:", err);
   }
 }
 
-export {
-  CONFIG,
-  RANK_ORDER,
-  RANK_GROUPS,
-  DEFAULT_GUILDS,
-  initLayout,
-  ghGet,
-  ghSet,
-  uploadToGitHubStorage,
-  deleteFromGitHubStorage,
-  clearEntireStorageSpace,
-  neonIcon,
-  fleurSVG,
-  blackHoleSVG,
-  renderDesignMediaHTML,
-  buildLinkPreviewHTML,
-  toFastCdnUrl,
-  formatPresenceText,
-  startPresenceHeartbeat,
-  getCurrentUser,
-  setCurrentUser,
-  getEffectiveRole,
-  compressImageFile,
-  compressVideoIfNeeded,
-  fileToBase64,
-  showToast,
-  showConfirm,
-  toggleFavorite,
-  createNotification,
-  escapeHtml,
-  escapeAttr,
-  linkifyText,
-  formatTime,
-  generateId,
-  fetchGithubTokenFromCloud,
-  saveGithubTokenToCloud,
-  deleteGithubTokenFromCloud
-};
+// Auto-run initLayout if page didn't invoke it yet
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", () => {
+    setTimeout(() => { if (!document.getElementById("eliteTopbar")) initLayout(); }, 60);
+  });
+} else {
+  setTimeout(() => { if (!document.getElementById("eliteTopbar")) initLayout(); }, 60);
+}
