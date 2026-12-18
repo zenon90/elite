@@ -1,345 +1,244 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl" data-theme="dark">
+<html lang="ar" dir="rtl">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <title>الملف الشخصي — ⚜️ ELITE ⚜️</title>
-  <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%2307050f'/%3E%3Ctext x='50' y='68' font-size='62' text-anchor='middle' fill='%23ffd54f'%3E%E2%9A%9C%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="style.css" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>الملف الشخصي - ⚜️ ELITE ⚜️</title>
+  <link rel="stylesheet" href="style.css">
   <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
 <body>
-  <main class="page-wrapper" id="mainPage">
-    <div id="loadingBox" class="loading-center">
-      <div class="infinity-spinner"></div>
+  <main class="container" style="max-width:650px;">
+    <div class="elite-card" style="padding:0;overflow:hidden;">
+      <!-- صورة الغلاف -->
+      <div style="height:170px;background:linear-gradient(135deg,#240b36,#090512);position:relative;">
+        <img id="coverImg" src="" style="width:100%;height:100%;object-fit:cover;display:none;">
+        <input type="file" id="coverInput" accept="image/*" style="display:none;">
+      </div>
+
+      <div style="padding:0 20px 20px;text-align:center;margin-top:-52px;position:relative;">
+        <img id="avatarImg" src="https://ui-avatars.com/api/?name=ELITE&background=1a0b2e&color=ffd700" 
+             style="width:104px;height:104px;border-radius:50%;border:3px solid var(--gold-primary);object-fit:cover;background:#0a0612;">
+        <input type="file" id="avatarInput" accept="image/*" style="display:none;">
+
+        <h2 id="profileName" style="color:var(--gold-primary);margin-top:8px;"></h2>
+        <div id="profileUsername" style="color:var(--purple-light);font-size:0.9rem;"></div>
+        <div id="profileRank" style="display:inline-block;margin-top:6px;padding:3px 12px;border-radius:20px;border:1px solid var(--gold-primary);color:var(--gold-primary);font-size:0.8rem;"></div>
+        <div id="profilePhone" style="color:var(--text-muted);font-size:0.85rem;margin-top:6px;display:none;"></div>
+        <p id="profileBio" style="margin-top:10px;line-height:1.6;"></p>
+
+        <!-- 3 أزرار للزوار -->
+        <div id="visitorActions" style="display:none;gap:10px;justify-content:center;margin-top:16px;flex-wrap:wrap;">
+          <button class="btn-gold" id="msgUserBtn">محادثة</button>
+          <button class="btn-danger" id="blockUserBtn">حظر / رفع الحظر</button>
+          <button class="btn-purple" id="shareProfileBtn">مشاركة</button>
+        </div>
+
+        <!-- أزرار صاحب الملف -->
+        <div id="ownerActions" style="display:none;gap:10px;justify-content:center;margin-top:16px;">
+          <button class="btn-gold" id="openEditModalBtn">تعديل الملف الشخصي</button>
+          <button class="btn-purple" id="shareOwnerBtn">مشاركة</button>
+        </div>
+      </div>
     </div>
 
-    <div id="profileContent" class="hidden">
-      <div class="card" style="text-align:center; position:relative; padding-top:26px;">
-        <div style="position:relative; width:108px; height:108px; margin:0 auto 14px;">
-          <img id="profAvatar" src="" alt="الصورة الشخصية" style="width:108px; height:108px; border-radius:50%; object-fit:cover; border:3px solid var(--gold-light); box-shadow:0 0 22px rgba(255,213,79,0.5);" />
-          <button type="button" id="btnShareQr" title="مشاركة QR" style="position:absolute; bottom:0; left:0; width:34px; height:34px; border-radius:50%; background:linear-gradient(135deg,#ffd54f,#b8860b); color:#07050f; border:2px solid #07050f; font-weight:800; cursor:pointer; display:flex; align-items:center; justify-content:center; box-shadow:0 0 12px rgba(255,213,79,0.6);">
-            QR
-          </button>
-        </div>
-
-        <h1 id="profName" style="font-size:1.45rem; font-weight:800; color:var(--gold-light); margin-bottom:4px;"></h1>
-        <div id="profUsername" style="font-size:0.9rem; color:var(--purple-light); direction:ltr; margin-bottom:6px;"></div>
-        <div id="profPresence" style="font-size:0.82rem; color:#4ade80; margin-bottom:10px;"></div>
-
-        <div style="display:flex; justify-content:center; gap:8px; flex-wrap:wrap; margin-bottom:14px;">
-          <span class="badge-gold" id="profRankBadge">عضو جديد</span>
-          <span class="badge-purple hidden" id="profGuildBadge"></span>
-        </div>
-
-        <p id="profBio" style="font-size:0.92rem; color:var(--text-main); line-height:1.65; max-width:440px; margin:0 auto 16px;"></p>
-
-        <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
-          <button type="button" class="btn-gold hidden" id="btnOpenEdit">تعديل الملف الشخصي</button>
-          <a href="#" class="btn-purple hidden" id="btnStartChat">مراسلة في الخاص</a>
-          <button type="button" class="btn-purple" id="btnCopyProfileLink">نسخ رابط الحساب</button>
-        </div>
+    <!-- بطاقة المشاركة ورمز QR الذهبي -->
+    <div id="shareCard" class="elite-card" style="display:none;text-align:center;">
+      <h3 style="color:var(--gold-primary);margin-bottom:12px;">مشاركة الملف الشخصي</h3>
+      <div id="goldenQrBox" style="display:inline-block;padding:14px;background:#090512;border:2px solid var(--gold-primary);border-radius:16px;box-shadow:var(--gold-glow);"></div>
+      <div id="shareLinkText" style="color:var(--purple-light);margin:12px 0;font-size:0.9rem;word-break:break-all;"></div>
+      <div style="display:flex;gap:10px;justify-content:center;">
+        <button class="btn-gold" id="copyShareLinkBtn">نسخ الرابط</button>
+        <button class="btn-purple" id="downloadQrBtn">تنزيل رمز QR</button>
       </div>
+    </div>
 
-      <div class="card" id="favoritesCard">
-        <h2 style="font-size:1.05rem; color:var(--gold-light); margin-bottom:10px;">المنشورات المفضلة</h2>
-        <div id="favoritesList" style="display:flex; flex-direction:column; gap:8px;"></div>
-      </div>
+    <!-- نافذة تعديل الملف الشخصي -->
+    <div id="editProfileCard" class="elite-card" style="display:none;">
+      <h3 style="color:var(--gold-primary);margin-bottom:12px;">تعديل الملف الشخصي</h3>
+      <p style="font-size:0.8rem;color:var(--purple-light);margin-bottom:10px;">اضغط على صورة الملف الشخصي أو الغلاف بالأعلى لتغييرها من المعرض.</p>
+      <input type="text" id="editName" class="elite-input" placeholder="الاسم">
+      <input type="text" id="editUsername" class="elite-input" placeholder="اسم المستخدم">
+      <textarea id="editBio" class="elite-textarea" rows="3" placeholder="الوصف"></textarea>
+      <input type="password" id="editPassword" class="elite-input" placeholder="كلمة مرور جديدة (اتركه فارغاً للإبقاء)">
+      <button class="btn-gold" style="width:100%;" id="saveProfileChangesBtn">حفظ التعديلات</button>
     </div>
   </main>
 
-  <div class="modal-backdrop hidden" id="editModal">
-    <div class="modal-box">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-        <h3 style="color:var(--gold-light); margin:0;">تعديل الملف الشخصي</h3>
-        <button type="button" class="btn-icon" id="btnCloseEdit">✕</button>
-      </div>
-
-      <div class="form-group">
-        <label class="form-label">الصورة الشخصية (من المعرض)</label>
-        <input type="file" id="editAvatarFile" accept="image/*" class="form-input" />
-      </div>
-
-      <div class="form-group">
-        <label class="form-label">الاسم المعروض (بحد أقصى 30 حرفاً)</label>
-        <input type="text" id="editName" maxlength="30" class="form-input" />
-      </div>
-
-      <div class="form-group">
-        <label class="form-label">اسم المستخدم (إنجليزي وأرقام و _ فقط)</label>
-        <input type="text" id="editUsername" maxlength="20" class="form-input" dir="ltr" />
-      </div>
-
-      <div class="form-group">
-        <label class="form-label">النبذة الشخصية (بحد أقصى 120 حرفاً)</label>
-        <textarea id="editBio" maxlength="120" rows="3" class="form-input"></textarea>
-      </div>
-
-      <button type="button" class="btn-gold" style="width:100%;" id="btnSaveProfile">حفظ التغييرات</button>
-    </div>
-  </div>
-
-  <div class="modal-backdrop hidden" id="qrModal">
-    <div class="modal-box" style="text-align:center;">
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
-        <h3 style="color:var(--gold-light); margin:0;">بطاقة QR الإمبراطورية</h3>
-        <button type="button" class="btn-icon" id="btnCloseQr">✕</button>
-      </div>
-
-      <div id="qrWrapper" style="position:relative; width:230px; height:230px; margin:0 auto 14px; padding:14px; background:#07050f; border:2px solid var(--gold-light); border-radius:18px; box-shadow:0 0 24px rgba(255,213,79,0.45); display:flex; align-items:center; justify-content:center;">
-        <div id="qrCanvasBox"></div>
-        <div style="position:absolute; width:46px; height:46px; border-radius:50%; background:#07050f; border:2px solid var(--gold-light); display:flex; align-items:center; justify-content:center; color:var(--gold-light); font-size:1.5rem; box-shadow:0 0 12px rgba(255,213,79,0.8);">⚜️</div>
-      </div>
-
-      <div id="qrLinkText" style="font-size:0.8rem; color:var(--purple-light); direction:ltr; word-break:break-all; margin-bottom:14px;"></div>
-      <button type="button" class="btn-gold" style="width:100%;" id="btnDownloadQr">تحميل صورة رمز QR</button>
-    </div>
-  </div>
-
   <script type="module">
-    import {
-      initLayout,
-      ghGet,
-      ghSet,
-      getCurrentUser,
-      setCurrentUser,
-      uploadToGitHubStorage,
-      compressImageFile,
-      formatPresenceText,
-      showToast,
-      escapeHtml
-    } from './app.js';
+    import { initLayout, db } from './app.js';
+    import { ref, get, set, update, remove } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 
     initLayout('profile');
 
-    const params = new URLSearchParams(window.location.search);
-    const queryUser = (params.get('u') || '').trim().toLowerCase();
-    const queryPhone = (params.get('phone') || '').trim();
+    const currentUser = JSON.parse(localStorage.getItem('elite_user') || 'null');
+    const params = new URLSearchParams(location.search);
+    const targetUsername = (params.get('u') || currentUser?.username || '').toLowerCase();
 
-    let usersMap = {};
-    let viewedUser = null;
-    let me = getCurrentUser();
-
-    function defaultAvatar(name) {
-      const ch = (name || 'E').trim().charAt(0).toUpperCase();
-      return `data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%23150d28'/%3E%3Ctext x='50' y='64' font-size='46' text-anchor='middle' fill='%23ffd54f' font-family='sans-serif'%3E${encodeURIComponent(ch)}%3C/text%3E%3C/svg%3E`;
+    if (!targetUsername) {
+      location.href = 'auth';
     }
+
+    const isOwner = currentUser && currentUser.username === targetUsername;
+    let profileData = null;
 
     async function loadProfile() {
-      try {
-        const res = await ghGet('data/users.json');
-        usersMap = (res && res.data && typeof res.data === 'object') ? res.data : {};
-      } catch (e) {
-        console.error(e);
-      }
-
-      if (queryPhone && usersMap[queryPhone]) {
-        viewedUser = usersMap[queryPhone];
-      } else if (queryUser) {
-        viewedUser = Object.values(usersMap).find(u => (u.username || '').toLowerCase() === queryUser) || null;
-      } else if (me) {
-        viewedUser = usersMap[me.phone] || me;
-      }
-
-      document.getElementById('loadingBox').classList.add('hidden');
-      if (!viewedUser) {
-        window.location.href = 'auth';
+      const snap = await get(ref(db, `users/${targetUsername}`));
+      if (!snap.exists()) {
+        alert('الملف الشخصي غير موجود!');
         return;
       }
+      profileData = snap.val();
 
-      document.getElementById('profileContent').classList.remove('hidden');
-      renderProfile();
-    }
-
-    function renderProfile() {
-      me = getCurrentUser();
-      const isOwner = me && viewedUser && me.phone === viewedUser.phone;
-
-      document.getElementById('profAvatar').src = viewedUser.avatar || defaultAvatar(viewedUser.name);
-      document.getElementById('profName').textContent = viewedUser.name || 'عضو إيليت';
-      document.getElementById('profUsername').textContent = `@${viewedUser.username || 'elite_member'}`;
-      document.getElementById('profPresence').textContent = formatPresenceText(viewedUser.lastSeen);
-      document.getElementById('profRankBadge').textContent = viewedUser.rank || 'عضو جديد';
-
-      const guildBadge = document.getElementById('profGuildBadge');
-      if (viewedUser.guild) {
-        guildBadge.textContent = `نقابة ${viewedUser.guild}`;
-        guildBadge.classList.remove('hidden');
-      } else {
-        guildBadge.classList.add('hidden');
+      document.getElementById('profileName').textContent = profileData.name;
+      document.getElementById('profileUsername').textContent = `@${profileData.username}`;
+      document.getElementById('profileRank').textContent = profileData.rank || 'عضو';
+      document.getElementById('profileBio').textContent = profileData.bio || '';
+      if (profileData.avatar) document.getElementById('avatarImg').src = profileData.avatar;
+      if (profileData.cover) {
+        const cImg = document.getElementById('coverImg');
+        cImg.src = profileData.cover;
+        cImg.style.display = 'block';
       }
 
-      document.getElementById('profBio').textContent = viewedUser.bio || 'عضو في مملكة إيليت الإمبراطورية ⚜️';
+      if (profileData.privacy?.phonePublic || isOwner) {
+        const ph = document.getElementById('profilePhone');
+        ph.style.display = 'block';
+        ph.textContent = `رقم الهاتف: +${profileData.phone}`;
+      }
 
       if (isOwner) {
-        document.getElementById('btnOpenEdit').classList.remove('hidden');
-        document.getElementById('btnStartChat').classList.add('hidden');
+        document.getElementById('ownerActions').style.display = 'flex';
+        document.getElementById('avatarImg').style.cursor = 'pointer';
+        document.getElementById('coverImg').parentElement.style.cursor = 'pointer';
+
+        document.getElementById('avatarImg').onclick = () => document.getElementById('avatarInput').click();
+        document.getElementById('coverImg').parentElement.onclick = () => document.getElementById('coverInput').click();
       } else {
-        document.getElementById('btnOpenEdit').classList.add('hidden');
-        if (me) {
-          const chatBtn = document.getElementById('btnStartChat');
-          chatBtn.href = `chats?to=${encodeURIComponent(viewedUser.phone)}`;
-          chatBtn.classList.remove('hidden');
-        }
+        document.getElementById('visitorActions').style.display = 'flex';
       }
 
-      const favList = document.getElementById('favoritesList');
-      const favs = Array.isArray(viewedUser.favorites) ? viewedUser.favorites : [];
-      if (!favs.length) {
-        favList.innerHTML = `<div style="color:var(--text-muted); font-size:0.86rem;">لا توجد منشورات مفضلة حالياً.</div>`;
-      } else {
-        favList.innerHTML = favs.map(f => `
-          <a href="${escapeHtml(f.link || 'news')}" style="display:block; padding:10px 12px; border-radius:12px; background:rgba(15,10,28,0.8); border:1px solid rgba(157,78,221,0.35); color:var(--text-main); text-decoration:none;">
-            <div style="font-weight:700; color:var(--gold-light); font-size:0.9rem;">${escapeHtml(f.title || 'منشور محفوظ')}</div>
-            <div style="font-size:0.8rem; color:var(--text-muted); margin-top:3px;">${escapeHtml((f.snippet || '').slice(0, 90))}</div>
-          </a>
-        `).join('');
-      }
+      const shareUrl = `https://zenon90.github.io/chat-me/${profileData.username}`;
+      document.getElementById('shareLinkText').textContent = shareUrl;
+      new QRCode(document.getElementById('goldenQrBox'), {
+        text: shareUrl,
+        width: 170,
+        height: 170,
+        colorDark: "#ffd700",
+        colorLight: "#090512"
+      });
     }
 
-    function getShareUrl() {
-      const uname = viewedUser.username || viewedUser.phone;
-      return `https://zenon90.github.io/elite/profile?u=${encodeURIComponent(uname)}`;
-    }
+    loadProfile();
 
-    document.getElementById('btnCopyProfileLink').addEventListener('click', async () => {
-      try {
-        await navigator.clipboard.writeText(getShareUrl());
-        showToast('تم نسخ رابط الملف الشخصي بنجاح', 'success');
-      } catch {
-        showToast(getShareUrl(), 'info');
-      }
-    });
+    // تغيير الصور من المعرض
+    document.getElementById('avatarInput').onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async () => {
+        document.getElementById('avatarImg').src = reader.result;
+        await update(ref(db, `users/${currentUser.username}`), { avatar: reader.result });
+        currentUser.avatar = reader.result;
+        localStorage.setItem('elite_user', JSON.stringify(currentUser));
+      };
+      reader.readAsDataURL(file);
+    };
 
-    document.getElementById('btnShareQr').addEventListener('click', () => {
-      const url = getShareUrl();
-      document.getElementById('qrLinkText').textContent = url;
-      const box = document.getElementById('qrCanvasBox');
-      box.innerHTML = '';
-      if (window.QRCode) {
-        new window.QRCode(box, {
-          text: url,
-          width: 196,
-          height: 196,
-          colorDark: '#ffd54f',
-          colorLight: '#07050f',
-          correctLevel: window.QRCode.CorrectLevel.H
-        });
-      }
-      document.getElementById('qrModal').classList.remove('hidden');
-    });
+    document.getElementById('coverInput').onchange = (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const cImg = document.getElementById('coverImg');
+        cImg.src = reader.result;
+        cImg.style.display = 'block';
+        await update(ref(db, `users/${currentUser.username}`), { cover: reader.result });
+      };
+      reader.readAsDataURL(file);
+    };
 
-    document.getElementById('btnCloseQr').addEventListener('click', () => {
-      document.getElementById('qrModal').classList.add('hidden');
-    });
+    document.getElementById('openEditModalBtn').onclick = () => {
+      const card = document.getElementById('editProfileCard');
+      card.style.display = card.style.display === 'none' ? 'block' : 'none';
+      document.getElementById('editName').value = profileData.name;
+      document.getElementById('editUsername').value = profileData.username;
+      document.getElementById('editBio').value = profileData.bio || '';
+    };
 
-    document.getElementById('btnDownloadQr').addEventListener('click', () => {
-      const qrCanvas = document.querySelector('#qrCanvasBox canvas');
-      if (!qrCanvas) {
-        showToast('تعذر تجهيز صورة QR', 'error');
-        return;
-      }
-      const out = document.createElement('canvas');
-      out.width = 260;
-      out.height = 260;
-      const ctx = out.getContext('2d');
-      ctx.fillStyle = '#07050f';
-      ctx.fillRect(0, 0, 260, 260);
-      ctx.strokeStyle = '#ffd54f';
-      ctx.lineWidth = 6;
-      ctx.strokeRect(6, 6, 248, 248);
-      ctx.drawImage(qrCanvas, 32, 32, 196, 196);
-
-      ctx.fillStyle = '#07050f';
-      ctx.beginPath();
-      ctx.arc(130, 130, 24, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = '#ffd54f';
-      ctx.lineWidth = 3;
-      ctx.stroke();
-
-      ctx.fillStyle = '#ffd54f';
-      ctx.font = 'bold 24px serif';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText('⚜', 130, 132);
-
-      const a = document.createElement('a');
-      a.href = out.toDataURL('image/png');
-      a.download = `ELITE-QR-${viewedUser.username || 'member'}.png`;
-      a.click();
-    });
-
-    document.getElementById('btnOpenEdit').addEventListener('click', () => {
-      document.getElementById('editName').value = viewedUser.name || '';
-      document.getElementById('editUsername').value = viewedUser.username || '';
-      document.getElementById('editBio').value = viewedUser.bio || '';
-      document.getElementById('editModal').classList.remove('hidden');
-    });
-
-    document.getElementById('btnCloseEdit').addEventListener('click', () => {
-      document.getElementById('editModal').classList.add('hidden');
-    });
-
-    document.getElementById('btnSaveProfile').addEventListener('click', async () => {
-      if (!me) return;
+    document.getElementById('saveProfileChangesBtn').onclick = async () => {
       const newName = document.getElementById('editName').value.trim();
       const newUsername = document.getElementById('editUsername').value.trim().toLowerCase();
       const newBio = document.getElementById('editBio').value.trim();
-      const fileInput = document.getElementById('editAvatarFile');
+      const newPass = document.getElementById('editPassword').value;
 
-      if (!newName || newName.length > 30) {
-        showToast('الاسم مطلوب ويجب ألا يتجاوز 30 حرفاً', 'error');
-        return;
-      }
-      if (!/^[a-z0-9_]{3,20}$/.test(newUsername)) {
-        showToast('اسم المستخدم يجب أن يكون 3-20 حرفاً إنجليزياً أو أرقاماً أو _ فقط', 'error');
+      if (!newName || !/^[a-z0-9_]+$/.test(newUsername)) {
+        alert('يرجى إدخال بيانات صحيحة.');
         return;
       }
 
-      const freshRes = await ghGet('data/users.json');
-      if (freshRes && freshRes.data) usersMap = freshRes.data;
-
-      const taken = Object.values(usersMap).some(u => u.phone !== me.phone && (u.username || '').toLowerCase() === newUsername);
-      if (taken) {
-        showToast('اسم المستخدم مستخدم بالفعل من قبل عضو آخر', 'error');
-        return;
-      }
-
-      let avatarUrl = viewedUser.avatar || '';
-      if (fileInput.files && fileInput.files[0]) {
-        showToast('جاري رفع الصورة الشخصية...', 'info');
-        const compressed = await compressImageFile(fileInput.files[0], 512, 0.85);
-        const up = await uploadToGitHubStorage(compressed, `avatars/${me.phone}_${Date.now()}.jpg`);
-        if (up.ok && up.url) {
-          avatarUrl = up.url;
+      if (newUsername !== currentUser.username) {
+        const checkSnap = await get(ref(db, `users/${newUsername}`));
+        if (checkSnap.exists()) {
+          alert('اسم المستخدم مأخوذ لحساب آخر! اختر اسماً مختلفاً.');
+          return;
         }
+        const updatedUser = { ...profileData, name: newName, username: newUsername, bio: newBio };
+        if (newPass.length >= 4) updatedUser.password = newPass;
+
+        await set(ref(db, `users/${newUsername}`), updatedUser);
+        await remove(ref(db, `users/${currentUser.username}`));
+        localStorage.setItem('elite_user', JSON.stringify(updatedUser));
+        alert('تم تحديث البيانات واسم المستخدم!');
+        location.href = `profile?u=${newUsername}`;
+      } else {
+        const updates = { name: newName, bio: newBio };
+        if (newPass.length >= 4) updates.password = newPass;
+        await update(ref(db, `users/${currentUser.username}`), updates);
+        localStorage.setItem('elite_user', JSON.stringify({ ...currentUser, ...updates }));
+        alert('تم حفظ التعديلات!');
+        location.reload();
       }
+    };
 
-      const updatedUser = {
-        ...(usersMap[me.phone] || viewedUser),
-        name: newName,
-        username: newUsername,
-        bio: newBio,
-        avatar: avatarUrl
-      };
+    document.getElementById('msgUserBtn').onclick = () => {
+      location.href = `chats?to=${targetUsername}`;
+    };
 
-      usersMap[me.phone] = updatedUser;
-      const saved = await ghSet('data/users.json', usersMap, `Update profile ${me.phone}`);
-      if (!saved.ok) {
-        showToast(`تعذر حفظ التعديلات: ${saved.error || ''}`, 'error');
-        return;
+    document.getElementById('blockUserBtn').onclick = async () => {
+      if (!currentUser) return alert('سجّل الدخول أولاً.');
+      const blockRef = ref(db, `blocks/${currentUser.username}/${targetUsername}`);
+      const snap = await get(blockRef);
+      if (snap.exists()) {
+        await remove(blockRef);
+        alert('تم رفع الحظر عن المستخدم.');
+      } else {
+        await set(blockRef, true);
+        alert('تم حظر المستخدم.');
       }
+    };
 
-      viewedUser = updatedUser;
-      setCurrentUser(updatedUser);
-      document.getElementById('editModal').classList.add('hidden');
-      showToast('تم تحديث الملف الشخصي بنجاح', 'success');
-      renderProfile();
-    });
+    const toggleShare = () => {
+      const sc = document.getElementById('shareCard');
+      sc.style.display = sc.style.display === 'none' ? 'block' : 'none';
+    };
+    document.getElementById('shareProfileBtn').onclick = toggleShare;
+    document.getElementById('shareOwnerBtn').onclick = toggleShare;
 
-    loadProfile();
+    document.getElementById('copyShareLinkBtn').onclick = () => {
+      navigator.clipboard.writeText(document.getElementById('shareLinkText').textContent);
+      alert('تم نسخ رابط الملف الشخصي!');
+    };
+
+    document.getElementById('downloadQrBtn').onclick = () => {
+      const canvas = document.querySelector('#goldenQrBox canvas');
+      if (canvas) {
+        const link = document.createElement('a');
+        link.download = `ELITE-QR-${targetUsername}.png`;
+        link.href = canvas.toDataURL();
+        link.click();
+      }
+    };
   </script>
 </body>
 </html>
