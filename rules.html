@@ -1,84 +1,42 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl" data-theme="dark">
+<html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>القوانين | ELITE EMPIRE</title>
-  <link rel="manifest" href="manifest.json">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>القوانين - ⚜️ ELITE ⚜️</title>
   <link rel="stylesheet" href="style.css">
 </head>
-<body class="dark-always">
-  <main class="page-wrapper" id="mainContent">
-    <div class="loading-box">
-      <div class="infinity-spinner">∞</div>
-      <div class="loading-text">جاري تحميل قوانين الإمبراطورية...</div>
+<body>
+  <main class="container">
+    <div class="card card-gold">
+      <div class="section-heading" style="margin-bottom:0;justify-content:center;">
+        <svg class="neon-icon neon-icon-gold" viewBox="0 0 24 24"><path d="M12 3v18M5 7h14M5 7l-2 5h4l-2-5zm14 0l-2 5h4l-2-5z"/></svg>
+        <span>قوانين مملكة إيليت</span>
+      </div>
     </div>
+
+    <div id="rulesList"></div>
   </main>
 
   <script type="module">
-    import {
-      initLayout, ghGet, ghSet, neonIcon,
-      getCurrentUser, getEffectiveRole, showToast, showConfirm,
-      escapeHtml, linkifyText
-    } from './app.js';
+    import { initLayout, readGithubJson } from "./app.js";
 
-    initLayout('rules');
-
-    let rules = [];
-    let canManage = false;
-
-    async function loadRules() {
-      const user = await getCurrentUser();
-      const role = await getEffectiveRole(user);
-      canManage = !!(role && (role.isDev || role.isEmperor || role.isVice));
-
-      rules = (await ghGet('data/rules.json')) || [];
-      renderRules();
-    }
-
-    function renderRules() {
-      const container = document.getElementById('mainContent');
-      const listHTML = rules.length === 0 ? `
-        <div class="card" style="text-align:center;">
-          <p class="muted-text">لم يتم إضافة قوانين للإمبراطورية بعد.</p>
-        </div>
-      ` : rules.map(rule => `
-        <div class="card">
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px;">
-            <div style="display:flex; align-items:center; gap:10px;">
-              <div class="neon-icon-wrap">${neonIcon('book')}</div>
-              <h3 class="card-title" style="color:var(--gold);">${escapeHtml(rule.title)}</h3>
-            </div>
-            ${canManage ? `<button type="button" class="btn-danger-sm" data-del-rule="${rule.id}">حذف</button>` : ''}
+    const ctx = await initLayout("rules");
+    if (ctx) {
+      const rules = await readGithubJson("rules.json", []);
+      const list = document.getElementById("rulesList");
+      if (rules.length === 0) {
+        list.innerHTML = `<div class="card" style="text-align:center;color:var(--text-muted);">لم يتم نشر قوانين بعد.</div>`;
+      }
+      rules.forEach(r => {
+        list.insertAdjacentHTML("beforeend", `
+          <div class="card">
+            <h3 style="color:var(--gold-bright);margin-bottom:8px;">${r.title}</h3>
+            <p style="white-space:pre-wrap;line-height:1.7;color:var(--text-light);">${r.body}</p>
           </div>
-          <div style="margin-top:12px; line-height:1.9; white-space:pre-line;">
-            ${linkifyText(rule.content || '')}
-          </div>
-        </div>
-      `).join('');
-
-      container.innerHTML = `
-        <div class="card hero-card" style="text-align:center;">
-          <div class="neon-icon-wrap" style="margin:0 auto 10px;">${neonIcon('book')}</div>
-          <h1 class="section-title">قوانين مملكة إيليت</h1>
-          <p class="muted-text">الدستور والأنظمة الملزمة لجميع الأعضاء والرتب</p>
-        </div>
-        ${listHTML}
-      `;
-
-      document.querySelectorAll('[data-del-rule]').forEach(btn => {
-        btn.addEventListener('click', async () => {
-          const ok = await showConfirm('هل أنت متأكد من حذف هذا القانون نهائياً؟');
-          if (!ok) return;
-          rules = rules.filter(r => r.id !== btn.dataset.delRule);
-          await ghSet('data/rules.json', rules, 'Delete rule');
-          showToast('تم حذف القانون بنجاح');
-          renderRules();
-        });
+        `);
       });
     }
-
-    loadRules();
   </script>
 </body>
 </html>

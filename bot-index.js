@@ -1,560 +1,218 @@
-import makeWASocket, {
-  useMultiFileAuthState,
-  DisconnectReason,
-  fetchLatestBaileysVersion,
-  makeCacheableSignalKeyStore
-} from '@whiskeysockets/baileys';
-import pino from 'pino';
-import cron from 'node-cron';
-import fs from 'fs';
-import path from 'path';
+const { default: makeWASocket, useMultiFileAuthState, fetchLatestBaileysVersion, DisconnectReason } = require("@whiskeysockets/baileys");
+const pino = require("pino");
+const cron = require("node-cron");
+const { createCanvas } = require("canvas");
+const admin = require("firebase-admin");
 
-const STORAGE_OWNER = 'zenon90';
-const STORAGE_REPO = 'elite.storage';
-const STORAGE_BRANCH = 'main';
-const FIREBASE_DB_URL = 'https://elite-20b16-default-rtdb.firebaseio.com';
-const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || '9068631897:AAFRSKxOZZS29lquSD9ACfzqaG4ZXNklIcc';
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY || '';
+admin.initializeApp({
+  databaseURL: "https://elite-20b16-default-rtdb.firebaseio.com/"
+});
+const db = admin.database();
 
-let cachedGithubToken = process.env.GITHUB_TOKEN || '';
-let sock = null;
-let isConnecting = false;
-let currentPairingPhone = null;
-let dailyCounts = {};
-let lastCountDate = '';
-let telegramOffset = 0;
+const GITHUB_REPO = "zenon90/elite.storage";
 
-const logger = pino({ level: 'silent' });
-
-function getCairoNow() {
-  const now = new Date();
-  const cairoStr = now.toLocaleString('en-US', { timeZone: 'Africa/Cairo' });
-  return new Date(cairoStr);
+async function getGithubList(filePath) {
+  try {
+    const tokenSnap = await db.ref("config/githubToken").once("value");
+    const token = tokenSnap.val();
+    const headers = { "Accept": "application/vnd.github.v3+json" };
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+    const res = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/contents/${filePath}?t=${Date.now()}`, { headers });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return JSON.parse(Buffer.from(data.content, "base64").toString("utf8"));
+  } catch {
+    return [];
+  }
 }
 
 function getCairoDateKey() {
-  const d = getCairoNow();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
+  const cairoNow = new Date(new Date().toLocaleString("en-US", { timeZone: "Africa/Cairo" }));
+  return `${cairoNow.getFullYear()}-${String(cairoNow.getMonth() + 1).padStart(2, "0")}-${String(cairoNow.getDate()).padStart(2, "0")}`;
 }
 
-function normalizePhone(raw) {
-  return String(raw || '').replace(/\D/g, '');
+function generateActivityTableImage(groupName, rows, totalCount) {
+  const rowHeight = 46;
+  const headerHeight = 120;
+  const width = 720;
+  const height = headerHeight + Math.max(rows.length, 1) * rowHeight + 60;
+
+  const canvas = createCanvas(width, height);
+  const ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "#080610";
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.strokeStyle = "#ffd700";
+  ctx.lineWidth = 4;
+  ctx.strokeRect(10, 10, width - 20, height - 20);
+
+  ctx.fillStyle = "#ffd700";
+  ctx.font = "bold 28px Arial";
+  ctx.textAlign = "center";
+  ctx.fillText(`⚜️ ELITE EMPIRE - ${groupName} ⚜️`, width / 2, 55);
+
+  ctx.fillStyle = "#1f0d38";
+  ctx.fillRect(25, 80, width - 50, 42);
+  ctx.fillStyle = "#e08aff";
+  ctx.font = "bold 20px Arial";
+  ctx.fillText("رقم الهاتف", width * 0.3, 108);
+  ctx.fillText("عدد التفاعل", width * 0.75, 108);
+
+  rows.forEach((item, idx) => {
+    const y = headerHeight + idx * rowHeight;
+    ctx.fillStyle = idx % 2 === 0 ? "#120c1f" : "#0c0814";
+    ctx.fillRect(25, y, width - 50, rowHeight);
+    ctx.strokeStyle = "rgba(212, 175, 55, 0.25)";
+    ctx.strokeRect(25, y, width - 50, rowHeight);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "18px Arial";
+    ctx.fillText(item.phone, width * 0.3, y + 30);
+    ctx.fillStyle = "#ffd700";
+    ctx.font = "bold 19px Arial";
+    ctx.fillText(String(item.count), width * 0.75, y + 30);
+  });
+
+  ctx.fillStyle = "#d4af37";
+  ctx.font = "bold 18px Arial";
+  ctx.fillText(`المجموع الكلي للتفاعل: ${totalCount}`, width / 2, height - 22);
+
+  return canvas.toBuffer("image/png");
 }
 
-async function resolveGithubToken() {
-  if (process.env.GITHUB_TOKEN && process.env.GITHUB_TOKEN.trim()) {
-    cachedGithubToken = process.env.GITHUB_TOKEN.trim();
-    return cachedGithubToken;
-  }
-  try {
-    const res = await fetch(`${FIREBASE_DB_URL}/config/githubToken.json`);
-    if (res.ok) {
-      const val = await res.json();
-      if (val && typeof val === 'string' && val.trim()) {
-        cachedGithubToken = val.trim();
-        return cachedGithubToken;
-      }
-    }
-  } catch (e) {}
-  return cachedGithubToken;
-}
+async function startBot() {
+  const { state, saveCreds } = await useMultiFileAuthState("./auth_session");
+  const { version } = await fetchLatestBaileysVersion();
 
-async function ghGet(filePath, fallback = null) {
-  const token = await resolveGithubToken();
-  const url = `https://api.github.com/repos/${STORAGE_OWNER}/${STORAGE_REPO}/contents/${filePath}?ref=${STORAGE_BRANCH}`;
-  const headers = {
-    'Accept': 'application/vnd.github+json',
-    'User-Agent': 'ELITE-Empire-Bot'
-  };
-  if (token) headers['Authorization'] = `Bearer ${token}`;
+  const sock = makeWASocket({
+    version,
+    logger: pino({ level: "silent" }),
+    auth: state,
+    printQRInTerminal: false
+  });
 
-  try {
-    const res = await fetch(url, { headers });
-    if (!res.ok) return fallback;
-    const data = await res.json();
-    if (!data || !data.content) return fallback;
-    const decoded = Buffer.from(data.content, 'base64').toString('utf8');
-    return JSON.parse(decoded);
-  } catch (e) {
-    return fallback;
-  }
-}
+  sock.ev.on("creds.update", saveCreds);
 
-async function ghSet(filePath, jsonData, message = 'Update from ELITE Bot') {
-  const token = await resolveGithubToken();
-  if (!token) {
-    console.error('[ELITE Storage] Missing GITHUB_TOKEN for', filePath);
-    return false;
-  }
-
-  const url = `https://api.github.com/repos/${STORAGE_OWNER}/${STORAGE_REPO}/contents/${filePath}`;
-  const headers = {
-    'Accept': 'application/vnd.github+json',
-    'Authorization': `Bearer ${token}`,
-    'Content-Type': 'application/json',
-    'User-Agent': 'ELITE-Empire-Bot'
-  };
-
-  for (let attempt = 0; attempt < 3; attempt++) {
-    try {
-      let sha = undefined;
-      const getRes = await fetch(`${url}?ref=${STORAGE_BRANCH}`, { headers });
-      if (getRes.ok) {
-        const existing = await getRes.json();
-        sha = existing.sha;
-      }
-
-      const contentBase64 = Buffer.from(JSON.stringify(jsonData, null, 2), 'utf8').toString('base64');
-      const body = {
-        message,
-        content: contentBase64,
-        branch: STORAGE_BRANCH
-      };
-      if (sha) body.sha = sha;
-
-      const putRes = await fetch(url, {
-        method: 'PUT',
-        headers,
-        body: JSON.stringify(body)
-      });
-
-      if (putRes.ok) return true;
-      if (putRes.status === 409) {
-        await new Promise(r => setTimeout(r, 600));
-        continue;
-      }
-      const errTxt = await putRes.text();
-      console.error(`[ELITE Storage] Write failed (${putRes.status}):`, errTxt);
-      return false;
-    } catch (e) {
-      await new Promise(r => setTimeout(r, 600));
-    }
-  }
-  return false;
-}
-
-async function updateBotStatus(patch) {
-  const current = (await ghGet('data/bot_config.json', {})) || {};
-  const next = {
-    ...current,
-    ...patch,
-    updatedAt: Date.now()
-  };
-  await ghSet('data/bot_config.json', next, 'Update bot status');
-  return next;
-}
-
-function isPerpetualNumber(phone) {
-  const clean = normalizePhone(phone);
-  if (!clean) return false;
-  // Detect virtual/temporary VoIP ranges (+1, +44 virtual, +371, +994, +7 virtual, etc.)
-  const suspiciousPrefixes = ['1', '447', '371', '370', '372', '994', '380', '48', '31', '46', '358', '84', '62', '63', '234', '254'];
-  // Standard Arab country codes allowed unless explicitly added to perpetual blacklist
-  const arabPrefixes = ['20', '966', '971', '965', '974', '973', '968', '962', '961', '963', '964', '970', '212', '213', '216', '218', '249', '967'];
-  if (arabPrefixes.some(p => clean.startsWith(p))) return false;
-  return suspiciousPrefixes.some(p => clean.startsWith(p));
-}
-
-function extractInviteCode(link) {
-  if (!link) return null;
-  const match = String(link).match(/chat\.whatsapp\.com\/([A-Za-z0-9]+)/);
-  return match ? match[1] : null;
-}
-
-async function resolveGroupJid(inviteLinkOrJid) {
-  if (!sock || !inviteLinkOrJid) return null;
-  const str = String(inviteLinkOrJid).trim();
-  if (str.endsWith('@g.us')) return str;
-  const code = extractInviteCode(str);
-  if (!code) return null;
-  try {
-    const info = await sock.groupGetInviteInfo(code);
-    if (info && info.id) {
+  db.ref("bot/pairRequest").on("value", async (snap) => {
+    const req = snap.val();
+    if (req && req.phone && !sock.authState.creds.registered) {
       try {
-        await sock.groupAcceptInvite(code);
-      } catch (e) {}
-      return info.id;
+        const cleanPhone = req.phone.replace(/[^0-9]/g, "");
+        const code = await sock.requestPairingCode(cleanPhone);
+        await db.ref("bot/pairCode").set(code);
+        await db.ref("bot/pairRequest").remove();
+      } catch (err) {
+        await db.ref("bot/pairError").set(err.message);
+      }
     }
-  } catch (e) {
+  });
+
+  sock.ev.on("connection.update", async (update) => {
+    const { connection, lastDisconnect } = update;
+    if (connection === "open") {
+      await db.ref("bot/status").set("connected");
+    } else if (connection === "close") {
+      await db.ref("bot/status").set("disconnected");
+      const shouldReconnect = lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut;
+      if (shouldReconnect) startBot();
+    }
+  });
+
+  db.ref("bot/otpQueue").on("child_added", async (snap) => {
+    const item = snap.val();
+    if (!item || !item.phone || !item.code) return;
     try {
-      const joined = await sock.groupAcceptInvite(code);
-      return joined;
-    } catch (err) {}
-  }
-  return null;
-}
-
-async function generateTallyTableImage(guildName, rows, totalCount) {
-  // Build clean dark & gold royalty table via QuickChart / SVG fallback URL
-  const sorted = [...rows].sort((a, b) => b.count - a.count).slice(0, 25);
-  const lines = sorted.map((r, idx) => `${idx + 1}. ${r.name} : ${r.count}`);
-  const titleText = `⚜️ حسبة ${guildName} | المجموع: ${totalCount} ⚜️`;
-
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="${180 + sorted.length * 42}">
-    <defs>
-      <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stop-color="#07050d"/>
-        <stop offset="100%" stop-color="#140c24"/>
-      </linearGradient>
-      <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0%" stop-color="#bf953f"/>
-        <stop offset="50%" stop-color="#fcf6ba"/>
-        <stop offset="100%" stop-color="#aa771c"/>
-      </linearGradient>
-    </defs>
-    <rect width="100%" height="100%" rx="24" fill="url(#bg)" stroke="#d4af37" stroke-width="4"/>
-    <text x="400" y="65" fill="url(#gold)" font-family="Arial, sans-serif" font-size="30" font-weight="bold" text-anchor="middle">${titleText}</text>
-    <line x1="50" y1="90" x2="750" y2="90" stroke="#9d4edd" stroke-width="2"/>
-    ${sorted.map((r, i) => {
-      const y = 135 + i * 42;
-      return `<rect x="45" y="${y - 28}" width="710" height="34" rx="8" fill="#1a122b" stroke="#3c1e5c" stroke-width="1"/>
-        <text x="730" y="${y - 5}" fill="#f5d061" font-family="Arial, sans-serif" font-size="20" font-weight="bold" text-anchor="end">#${i + 1}  ${String(r.name).replace(/[<>&]/g, '')}</text>
-        <text x="70" y="${y - 5}" fill="#c77dff" font-family="Arial, sans-serif" font-size="20" font-weight="bold" text-anchor="start">${r.count} رسالة</text>`;
-    }).join('')}
-  </svg>`;
-
-  return Buffer.from(svg, 'utf8');
-}
-
-async function publishDailyTallies() {
-  if (!sock) return;
-  console.log('[ELITE Cron] Running 11:30 Cairo daily tally broadcast...');
-  const cfg = (await ghGet('data/bot_config.json', {})) || {};
-  const mainGroups = Array.isArray(cfg.mainGroups) ? cfg.mainGroups : [];
-  const tallyGroupLink = cfg.tallyGroupLink || '';
-  const hiddenMentionMsg = cfg.hiddenMentionMessage || '';
-
-  if (!tallyGroupLink || mainGroups.length === 0) return;
-
-  const targetJid = await resolveGroupJid(tallyGroupLink);
-  if (!targetJid) return;
-
-  // Send hidden group mention message first if configured
-  if (hiddenMentionMsg && hiddenMentionMsg.trim()) {
-    try {
-      const meta = await sock.groupMetadata(targetJid);
-      const mentions = (meta.participants || []).map(p => p.id);
-      await sock.sendMessage(targetJid, {
-        text: hiddenMentionMsg.trim(),
-        mentions
+      const jid = `${item.phone.replace(/[^0-9]/g, "")}@s.whatsapp.net`;
+      await sock.sendMessage(jid, {
+        text: `⚜️ *ELITE EMPIRE* ⚜️\n\nرمز التحقق الخاص بك هو: *${item.code}*\nلا تشارك هذا الرمز مع أي شخص.`
       });
+      await snap.ref.remove();
     } catch (e) {
-      await sock.sendMessage(targetJid, { text: hiddenMentionMsg.trim() });
+      console.error("OTP Send Error:", e);
     }
-  }
+  });
 
-  for (const grp of mainGroups) {
-    try {
-      const gJid = await resolveGroupJid(grp.link || grp.jid);
-      const groupStats = (gJid && dailyCounts[gJid]) ? dailyCounts[gJid] : {};
-      const rows = Object.values(groupStats);
-      const total = rows.reduce((acc, item) => acc + (item.count || 0), 0);
-      const template = grp.message || `تفاعل نقابة ${grp.name || 'ELITE'} اليوم: {number} رسالة ⚜️`;
-      const caption = template.replace(/\{number\}/g, String(total));
-
-      const imgBuffer = await generateTallyTableImage(grp.name || 'ELITE', rows, total);
-      // Send via QuickChart rasterizer URL so WhatsApp renders crisp PNG image on all phones
-      const chartConfig = {
-        type: 'bar',
-        data: {
-          labels: rows.slice(0, 15).map(r => r.name.slice(0, 14)),
-          datasets: [{
-            label: `${grp.name || 'ELITE'} (${total})`,
-            data: rows.slice(0, 15).map(r => r.count),
-            backgroundColor: '#d4af37'
-          }]
-        },
-        options: {
-          plugins: {
-            title: { display: true, text: `ELITE EMPIRE - ${grp.name || ''} (${total})`, color: '#f5d061' }
-          }
-        }
-      };
-      const imageUrl = `https://quickchart.io/chart?backgroundColor=%23090612&width=800&height=450&c=${encodeURIComponent(JSON.stringify(chartConfig))}`;
-
-      await sock.sendMessage(targetJid, {
-        image: { url: imageUrl },
-        caption
-      });
-    } catch (e) {
-      console.error('[ELITE Cron] Group tally failed:', e.message);
-    }
-  }
-
-  // Reset daily counts after 11:30 publication
-  dailyCounts = {};
-}
-
-async function processOtpQueue() {
-  if (!sock) return;
-  const queue = (await ghGet('data/otp_queue.json', [])) || [];
-  if (!Array.isArray(queue) || queue.length === 0) return;
-
-  const remaining = [];
-  let changed = false;
-
-  for (const item of queue) {
-    if (item.sent) continue;
-    const phone = normalizePhone(item.phone);
-    if (!phone) continue;
-
-    if (item.channel === 'whatsapp' || !item.channel) {
-      try {
-        const jid = `${phone}@s.whatsapp.net`;
-        const text = `⚜️ *مملكة إيليت | ELITE EMPIRE* ⚜️\n\nرمز التحقق الخاص بك هو: *${item.code}*\nصالح لمدة 10 دقائق. لا تشاركه مع أحد.`;
-        await sock.sendMessage(jid, { text });
-        changed = true;
-        console.log(`[ELITE OTP] Sent WhatsApp code to ${phone}`);
-      } catch (e) {
-        remaining.push(item);
-      }
-    } else {
-      remaining.push(item);
-    }
-  }
-
-  if (changed) {
-    await ghSet('data/otp_queue.json', remaining, 'Process WhatsApp OTP queue');
-  }
-}
-
-async function pollTelegramBot() {
-  if (!TELEGRAM_BOT_TOKEN) return;
-  try {
-    const res = await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getUpdates?offset=${telegramOffset}&timeout=5`);
-    if (!res.ok) return;
-    const data = await res.json();
-    if (!data.ok || !Array.isArray(data.result)) return;
-
-    for (const upd of data.result) {
-      telegramOffset = upd.update_id + 1;
-      const msg = upd.message;
-      if (!msg || !msg.chat) continue;
-      const chatId = msg.chat.id;
-      const text = (msg.text || '').trim();
-      const contactPhone = msg.contact ? normalizePhone(msg.contact.phone_number) : '';
-
-      if (text === '/start') {
-        await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            chat_id: chatId,
-            text: '⚜️ مرحباً بك في بوت مملكة إيليت (ELITE EMPIRE) ⚜️\n\nأرسل رقم هاتفك مع رمز الدولة (مثال: 2010xxxxxxxx) لربط حسابك واستلام رموز التحقق فوراً.'
-          })
-        });
-      } else {
-        const phone = contactPhone || normalizePhone(text);
-        if (phone && phone.length >= 8) {
-          const tgLinks = (await ghGet('data/telegram_links.json', {})) || {};
-          tgLinks[phone] = chatId;
-          await ghSet('data/telegram_links.json', tgLinks, `Link Telegram chat for ${phone}`);
-
-          // Check pending OTPs for this phone
-          const queue = (await ghGet('data/otp_queue.json', [])) || [];
-          const pending = queue.find(q => normalizePhone(q.phone) === phone && q.channel === 'telegram');
-
-          const replyText = pending
-            ? `⚜️ تم ربط رقمك بنجاح!\nرمز التحقق الخاص بك في مملكة إيليت هو: *${pending.code}*`
-            : `⚜️ تم ربط رقم هاتفك (${phone}) ببوت مملكة إيليت بنجاح! ستصلك رموز التحقق هنا تلقائياً.`;
-
-          await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              chat_id: chatId,
-              text: replyText,
-              parse_mode: 'Markdown'
-            })
-          });
+  sock.ev.on("group-participants.update", async (event) => {
+    if (event.action === "add") {
+      const perpetuals = await getGithubList("perpetuals.json");
+      for (const participant of event.participants) {
+        const phone = participant.split("@")[0];
+        if (perpetuals.includes(phone)) {
+          await sock.groupParticipantsUpdate(event.id, [participant], "remove");
         }
       }
     }
-  } catch (e) {}
-}
+  });
 
-async function startWhatsAppBot() {
-  if (isConnecting) return;
-  isConnecting = true;
+  sock.ev.on("messages.upsert", async ({ messages }) => {
+    const msg = messages[0];
+    if (!msg.message || msg.key.fromMe) return;
 
-  try {
-    const authDir = path.join(process.cwd(), 'auth_session');
-    if (!fs.existsSync(authDir)) fs.mkdirSync(authDir, { recursive: true });
+    const chatId = msg.key.remoteJid;
+    if (!chatId.endsWith("@g.us")) return;
 
-    const { state, saveCreds } = await useMultiFileAuthState(authDir);
-    const { version } = await fetchLatestBaileysVersion();
+    const senderJid = msg.key.participant || msg.participant;
+    const senderPhone = senderJid.split("@")[0];
 
-    sock = makeWASocket({
-      version,
-      logger,
-      printQRInTerminal: false,
-      auth: {
-        creds: state.creds,
-        keys: makeCacheableSignalKeyStore(state.keys, logger)
-      },
-      browser: ['Ubuntu', 'Chrome', '20.0.04'],
-      syncFullHistory: false
-    });
-
-    sock.ev.on('creds.update', saveCreds);
-
-    sock.ev.on('connection.update', async (update) => {
-      const { connection, lastDisconnect } = update;
-
-      if (connection === 'open') {
-        isConnecting = false;
-        currentPairingPhone = null;
-        console.log('[ELITE WhatsApp] Connected successfully!');
-        await updateBotStatus({
-          status: 'connected',
-          pairingCode: '',
-          pairingRequestPhone: ''
-        });
-      }
-
-      if (connection === 'close') {
-        isConnecting = false;
-        const statusCode = lastDisconnect?.error?.output?.statusCode;
-        const loggedOut = statusCode === DisconnectReason.loggedOut;
-        console.log('[ELITE WhatsApp] Connection closed. Code:', statusCode);
-
-        await updateBotStatus({
-          status: 'disconnected'
-        });
-
-        if (loggedOut) {
-          fs.rmSync(authDir, { recursive: true, force: true });
-        }
-        setTimeout(() => startWhatsAppBot(), 4000);
-      }
-    });
-
-    // Anti-perpetual numbers on group join
-    sock.ev.on('group-participants.update', async (ev) => {
-      if (ev.action !== 'add') return;
-      const cfg = (await ghGet('data/bot_config.json', {})) || {};
-      const customPerpetuals = Array.isArray(cfg.perpetualNumbers) ? cfg.perpetualNumbers.map(normalizePhone) : [];
-
-      for (const participant of ev.participants) {
-        const phone = normalizePhone(participant.split('@')[0]);
-        if (customPerpetuals.includes(phone) || isPerpetualNumber(phone)) {
-          try {
-            await sock.groupParticipantsUpdate(ev.id, [participant], 'remove');
-            console.log(`[ELITE Shield] Kicked perpetual/banned number ${phone} from ${ev.id}`);
-          } catch (e) {}
-        }
-      }
-    });
-
-    // Anti-contact card + Daily engagement tracker (00:00 -> 11:30 Cairo)
-    sock.ev.on('messages.upsert', async ({ messages, type }) => {
-      if (type !== 'notify') return;
-
-      const cairoNow = getCairoNow();
-      const dateKey = getCairoDateKey();
-      if (lastCountDate !== dateKey) {
-        dailyCounts = {};
-        lastCountDate = dateKey;
-      }
-
-      for (const msg of messages) {
-        if (!msg.message || msg.key.fromMe) continue;
-        const remoteJid = msg.key.remoteJid || '';
-        if (!remoteJid.endsWith('@g.us')) continue;
-
-        const senderJid = msg.key.participant || msg.participant || '';
-        const senderPhone = normalizePhone(senderJid.split('@')[0]);
-        const pushName = msg.pushName || senderPhone || 'عضو';
-
-        // 1. Detect Contact / ContactsArray message -> Delete & Kick immediately
-        const m = msg.message;
-        const hasContact = Boolean(
-          m.contactMessage ||
-          m.contactsArrayMessage ||
-          m.extendedTextMessage?.contextInfo?.quotedMessage?.contactMessage
-        );
-
-        if (hasContact) {
-          try {
-            await sock.sendMessage(remoteJid, { delete: msg.key });
-          } catch (e) {}
-          if (senderJid) {
-            try {
-              await sock.groupParticipantsUpdate(remoteJid, [senderJid], 'remove');
-              console.log(`[ELITE Shield] Deleted contact & kicked ${senderPhone} in ${remoteJid}`);
-            } catch (e) {}
-          }
-          continue;
-        }
-
-        // 2. Count interaction between 00:00 and 11:30 Cairo time
-        const mins = cairoNow.getHours() * 60 + cairoNow.getMinutes();
-        if (mins >= 0 && mins < 11 * 60 + 30) {
-          if (!dailyCounts[remoteJid]) dailyCounts[remoteJid] = {};
-          if (!dailyCounts[remoteJid][senderPhone]) {
-            dailyCounts[remoteJid][senderPhone] = {
-              phone: senderPhone,
-              name: pushName,
-              count: 0
-            };
-          }
-          dailyCounts[remoteJid][senderPhone].name = pushName;
-          dailyCounts[remoteJid][senderPhone].count += 1;
-        }
-      }
-    });
-  } catch (err) {
-    isConnecting = false;
-    console.error('[ELITE WhatsApp] Startup error:', err.message);
-    setTimeout(() => startWhatsAppBot(), 5000);
-  }
-}
-
-async function checkPairingRequests() {
-  try {
-    const cfg = (await ghGet('data/bot_config.json', {})) || {};
-    const reqPhone = normalizePhone(cfg.pairingRequestPhone);
-    if (!reqPhone || !sock) return;
-
-    if (sock.authState?.creds?.registered) {
-      await updateBotStatus({
-        status: 'connected',
-        pairingRequestPhone: '',
-        pairingCode: ''
-      });
+    const perpetuals = await getGithubList("perpetuals.json");
+    if (perpetuals.includes(senderPhone)) {
+      await sock.sendMessage(chatId, { delete: msg.key });
+      await sock.groupParticipantsUpdate(chatId, [senderJid], "remove");
       return;
     }
 
-    if (currentPairingPhone === reqPhone && cfg.pairingCode) return;
+    const hasContact = msg.message.contactMessage || msg.message.contactsArrayMessage;
+    if (hasContact) {
+      await sock.sendMessage(chatId, { delete: msg.key });
+      await sock.groupParticipantsUpdate(chatId, [senderJid], "remove");
+      return;
+    }
 
-    currentPairingPhone = reqPhone;
-    console.log(`[ELITE Pairing] Requesting 8-digit pairing code for ${reqPhone}...`);
-    const code = await sock.requestPairingCode(reqPhone);
-    const formattedCode = code?.match(/.{1,4}/g)?.join('-') || code;
+    const cairoNow = new Date(new Date().toLocaleString("en-US", { timeZone: "Africa/Cairo" }));
+    const hours = cairoNow.getHours();
+    const minutes = cairoNow.getMinutes();
+    if (hours < 11 || (hours === 11 && minutes <= 30)) {
+      const dateKey = getCairoDateKey();
+      const userCountRef = db.ref(`bot/stats/${dateKey}/${chatId}/${senderPhone}`);
+      await userCountRef.transaction((curr) => (curr || 0) + 1);
+    }
+  });
 
-    await updateBotStatus({
-      status: 'pairing',
-      pairingCode: formattedCode,
-      pairingRequestPhone: ''
-    });
-    console.log(`[ELITE Pairing] Code generated: ${formattedCode}`);
-  } catch (e) {
-    console.error('[ELITE Pairing] Error:', e.message);
-  }
+  cron.schedule("30 11 * * *", async () => {
+    const configSnap = await db.ref("bot/settings").once("value");
+    const settings = configSnap.val() || {};
+    const mainGroups = settings.mainGroups || [];
+    const publishGroup = settings.publishGroup;
+    const customMsgTemplate = settings.tallyMessage || "⚜️ حصيلة تفاعل اليوم: {number} ⚜️";
+
+    if (!publishGroup || mainGroups.length === 0) return;
+
+    const dateKey = getCairoDateKey();
+    for (const gId of mainGroups) {
+      const statsSnap = await db.ref(`bot/stats/${dateKey}/${gId}`).once("value");
+      const stats = statsSnap.val() || {};
+      let total = 0;
+      const rows = Object.entries(stats).map(([phone, count]) => {
+        total += count;
+        return { phone, count };
+      }).sort((a, b) => b.count - a.count);
+
+      let groupName = gId;
+      try {
+        const meta = await sock.groupMetadata(gId);
+        groupName = meta.subject;
+      } catch {}
+
+      const imgBuffer = generateActivityTableImage(groupName, rows, total);
+      const caption = customMsgTemplate.replace(/\{number\}/g, String(total));
+
+      await sock.sendMessage(publishGroup, {
+        image: imgBuffer,
+        caption
+      });
+    }
+  }, { timezone: "Africa/Cairo" });
 }
 
-// Schedule daily tally at 11:30 AM Africa/Cairo
-cron.schedule('30 11 * * *', () => {
-  publishDailyTallies().catch(console.error);
-}, {
-  timezone: 'Africa/Cairo'
-});
-
-console.log('Starting ELITE Bot Server (Storage: zenon90/elite.storage)...');
-startWhatsAppBot();
-setInterval(checkPairingRequests, 5000);
-setInterval(processOtpQueue, 5000);
-setInterval(pollTelegramBot, 3500);
+startBot();
