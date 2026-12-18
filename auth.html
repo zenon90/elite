@@ -7,240 +7,227 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main class="container" style="display:flex;align-items:center;justify-content:center;min-height:85dvh;">
-    <div class="card card-gold" style="width:100%;max-width:440px;">
-      <span class="welcome-emblem">⚜️</span>
-      <h1 class="welcome-title" style="font-size:1.7rem;margin-bottom:16px;">ELITE EMPIRE</h1>
+  <main class="container" style="max-width:500px;">
+    <div class="elite-card" style="text-align:center;">
+      <div style="font-size:3rem;color:var(--gold-primary);">⚜️</div>
+      <h2 style="color:var(--gold-primary);margin-bottom:15px;" id="authTitle">تسجيل الدخول</h2>
 
-      <!-- شاشة تسجيل الدخول -->
-      <div id="loginView">
-        <input type="text" id="loginIdentifier" class="input" placeholder="رقم الهاتف أو اسم المستخدم">
-        <input type="password" id="loginPassword" class="input" placeholder="كلمة المرور">
-        <button class="btn btn-gold" style="width:100%;margin-bottom:14px;" id="loginSubmitBtn">تسجيل الدخول</button>
-
-        <div style="text-align:center;font-size:0.9rem;line-height:2;">
-          <div>هل نسيت كلمة مرور ؟ <a href="#" id="goResetLink" style="color:var(--neon-pink);font-weight:700;">إعادة تعيين كلمة المرور</a></div>
-          <div>ليس لديك حساب ؟ <a href="#" id="goRegisterLink" style="color:var(--gold-bright);font-weight:700;">إنشاء حساب جديد</a></div>
-        </div>
+      <div style="display:flex;gap:8px;margin-bottom:18px;">
+        <button class="btn-gold" style="flex:1;" id="tabLogin">دخول</button>
+        <button class="btn-purple" style="flex:1;" id="tabRegister">إنشاء حساب</button>
+        <button class="btn-purple" style="flex:1;" id="tabReset">استعادة</button>
       </div>
 
-      <!-- شاشة إنشاء حساب جديد -->
-      <div id="registerView" class="hidden">
-        <h3 style="color:var(--gold-bright);margin-bottom:12px;text-align:center;">إنشاء حساب جديد</h3>
-        <div id="regStep1">
-          <input type="tel" id="regPhone" class="input" placeholder="أدخل رقم الهاتف مع رمز الدولة (مثال: 2011...)">
-          <button class="btn btn-gold" style="width:100%;" id="sendRegOtpBtn">إرسال رمز التحقق عبر واتساب</button>
-        </div>
-        <div id="regStep2" class="hidden">
-          <input type="text" id="regOtpInput" class="input" placeholder="أدخل رمز التحقق المرسل على واتساب">
-          <button class="btn btn-gold" style="width:100%;" id="verifyRegOtpBtn">تأكيد الرمز</button>
-        </div>
-        <div id="regStep3" class="hidden">
-          <input type="text" id="regUsername" class="input" placeholder="اسم المستخدم (فريد ومميز)">
-          <input type="password" id="regPassword" class="input" placeholder="أنشئ كلمة مرور">
-          <button class="btn btn-gold" style="width:100%;" id="completeRegBtn">إكمال إنشاء الحساب</button>
-        </div>
-        <div style="text-align:center;margin-top:12px;">
-          <a href="#" class="backToLogin" style="color:var(--neon-pink);font-size:0.9rem;">العودة لتسجيل الدخول</a>
-        </div>
-      </div>
+      <!-- تسجيل الدخول -->
+      <form id="loginForm">
+        <input type="text" id="loginUsername" class="elite-input" placeholder="اسم المستخدم" required>
+        <input type="password" id="loginPassword" class="elite-input" placeholder="كلمة المرور" required>
+        <button type="submit" class="btn-gold" style="width:100%;">دخول إلى المملكة</button>
+      </form>
 
-      <!-- شاشة إعادة تعيين كلمة المرور -->
-      <div id="resetView" class="hidden">
-        <h3 style="color:var(--gold-bright);margin-bottom:12px;text-align:center;">إعادة تعيين كلمة المرور</h3>
-        <div id="resetStep1">
-          <input type="tel" id="resetPhone" class="input" placeholder="أدخل رقم هاتف الحساب">
-          <button class="btn btn-gold" style="width:100%;" id="sendResetOtpBtn">إرسال رمز التحقق عبر واتساب</button>
+      <!-- إنشاء حساب / استعادة كلمة المرور -->
+      <div id="otpFlow" style="display:none;">
+        <div id="stepPhone">
+          <input type="tel" id="phoneInput" class="elite-input" placeholder="رقم الهاتف مع رمز الدولة (مثال: 2010xxxxxxxx)" required>
+          <button type="button" id="sendOtpBtn" class="btn-gold" style="width:100%;">إرسال رمز التحقق عبر واتساب</button>
         </div>
-        <div id="resetStep2" class="hidden">
-          <input type="text" id="resetOtpInput" class="input" placeholder="أدخل رمز التحقق">
-          <button class="btn btn-gold" style="width:100%;" id="verifyResetOtpBtn">تأكيد الرمز</button>
-        </div>
-        <div id="resetStep3" class="hidden">
-          <input type="password" id="resetNewPass" class="input" placeholder="كلمة المرور الجديدة">
-          <button class="btn btn-gold" style="width:100%;" id="completeResetBtn">حفظ كلمة المرور الجديدة</button>
-        </div>
-        <div style="text-align:center;margin-top:12px;">
-          <a href="#" class="backToLogin" style="color:var(--neon-pink);font-size:0.9rem;">العودة لتسجيل الدخول</a>
+
+        <div id="stepVerify" style="display:none;">
+          <p style="color:var(--purple-light);margin-bottom:10px;font-size:0.9rem;">تم إرسال رمز التحقق إلى واتساب الخاص بك</p>
+          <input type="text" id="otpCodeInput" class="elite-input" placeholder="أدخل رمز التحقق" required>
+          <div id="registerFields">
+            <input type="text" id="regName" class="elite-input" placeholder="الاسم المعروض">
+            <input type="text" id="regUsername" class="elite-input" placeholder="اسم المستخدم (إنجليزي وأرقام فقط)">
+          </div>
+          <input type="password" id="newPassword" class="elite-input" placeholder="كلمة المرور الجديدة" required>
+          <button type="button" id="completeAuthBtn" class="btn-gold" style="width:100%;">تأكيد وإتمام العملية</button>
         </div>
       </div>
     </div>
   </main>
 
-  <footer class="glass-footer">
-      <a href="https://wa.me/201117092028" target="_blank" class="blackhole-section">
-          <svg class="blackhole-svg" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
-              <ellipse cx="100" cy="100" rx="85" ry="26" fill="none" stroke="#e08aff" stroke-width="3" transform="rotate(-20 100 100)" />
-              <ellipse cx="100" cy="100" rx="70" ry="20" fill="none" stroke="#b026ff" stroke-width="2" transform="rotate(-20 100 100)" />
-              <circle cx="100" cy="100" r="36" fill="#000000" stroke="#d46bff" stroke-width="2.5" />
-          </svg>
-          <span class="dev-link-text">التواصل مع المطور للشكاوى و الإقتراحات</span>
-      </a>
-      <div class="footer-rights">جميع الحقوق محفوظة ELITE EMPIRE ☑</div>
-  </footer>
-
   <script type="module">
-    import { db, ref, set, get, push, update, DEV_PHONE, DEV_PASS, readGithubJson } from "./app.js";
+    import { initLayout, db } from './app.js';
+    import { ref, get, set, push, update } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 
-    const loginView = document.getElementById("loginView");
-    const registerView = document.getElementById("registerView");
-    const resetView = document.getElementById("resetView");
+    initLayout('auth');
 
-    document.getElementById("goRegisterLink").onclick = (e) => {
-      e.preventDefault();
-      loginView.classList.add("hidden");
-      resetView.classList.add("hidden");
-      registerView.classList.remove("hidden");
+    let mode = 'login';
+    let generatedOtp = '';
+    let verifiedPhone = '';
+
+    const loginForm = document.getElementById('loginForm');
+    const otpFlow = document.getElementById('otpFlow');
+    const authTitle = document.getElementById('authTitle');
+    const registerFields = document.getElementById('registerFields');
+
+    document.getElementById('tabLogin').onclick = () => {
+      mode = 'login';
+      authTitle.textContent = 'تسجيل الدخول';
+      loginForm.style.display = 'block';
+      otpFlow.style.display = 'none';
     };
 
-    document.getElementById("goResetLink").onclick = (e) => {
-      e.preventDefault();
-      loginView.classList.add("hidden");
-      registerView.classList.add("hidden");
-      resetView.classList.remove("hidden");
+    document.getElementById('tabRegister').onclick = () => {
+      mode = 'register';
+      authTitle.textContent = 'إنشاء حساب جديد';
+      loginForm.style.display = 'none';
+      otpFlow.style.display = 'block';
+      registerFields.style.display = 'block';
+      document.getElementById('stepPhone').style.display = 'block';
+      document.getElementById('stepVerify').style.display = 'none';
     };
 
-    document.querySelectorAll(".backToLogin").forEach(btn => {
-      btn.onclick = (e) => {
-        e.preventDefault();
-        registerView.classList.add("hidden");
-        resetView.classList.add("hidden");
-        loginView.classList.remove("hidden");
-      };
-    });
+    document.getElementById('tabReset').onclick = () => {
+      mode = 'reset';
+      authTitle.textContent = 'إعادة تعيين كلمة المرور';
+      loginForm.style.display = 'none';
+      otpFlow.style.display = 'block';
+      registerFields.style.display = 'none';
+      document.getElementById('stepPhone').style.display = 'block';
+      document.getElementById('stepVerify').style.display = 'none';
+    };
 
     // تسجيل الدخول
-    document.getElementById("loginSubmitBtn").onclick = async () => {
-      const idVal = document.getElementById("loginIdentifier").value.trim();
-      const passVal = document.getElementById("loginPassword").value.trim();
-      if (!idVal || !passVal) return alert("يرجى إدخال البيانات كاملة.");
+    loginForm.onsubmit = async (e) => {
+      e.preventDefault();
+      const username = document.getElementById('loginUsername').value.trim().toLowerCase();
+      const password = document.getElementById('loginPassword').value;
 
-      if (idVal === DEV_PHONE && passVal === DEV_PASS) {
-        localStorage.setItem("elite_uid", DEV_PHONE);
-        location.href = "index.html";
+      // التحقق من حساب المطور الافتراضي
+      if (username === 'zenon90' && password === 'zenfar1357924682058') {
+        const devUser = {
+          name: 'المطور زينون',
+          username: 'zenon90',
+          phone: '201117092028',
+          rank: 'المطور',
+          avatar: 'https://ui-avatars.com/api/?name=ZENON&background=240b36&color=ffd700'
+        };
+        localStorage.setItem('elite_user', JSON.stringify(devUser));
+        location.href = 'index.html';
         return;
       }
 
-      const usersSnap = await get(ref(db, "users"));
-      let matchedUser = null;
-      if (usersSnap.exists()) {
-        usersSnap.forEach(child => {
-          const u = child.val();
-          if (u.phone === idVal || (u.username && u.username.toLowerCase() === idVal.toLowerCase())) {
-            matchedUser = u;
-          }
-        });
+      const userSnap = await get(ref(db, `users/${username}`));
+      if (!userSnap.exists()) {
+        alert('اسم المستخدم غير موجود!');
+        return;
       }
 
-      if (!matchedUser || matchedUser.password !== passVal) {
-        return alert("بيانات الدخول غير صحيحة.");
-      }
-      if (matchedUser.banned) {
-        return alert("هذا الحساب محظور من إمبراطورية إيليت.");
-      }
-
-      // التعرف التلقائي على الإمبراطور أو نائبه
-      const emperorData = await readGithubJson("emperor.json", {});
-      if (emperorData.emperor?.username === matchedUser.username) {
-        await update(ref(db, `users/${matchedUser.phone}`), { rank: "الإمبراطور" });
-      } else if (emperorData.vice?.username === matchedUser.username) {
-        await update(ref(db, `users/${matchedUser.phone}`), { rank: "نائب الإمبراطور" });
+      const userData = userSnap.val();
+      if (userData.banned) {
+        alert('تم حظر هذا الحساب من دخول المملكة.');
+        return;
       }
 
-      localStorage.setItem("elite_uid", matchedUser.phone);
-      location.href = "index.html";
+      if (userData.password !== password) {
+        alert('كلمة المرور غير صحيحة!');
+        return;
+      }
+
+      // التحقق هل هو الإمبراطور أو نائبه
+      const leadersSnap = await get(ref(db, 'leaders'));
+      if (leadersSnap.exists()) {
+        const leaders = leadersSnap.val();
+        if (leaders.emperor?.username === username) userData.rank = 'الإمبراطور';
+        if (leaders.viceEmperor?.username === username) userData.rank = 'نائب الإمبراطور';
+      }
+
+      localStorage.setItem('elite_user', JSON.stringify(userData));
+      location.href = 'index.html';
     };
 
-    // إنشاء حساب - إرسال OTP
-    let generatedRegOtp = "";
-    let cleanRegPhone = "";
-    document.getElementById("sendRegOtpBtn").onclick = async () => {
-      cleanRegPhone = document.getElementById("regPhone").value.replace(/[^0-9]/g, "");
-      if (cleanRegPhone.length < 10) return alert("أدخل رقم هاتف صحيح مع رمز الدولة.");
-      const existSnap = await get(ref(db, `users/${cleanRegPhone}`));
-      if (existSnap.exists()) return alert("رقم الهاتف مسجل بالفعل.");
-
-      generatedRegOtp = String(Math.floor(100000 + Math.random() * 900000));
-      await push(ref(db, "bot/otpQueue"), { phone: cleanRegPhone, code: generatedRegOtp });
-      alert("تم إرسال رمز التحقق إلى رقمك عبر واتساب.");
-      document.getElementById("regStep1").classList.add("hidden");
-      document.getElementById("regStep2").classList.remove("hidden");
-    };
-
-    document.getElementById("verifyRegOtpBtn").onclick = () => {
-      const code = document.getElementById("regOtpInput").value.trim();
-      if (code !== generatedRegOtp) return alert("رمز التحقق غير صحيح.");
-      document.getElementById("regStep2").classList.add("hidden");
-      document.getElementById("regStep3").classList.remove("hidden");
-    };
-
-    document.getElementById("completeRegBtn").onclick = async () => {
-      const username = document.getElementById("regUsername").value.trim();
-      const password = document.getElementById("regPassword").value.trim();
-      if (!username || !password) return alert("يرجى إدخال اسم المستخدم وكلمة المرور.");
-
-      const usersSnap = await get(ref(db, "users"));
-      let taken = false;
-      if (usersSnap.exists()) {
-        usersSnap.forEach(c => {
-          if (c.val().username?.toLowerCase() === username.toLowerCase()) taken = true;
-        });
+    // إرسال رمز التحقق عبر البوت
+    document.getElementById('sendOtpBtn').onclick = async () => {
+      const phone = document.getElementById('phoneInput').value.replace(/\D/g, '');
+      if (phone.length < 10) {
+        alert('يرجى إدخال رقم هاتف صحيح مع رمز الدولة.');
+        return;
       }
-      if (taken) return alert("اسم المستخدم مأخوذ لحساب آخر، اختر اسماً مختلفاً.");
 
-      const emperorData = await readGithubJson("emperor.json", {});
-      let initialRank = "عضو";
-      if (emperorData.emperor?.username === username) initialRank = "الإمبراطور";
-      else if (emperorData.vice?.username === username) initialRank = "نائب الإمبراطور";
+      verifiedPhone = phone;
+      generatedOtp = Math.floor(100000 + Math.random() * 900000).toString();
 
-      await set(ref(db, `users/${cleanRegPhone}`), {
-        phone: cleanRegPhone,
-        username,
-        name: username,
-        password,
-        bio: "عضو في إمبراطورية إيليت ⚜️",
-        rank: initialRank,
-        balance: 0,
-        privacyPhone: "public",
-        privacyLastSeen: "public",
-        avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(username)}&background=1e0b36&color=ffd700`,
-        cover: "",
-        createdAt: Date.now()
+      await push(ref(db, 'verificationQueue'), {
+        phone: verifiedPhone,
+        code: generatedOtp,
+        timestamp: Date.now()
       });
 
-      localStorage.setItem("elite_uid", cleanRegPhone);
-      location.href = "index.html";
+      document.getElementById('stepPhone').style.display = 'none';
+      document.getElementById('stepVerify').style.display = 'block';
     };
 
-    // إعادة تعيين كلمة المرور
-    let generatedResetOtp = "";
-    let cleanResetPhone = "";
-    document.getElementById("sendResetOtpBtn").onclick = async () => {
-      cleanResetPhone = document.getElementById("resetPhone").value.replace(/[^0-9]/g, "");
-      const snap = await get(ref(db, `users/${cleanResetPhone}`));
-      if (!snap.exists()) return alert("لا يوجد حساب مسجل بهذا الرقم.");
+    // تأكيد الرمز وإتمام الإنشاء أو الاستعادة
+    document.getElementById('completeAuthBtn').onclick = async () => {
+      const code = document.getElementById('otpCodeInput').value.trim();
+      const newPass = document.getElementById('newPassword').value;
 
-      generatedResetOtp = String(Math.floor(100000 + Math.random() * 900000));
-      await push(ref(db, "bot/otpQueue"), { phone: cleanResetPhone, code: generatedResetOtp });
-      alert("تم إرسال رمز التحقق عبر واتساب.");
-      document.getElementById("resetStep1").classList.add("hidden");
-      document.getElementById("resetStep2").classList.remove("hidden");
-    };
-
-    document.getElementById("verifyResetOtpBtn").onclick = () => {
-      if (document.getElementById("resetOtpInput").value.trim() !== generatedResetOtp) {
-        return alert("رمز التحقق غير صحيح.");
+      if (code !== generatedOtp) {
+        alert('رمز التحقق غير صحيح!');
+        return;
       }
-      document.getElementById("resetStep2").classList.add("hidden");
-      document.getElementById("resetStep3").classList.remove("hidden");
-    };
+      if (newPass.length < 4) {
+        alert('كلمة المرور قصيرة جداً.');
+        return;
+      }
 
-    document.getElementById("completeResetBtn").onclick = async () => {
-      const newPass = document.getElementById("resetNewPass").value.trim();
-      if (!newPass) return alert("أدخل كلمة المرور الجديدة.");
-      await update(ref(db, `users/${cleanResetPhone}`), { password: newPass });
-      alert("تم تغيير كلمة المرور بنجاح.");
-      location.reload();
+      if (mode === 'register') {
+        const name = document.getElementById('regName').value.trim();
+        const username = document.getElementById('regUsername').value.trim().toLowerCase();
+
+        if (!name || !/^[a-z0-9_]+$/.test(username)) {
+          alert('يرجى إدخال الاسم واسم مستخدم إنجليزي صحيح.');
+          return;
+        }
+
+        const existing = await get(ref(db, `users/${username}`));
+        if (existing.exists()) {
+          alert('اسم المستخدم مأخوذ بالفعل، اختر اسماً آخر.');
+          return;
+        }
+
+        let assignedRank = 'عضو';
+        const leadersSnap = await get(ref(db, 'leaders'));
+        if (leadersSnap.exists()) {
+          const leaders = leadersSnap.val();
+          if (leaders.emperor?.username === username) assignedRank = 'الإمبراطور';
+          if (leaders.viceEmperor?.username === username) assignedRank = 'نائب الإمبراطور';
+        }
+
+        const newUser = {
+          name,
+          username,
+          phone: verifiedPhone,
+          password: newPass,
+          rank: assignedRank,
+          bio: 'عضو في مملكة إيليت ⚜️',
+          avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=1a0b2e&color=ffd700`,
+          cover: '',
+          privacy: { phonePublic: false, showOnline: true }
+        };
+
+        await set(ref(db, `users/${username}`), newUser);
+        localStorage.setItem('elite_user', JSON.stringify(newUser));
+        alert('تم إنشاء الحساب بنجاح!');
+        location.href = 'index.html';
+      } else {
+        // استعادة كلمة المرور عبر رقم الهاتف
+        const usersSnap = await get(ref(db, 'users'));
+        let targetUser = null;
+        if (usersSnap.exists()) {
+          usersSnap.forEach(child => {
+            if (child.val().phone === verifiedPhone) targetUser = child.key;
+          });
+        }
+        if (!targetUser) {
+          alert('لا يوجد حساب مرتبط بهذا الرقم.');
+          return;
+        }
+        await update(ref(db, `users/${targetUser}`), { password: newPass });
+        alert('تم تحديث كلمة المرور بنجاح، يمكنك تسجيل الدخول الآن.');
+        document.getElementById('tabLogin').click();
+      }
     };
   </script>
 </body>

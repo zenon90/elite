@@ -8,109 +8,103 @@
 </head>
 <body>
   <main class="container">
-    <div class="card card-gold">
-      <div class="section-heading" style="margin-bottom:0;justify-content:center;">
-        <svg class="neon-icon neon-icon-gold" viewBox="0 0 24 24"><path d="M3 18h18M4 15l2-9 6 4 6-4 2 9H4z"/></svg>
-        <span>رتب إمبراطورية إيليت</span>
-      </div>
-    </div>
-
     <div id="ranksContainer"></div>
   </main>
 
-  <div class="modal" id="rankDetailModal">
-    <div class="modal-box">
-      <video id="rModalVideo" controls style="width:100%;border-radius:12px;margin-bottom:12px;display:none;"></video>
-      <img id="rModalImg" style="width:100%;max-height:260px;object-fit:cover;border-radius:12px;margin-bottom:12px;display:none;">
-      <h3 id="rModalTitle" style="color:var(--gold-bright);margin-bottom:6px;"></h3>
-      <div id="rModalRole" style="color:var(--neon-pink);font-size:0.9rem;margin-bottom:8px;"></div>
-      <p id="rModalBio" style="color:var(--text-light);margin-bottom:16px;line-height:1.6;"></p>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;">
-        <a id="rModalProfileBtn" class="btn btn-gold hidden" href="#">عرض الملف الشخصي</a>
-        <button class="btn" onclick="document.getElementById('rankDetailModal').classList.remove('active')">إغلاق</button>
-      </div>
+  <div id="rankModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.88);z-index:2000;align-items:center;justify-content:center;padding:16px;">
+    <div class="elite-card" style="max-width:450px;width:100%;text-align:center;position:relative;">
+      <button onclick="document.getElementById('rankModal').style.display='none'" style="position:absolute;top:12px;left:12px;background:none;border:none;color:#ffd700;font-size:1.5rem;cursor:pointer;">✕</button>
+      <video id="modalVideo" controls style="width:100%;border-radius:12px;max-height:260px;background:#000;margin-bottom:12px;"></video>
+      <h2 id="modalTitle" style="color:var(--gold-primary);margin-bottom:6px;"></h2>
+      <p id="modalBio" style="color:var(--text-main);margin-bottom:14px;"></p>
+      <button id="modalProfileBtn" class="btn-gold" style="display:none;width:100%;">عرض الملف الشخصي</button>
     </div>
   </div>
 
   <script type="module">
-    import { initLayout, readGithubJson, NEON_ICONS } from "./app.js";
+    import { initLayout, NeonIcons, githubStorage } from './app.js';
 
-    const ctx = await initLayout("ranks");
-    if (ctx) {
-      const ranksList = await readGithubJson("ranks.json", []);
-      const parts = [
-        {
-          name: "الجزء الأول : الرتب العليا",
-          roles: ["اللورد", "نواب اللورد", "بالاتينا", "نائب بالاتينا", "الماركيز", "نواب الماركيز", "المارشال", "المستشار", "نواب المستشار"]
-        },
-        {
-          name: "الجزء الثاني : الرتب الچيروسية",
-          roles: ["الچيروسي", "نواب الچيروسي"]
-        },
-        {
-          name: "الجزء الثالث : الرتب الملكية",
-          roles: ["الملك", "نواب الملك"]
-        },
-        {
-          name: "الجزء الرابع : الرتب الدوقية",
-          roles: ["الدوق", "نواب الدوق"]
-        }
-      ];
+    initLayout('ranks');
 
-      const container = document.getElementById("ranksContainer");
-      parts.forEach(part => {
-        const partRanks = ranksList.filter(r => !r.guild && part.roles.includes(r.roleType));
-        partRanks.sort((a, b) => part.roles.indexOf(a.roleType) - part.roles.indexOf(b.roleType));
+    const TIERS = [
+      {
+        title: "الرتب العليا",
+        ranks: ["اللورد", "نواب اللورد", "بالاتينا", "نائب بالاتينا", "الماركيز", "نواب الماركيز", "المارشال", "المستشار", "نواب المستشار"]
+      },
+      {
+        title: "الرتب الچيروسية",
+        ranks: ["الچيروسي", "نواب الچيروسي"]
+      },
+      {
+        title: "الرتب الملكية",
+        ranks: ["الملك", "نواب الملك"]
+      },
+      {
+        title: "الرتب الدوقية",
+        ranks: ["الدوق", "نواب الدوق"]
+      }
+    ];
 
-        const sec = document.createElement("div");
-        sec.className = "card";
-        sec.innerHTML = `
-          <div class="section-heading">${NEON_ICONS.ranks}<span>${part.name}</span></div>
-          ${partRanks.length === 0 ? '<p style="color:var(--text-muted);text-align:center;">لا توجد بطاقات مضافة في هذا القسم حالياً.</p>' : ''}
-          <div class="grid-sections"></div>
-        `;
-        const grid = sec.querySelector(".grid-sections");
+    async function loadRanks() {
+      const container = document.getElementById('ranksContainer');
+      container.innerHTML = '<div class="elite-card" style="text-align:center;">جاري تحميل الرتب الإمبراطورية...</div>';
 
-        partRanks.forEach(item => {
-          const card = document.createElement("div");
-          card.className = "rank-card";
-          card.innerHTML = `
-            <div class="rank-card-top"><img src="${item.image || 'https://ui-avatars.com/api/?name=R&background=1e0b36&color=ffd700'}" alt="${item.title}"></div>
-            <div class="rank-card-bottom">
-              <div class="rank-title">${item.title} (${item.roleType})</div>
-              <div class="rank-bio">${item.bio || ''}</div>
+      const stored = await githubStorage('get', 'ranks.json');
+      const allRanks = stored?.data || [];
+      container.innerHTML = '';
+
+      TIERS.forEach(tier => {
+        const tierCards = allRanks.filter(r => tier.ranks.includes(r.rankType));
+        tierCards.sort((a, b) => tier.ranks.indexOf(a.rankType) - tier.ranks.indexOf(b.rankType));
+
+        let cardsHTML = '';
+        if (tierCards.length === 0) {
+          cardsHTML = '<p style="color:var(--text-muted);font-size:0.9rem;">لا توجد بطاقات مضافة في هذا القسم حالياً.</p>';
+        } else {
+          cardsHTML = `<div class="grid-sections">` + tierCards.map((card, idx) => `
+            <div class="rank-card" data-tier="${tier.title}" data-idx="${idx}">
+              <div class="rank-card-top"><img src="${card.image}" alt="${card.title}"></div>
+              <div class="rank-card-bottom">
+                <div class="rank-title">${card.title}</div>
+                <div class="rank-bio">${card.bio}</div>
+              </div>
             </div>
-          `;
-          card.onclick = () => {
-            const vid = document.getElementById("rModalVideo");
-            const img = document.getElementById("rModalImg");
-            if (item.video) {
-              vid.src = item.video;
-              vid.style.display = "block";
-              img.style.display = "none";
-            } else {
-              vid.style.display = "none";
-              img.src = item.image || "";
-              img.style.display = item.image ? "block" : "none";
-            }
-            document.getElementById("rModalTitle").textContent = item.title;
-            document.getElementById("rModalRole").textContent = `الرتبة: ${item.roleType}`;
-            document.getElementById("rModalBio").textContent = item.bio || "";
-            const pBtn = document.getElementById("rModalProfileBtn");
-            if (item.username) {
-              pBtn.href = `profile.html?u=${encodeURIComponent(item.username)}`;
-              pBtn.classList.remove("hidden");
-            } else {
-              pBtn.classList.add("hidden");
-            }
-            document.getElementById("rankDetailModal").classList.add("active");
-          };
-          grid.appendChild(card);
-        });
+          `).join('') + `</div>`;
+        }
 
-        container.appendChild(sec);
+        container.innerHTML += `
+          <section class="elite-card">
+            <h2 class="section-heading">${NeonIcons.ranks} ${tier.title}</h2>
+            ${cardsHTML}
+          </section>
+        `;
+      });
+
+      document.querySelectorAll('.rank-card').forEach(el => {
+        el.onclick = () => {
+          const tierTitle = el.getAttribute('data-tier');
+          const idx = parseInt(el.getAttribute('data-idx'));
+          const tierObj = TIERS.find(t => t.title === tierTitle);
+          const tierCards = allRanks.filter(r => tierObj.ranks.includes(r.rankType))
+            .sort((a, b) => tierObj.ranks.indexOf(a.rankType) - tierObj.ranks.indexOf(b.rankType));
+          const item = tierCards[idx];
+
+          document.getElementById('modalVideo').src = item.video || '';
+          document.getElementById('modalTitle').textContent = item.title;
+          document.getElementById('modalBio').textContent = item.bio;
+          const profBtn = document.getElementById('modalProfileBtn');
+          if (item.username) {
+            profBtn.style.display = 'block';
+            profBtn.onclick = () => location.href = `profile?u=${item.username}`;
+          } else {
+            profBtn.style.display = 'none';
+          }
+          document.getElementById('rankModal').style.display = 'flex';
+        };
       });
     }
+
+    loadRanks();
   </script>
 </body>
 </html>

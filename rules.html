@@ -8,35 +8,37 @@
 </head>
 <body>
   <main class="container">
-    <div class="card card-gold">
-      <div class="section-heading" style="margin-bottom:0;justify-content:center;">
-        <svg class="neon-icon neon-icon-gold" viewBox="0 0 24 24"><path d="M12 3v18M5 7h14M5 7l-2 5h4l-2-5zm14 0l-2 5h4l-2-5z"/></svg>
-        <span>قوانين مملكة إيليت</span>
-      </div>
-    </div>
-
+    <h2 class="section-heading" id="rulesHeading"></h2>
     <div id="rulesList"></div>
   </main>
 
   <script type="module">
-    import { initLayout, readGithubJson } from "./app.js";
+    import { initLayout, NeonIcons, githubStorage } from './app.js';
 
-    const ctx = await initLayout("rules");
-    if (ctx) {
-      const rules = await readGithubJson("rules.json", []);
-      const list = document.getElementById("rulesList");
+    initLayout('rules');
+    document.getElementById('rulesHeading').innerHTML = `${NeonIcons.rules} قوانين مملكة إيليت`;
+
+    async function loadRules() {
+      const container = document.getElementById('rulesList');
+      container.innerHTML = '<div class="elite-card">جاري تحميل القوانين...</div>';
+
+      const stored = await githubStorage('get', 'rules.json');
+      const rules = stored?.data || [];
+
       if (rules.length === 0) {
-        list.innerHTML = `<div class="card" style="text-align:center;color:var(--text-muted);">لم يتم نشر قوانين بعد.</div>`;
+        container.innerHTML = '<div class="elite-card">لم يتم إضافة قوانين بعد.</div>';
+        return;
       }
-      rules.forEach(r => {
-        list.insertAdjacentHTML("beforeend", `
-          <div class="card">
-            <h3 style="color:var(--gold-bright);margin-bottom:8px;">${r.title}</h3>
-            <p style="white-space:pre-wrap;line-height:1.7;color:var(--text-light);">${r.body}</p>
-          </div>
-        `);
-      });
+
+      container.innerHTML = rules.map(rule => `
+        <div class="elite-card">
+          <h3 style="color:var(--gold-primary);margin-bottom:8px;font-size:1.2rem;">${rule.title}</h3>
+          <p style="color:var(--text-main);line-height:1.8;white-space:pre-line;">${rule.content}</p>
+        </div>
+      `).join('');
     }
+
+    loadRules();
   </script>
 </body>
 </html>

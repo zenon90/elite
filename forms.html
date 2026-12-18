@@ -8,64 +8,57 @@
 </head>
 <body>
   <main class="container">
-    <div class="card card-gold">
-      <div class="section-heading" style="margin-bottom:0;justify-content:center;">
-        <svg class="neon-icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
-        <span>إستمارات الإمبراطورية</span>
-      </div>
-    </div>
-
+    <h2 class="section-heading" id="formsHeading"></h2>
     <div id="formsList"></div>
   </main>
 
-  <div class="modal" id="explainModal">
-    <div class="modal-box">
-      <h3 id="expModalTitle" style="color:var(--gold-bright);margin-bottom:10px;"></h3>
-      <p id="expModalBody" style="white-space:pre-wrap;line-height:1.7;color:var(--text-light);margin-bottom:16px;"></p>
-      <button class="btn" onclick="document.getElementById('explainModal').classList.remove('active')">إغلاق</button>
-    </div>
-  </div>
-
   <script type="module">
-    import { initLayout, readGithubJson } from "./app.js";
+    import { initLayout, NeonIcons, githubStorage } from './app.js';
 
-    const ctx = await initLayout("forms");
-    if (ctx) {
-      if (!ctx.canSeeForms) {
-        alert("قسم الإستمارات مخصص لأصحاب الرتب فقط.");
-        location.href = "index.html";
-      } else {
-        const forms = await readGithubJson("forms.json", []);
-        const list = document.getElementById("formsList");
-        if (forms.length === 0) {
-          list.innerHTML = `<div class="card" style="text-align:center;color:var(--text-muted);">لا توجد استمارات مضافة حالياً.</div>`;
-        }
-        forms.forEach((f, idx) => {
-          const card = document.createElement("div");
-          card.className = "card";
-          card.innerHTML = `
-            <h3 style="color:var(--gold-bright);margin-bottom:12px;">${f.name}</h3>
-            <div style="display:flex;flex-direction:column;gap:8px;">
-              <button class="btn btn-gold" id="copyFormBtn_${idx}">نسخ الإستمارة</button>
-              ${f.explanation ? `<button class="btn" id="expFormBtn_${idx}">عرض الشرح</button>` : ''}
-            </div>
-          `;
-          list.appendChild(card);
-
-          document.getElementById(`copyFormBtn_${idx}`).onclick = () => {
-            navigator.clipboard.writeText(f.content);
-            alert("تم نسخ الإستمارة بنجاح.");
-          };
-          if (f.explanation) {
-            document.getElementById(`expFormBtn_${idx}`).onclick = () => {
-              document.getElementById("expModalTitle").textContent = `شرح: ${f.name}`;
-              document.getElementById("expModalBody").textContent = f.explanation;
-              document.getElementById("explainModal").classList.add("active");
-            };
-          }
-        });
-      }
+    const currentUser = JSON.parse(localStorage.getItem('elite_user') || 'null');
+    if (!currentUser || !currentUser.rank || currentUser.rank === 'عضو') {
+      alert('هذا القسم مخصص لأصحاب الرتب فقط!');
+      location.href = 'index.html';
     }
+
+    initLayout('forms');
+    document.getElementById('formsHeading').innerHTML = `${NeonIcons.forms} استمارات مملكة إيليت`;
+
+    async function loadForms() {
+      const container = document.getElementById('formsList');
+      container.innerHTML = '<div class="elite-card">جاري تحميل الإستمارات...</div>';
+
+      const stored = await githubStorage('get', 'forms.json');
+      const forms = stored?.data || [];
+
+      if (forms.length === 0) {
+        container.innerHTML = '<div class="elite-card">لا توجد استمارات مضافة حالياً.</div>';
+        return;
+      }
+
+      container.innerHTML = forms.map((form, i) => `
+        <div class="elite-card">
+          <h3 style="color:var(--gold-primary);margin-bottom:12px;">${form.name}</h3>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;">
+            <button class="btn-gold" onclick="copyForm(${i})">${NeonIcons.copy} نسخ الإستمارة</button>
+            ${form.explanation ? `<button class="btn-purple" onclick="toggleExplanation(${i})">عرض الشرح</button>` : ''}
+          </div>
+          ${form.explanation ? `<div id="exp-${i}" style="display:none;margin-top:12px;padding:12px;background:rgba(176,38,255,0.12);border-radius:10px;white-space:pre-line;line-height:1.7;">${form.explanation}</div>` : ''}
+        </div>
+      `).join('');
+
+      window.copyForm = (index) => {
+        navigator.clipboard.writeText(forms[index].template);
+        alert('تم نسخ الإستمارة بنجاح!');
+      };
+
+      window.toggleExplanation = (index) => {
+        const el = document.getElementById(`exp-${index}`);
+        el.style.display = el.style.display === 'none' ? 'block' : 'none';
+      };
+    }
+
+    loadForms();
   </script>
 </body>
 </html>

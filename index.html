@@ -8,22 +8,22 @@
 </head>
 <body>
   <main class="container">
-    <div class="card card-gold">
-      <span class="welcome-emblem">⚜️</span>
+    <div class="elite-card welcome-card">
+      <div class="welcome-emblem">⚜️</div>
       <h1 class="welcome-title">ELITE</h1>
       <p class="welcome-desc">الموقع الرسمي لمملكة إيليت إهداء من نائب الإمبراطور كرولو</p>
     </div>
 
-    <div class="grid-2" id="leadersGrid" style="margin-bottom:18px;">
-      <div class="rank-card" id="emperorCard">
-        <div class="rank-card-top"><img src="https://ui-avatars.com/api/?name=Emperor&background=1e0b36&color=ffd700" alt="الإمبراطور"></div>
+    <div class="grid-2" id="leadersContainer">
+      <div class="elite-card rank-card" id="emperorCard">
+        <div class="rank-card-top"><img src="https://ui-avatars.com/api/?name=Emperor&background=1a0b2e&color=ffd700" alt="الإمبراطور"></div>
         <div class="rank-card-bottom">
           <div class="rank-title">الإمبراطور</div>
           <div class="rank-bio">لم يتم التعيين بعد</div>
         </div>
       </div>
-      <div class="rank-card" id="viceCard">
-        <div class="rank-card-top"><img src="https://ui-avatars.com/api/?name=Vice&background=1e0b36&color=e08aff" alt="نائب الإمبراطور"></div>
+      <div class="elite-card rank-card" id="viceEmperorCard">
+        <div class="rank-card-top"><img src="https://ui-avatars.com/api/?name=Vice&background=1a0b2e&color=ffd700" alt="نائب الإمبراطور"></div>
         <div class="rank-card-bottom">
           <div class="rank-title">نائب الإمبراطور</div>
           <div class="rank-bio">لم يتم التعيين بعد</div>
@@ -31,89 +31,85 @@
       </div>
     </div>
 
-    <div class="grid-sections" id="homeSectionsGrid"></div>
+    <div class="grid-sections" id="homeSections"></div>
   </main>
 
-  <div class="modal" id="leaderModal">
-    <div class="modal-box">
-      <video id="modalLeaderVideo" controls style="width:100%;border-radius:12px;margin-bottom:12px;display:none;"></video>
-      <img id="modalLeaderImg" style="width:100%;max-height:260px;object-fit:cover;border-radius:12px;margin-bottom:12px;display:none;">
-      <h3 id="modalLeaderTitle" style="color:var(--gold-bright);margin-bottom:8px;"></h3>
-      <p id="modalLeaderBio" style="color:var(--text-light);margin-bottom:14px;line-height:1.6;"></p>
-      <div style="display:flex;gap:10px;flex-wrap:wrap;">
-        <a id="modalLeaderProfileBtn" class="btn btn-gold hidden" href="#">عرض الملف الشخصي</a>
-        <button class="btn" onclick="document.getElementById('leaderModal').classList.remove('active')">إغلاق</button>
-      </div>
+  <div id="rankModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.88);z-index:2000;align-items:center;justify-content:center;padding:16px;">
+    <div class="elite-card" style="max-width:450px;width:100%;text-align:center;position:relative;">
+      <button onclick="document.getElementById('rankModal').style.display='none'" style="position:absolute;top:12px;left:12px;background:none;border:none;color:#ffd700;font-size:1.5rem;cursor:pointer;">✕</button>
+      <video id="modalVideo" controls style="width:100%;border-radius:12px;max-height:260px;background:#000;margin-bottom:12px;"></video>
+      <h2 id="modalTitle" style="color:var(--gold-primary);margin-bottom:6px;"></h2>
+      <p id="modalBio" style="color:var(--text-main);margin-bottom:14px;"></p>
+      <button id="modalProfileBtn" class="btn-gold" style="display:none;width:100%;">عرض الملف الشخصي</button>
     </div>
   </div>
 
   <script type="module">
-    import { initLayout, NEON_ICONS } from "./app.js";
+    import { initLayout, NeonIcons, db, hasRankAtLeast } from './app.js';
+    import { ref, get } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 
-    const ctx = await initLayout("home");
-    if (ctx) {
-      const { emperorData, canSeeAdmin, canSeeForms } = ctx;
+    initLayout('index');
 
-      function renderLeader(cardId, data, fallbackTitle) {
-        if (!data || !data.title) return;
-        const card = document.getElementById(cardId);
-        card.innerHTML = `
-          <div class="rank-card-top"><img src="${data.image || 'https://ui-avatars.com/api/?name=E&background=1e0b36&color=ffd700'}" alt="${data.title}"></div>
-          <div class="rank-card-bottom">
-            <div class="rank-title">${data.title}</div>
-            <div class="rank-bio">${data.bio || ''}</div>
-          </div>
-        `;
-        card.onclick = () => {
-          const vid = document.getElementById("modalLeaderVideo");
-          const img = document.getElementById("modalLeaderImg");
-          if (data.video) {
-            vid.src = data.video;
-            vid.style.display = "block";
-            img.style.display = "none";
-          } else {
-            vid.style.display = "none";
-            img.src = data.image || "";
-            img.style.display = data.image ? "block" : "none";
-          }
-          document.getElementById("modalLeaderTitle").textContent = data.title || fallbackTitle;
-          document.getElementById("modalLeaderBio").textContent = data.bio || "";
-          const pBtn = document.getElementById("modalLeaderProfileBtn");
-          if (data.username) {
-            pBtn.href = `profile.html?u=${encodeURIComponent(data.username)}`;
-            pBtn.classList.remove("hidden");
-          } else {
-            pBtn.classList.add("hidden");
-          }
-          document.getElementById("leaderModal").classList.add("active");
-        };
-      }
+    const currentUser = JSON.parse(localStorage.getItem('elite_user') || 'null');
+    const userRank = currentUser?.rank || 'عضو';
+    const isRanked = userRank !== 'عضو';
+    const isFlagBearerPlus = hasRankAtLeast(userRank, 'حامل بيرق');
 
-      renderLeader("emperorCard", emperorData.emperor, "الإمبراطور");
-      renderLeader("viceCard", emperorData.vice, "نائب الإمبراطور");
+    const sections = [
+      { title: 'الرتب', link: 'ranks', icon: NeonIcons.ranks, show: true },
+      { title: 'النقابات', link: 'guilds', icon: NeonIcons.guilds, show: true },
+      { title: 'الصحيفة', link: 'news', icon: NeonIcons.news, show: true },
+      { title: 'الأدمن', link: 'admin', icon: NeonIcons.admin, show: isFlagBearerPlus },
+      { title: 'المحادثات', link: 'chats', icon: NeonIcons.chats, show: true },
+      { title: 'الإستمارات', link: 'forms', icon: NeonIcons.forms, show: isRanked },
+      { title: 'القوانين', link: 'rules', icon: NeonIcons.rules, show: true },
+      { title: 'البنك', link: 'bank', icon: NeonIcons.bank, show: true }
+    ];
 
-      const sections = [
-        { title: "الرتب", href: "ranks.html", icon: NEON_ICONS.ranks, show: true },
-        { title: "النقابات", href: "guilds.html", icon: NEON_ICONS.guilds, show: true },
-        { title: "الصحيفة", href: "news.html", icon: NEON_ICONS.news, show: true },
-        { title: "الأدمن", href: "admin.html", icon: NEON_ICONS.admin, show: canSeeAdmin },
-        { title: "المحادثات", href: "chats.html", icon: NEON_ICONS.chats, show: true },
-        { title: "الإستمارات", href: "forms.html", icon: NEON_ICONS.forms, show: canSeeForms },
-        { title: "القوانين", href: "rules.html", icon: NEON_ICONS.rules, show: true },
-        { title: "البنك", href: "bank.html", icon: NEON_ICONS.bank, show: true }
-      ];
+    const container = document.getElementById('homeSections');
+    sections.filter(s => s.show).forEach(sec => {
+      container.innerHTML += `
+        <a href="${sec.link}" class="section-card">
+          ${sec.icon.replace('neon-icon', 'neon-icon-lg')}
+          <span>${sec.title}</span>
+        </a>
+      `;
+    });
 
-      const grid = document.getElementById("homeSectionsGrid");
-      sections.filter(s => s.show).forEach(sec => {
-        const iconLg = sec.icon.replace('class="neon-icon', 'class="neon-icon neon-icon-lg');
-        grid.insertAdjacentHTML("beforeend", `
-          <a href="${sec.href}" class="section-card">
-            ${iconLg}
-            <span>${sec.title}</span>
-          </a>
-        `);
-      });
+    async function loadLeaders() {
+      const snap = await get(ref(db, 'leaders'));
+      if (!snap.exists()) return;
+      const leaders = snap.val();
+
+      if (leaders.emperor) renderLeaderCard('emperorCard', leaders.emperor);
+      if (leaders.viceEmperor) renderLeaderCard('viceEmperorCard', leaders.viceEmperor);
     }
+
+    function renderLeaderCard(elementId, data) {
+      const card = document.getElementById(elementId);
+      card.innerHTML = `
+        <div class="rank-card-top"><img src="${data.image}" alt="${data.title}"></div>
+        <div class="rank-card-bottom">
+          <div class="rank-title">${data.title}</div>
+          <div class="rank-bio">${data.bio}</div>
+        </div>
+      `;
+      card.onclick = () => {
+        document.getElementById('modalVideo').src = data.video || '';
+        document.getElementById('modalTitle').textContent = data.title;
+        document.getElementById('modalBio').textContent = data.bio;
+        const profBtn = document.getElementById('modalProfileBtn');
+        if (data.username) {
+          profBtn.style.display = 'block';
+          profBtn.onclick = () => location.href = `profile?u=${data.username}`;
+        } else {
+          profBtn.style.display = 'none';
+        }
+        document.getElementById('rankModal').style.display = 'flex';
+      };
+    }
+
+    loadLeaders();
   </script>
 </body>
 </html>
