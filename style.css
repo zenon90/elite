@@ -33,6 +33,31 @@ body {
   overflow-x: hidden;
 }
 
+/* أنيميشن التحميل: كرتان ذهبية وبنفسجية تدوران على مسار علامة اللانهاية */
+.infinity-loader-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+  width: 100%;
+}
+
+.infinity-svg {
+  width: 110px;
+  height: 56px;
+  overflow: visible;
+}
+
+.orb-gold {
+  fill: #ffd700;
+  filter: drop-shadow(0 0 8px #ffd700) drop-shadow(0 0 14px #ffd700);
+}
+
+.orb-purple {
+  fill: #b026ff;
+  filter: drop-shadow(0 0 8px #b026ff) drop-shadow(0 0 14px #e08aff);
+}
+
 /* الشريط العلوي */
 .top-bar {
   position: sticky;
@@ -197,7 +222,6 @@ body {
   font-weight: bold;
 }
 
-/* البطاقات فوق بعضها في عمود واحد */
 .grid-2 {
   display: flex;
   flex-direction: column;
@@ -235,7 +259,6 @@ body {
   box-shadow: var(--gold-glow);
 }
 
-/* بطاقات الرتب فوق بعضها */
 .rank-card {
   background: #0e0918;
   border: var(--border-gold);
@@ -290,7 +313,6 @@ body {
   line-height: 1.5;
 }
 
-/* توحيد الأيقونات النيونية باللون الذهبي */
 .neon-icon {
   width: 26px;
   height: 26px;
@@ -320,6 +342,11 @@ body {
   justify-content: center;
   gap: 8px;
   text-decoration: none;
+}
+
+.btn-gold:disabled, .btn-purple:disabled, .btn-danger:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 .btn-purple {
@@ -398,7 +425,7 @@ body {
   font-size: 0.95rem;
 }
 
-/* الأيقونة الطافية بالأسفل (زر الصوت والموسيقى) */
+/* الأيقونة الطافية بالأسفل */
 .floating-audio-btn {
   position: fixed;
   bottom: 22px;
