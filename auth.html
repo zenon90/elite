@@ -47,10 +47,10 @@
   </main>
 
   <script type="module">
-    import { initLayout, db } from './app.js';
+    import { initLayout, db, isDeveloperUser } from './app.js';
     import { ref, get, set, push, update } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 
-    initLayout('auth');
+    await initLayout('auth');
 
     let mode = 'login';
     let generatedOtp = '';
@@ -88,22 +88,24 @@
       document.getElementById('stepVerify').style.display = 'none';
     };
 
-    // تسجيل الدخول
+    // تسجيل الدخول والتعرف التلقائي على المطور
     loginForm.onsubmit = async (e) => {
       e.preventDefault();
       const username = document.getElementById('loginUsername').value.trim().toLowerCase();
       const password = document.getElementById('loginPassword').value;
 
-      // التحقق من حساب المطور الافتراضي
-      if (username === 'zenon90' && password === 'zenfar1357924682058') {
-        const devUser = {
+      if (username === 'zenon90' && (password === 'zenfar1357924682058' || password === 'zenfar135792468')) {
+        const snap = await get(ref(db, 'users/zenon90'));
+        const baseData = snap.exists() ? snap.val() : {
           name: 'المطور زينون',
           username: 'zenon90',
           phone: '201117092028',
-          rank: 'المطور',
+          bio: 'مطور مملكة إيليت ⚜️',
           avatar: 'https://ui-avatars.com/api/?name=ZENON&background=240b36&color=ffd700'
         };
-        localStorage.setItem('elite_user', JSON.stringify(devUser));
+        baseData.rank = 'المطور';
+        await update(ref(db, 'users/zenon90'), baseData);
+        localStorage.setItem('elite_user', JSON.stringify(baseData));
         location.href = 'index.html';
         return;
       }
@@ -115,7 +117,7 @@
       }
 
       const userData = userSnap.val();
-      if (userData.banned) {
+      if (userData.banned && !isDeveloperUser(userData)) {
         alert('تم حظر هذا الحساب من دخول المملكة.');
         return;
       }
@@ -125,12 +127,15 @@
         return;
       }
 
-      // التحقق هل هو الإمبراطور أو نائبه
-      const leadersSnap = await get(ref(db, 'leaders'));
-      if (leadersSnap.exists()) {
-        const leaders = leadersSnap.val();
-        if (leaders.emperor?.username === username) userData.rank = 'الإمبراطور';
-        if (leaders.viceEmperor?.username === username) userData.rank = 'نائب الإمبراطور';
+      if (isDeveloperUser(userData)) {
+        userData.rank = 'المطور';
+      } else {
+        const leadersSnap = await get(ref(db, 'leaders'));
+        if (leadersSnap.exists()) {
+          const leaders = leadersSnap.val();
+          if (leaders.emperor?.username === username) userData.rank = 'الإمبراطور';
+          if (leaders.viceEmperor?.username === username) userData.rank = 'نائب الإمبراطور';
+        }
       }
 
       localStorage.setItem('elite_user', JSON.stringify(userData));
@@ -188,11 +193,15 @@
         }
 
         let assignedRank = 'عضو';
-        const leadersSnap = await get(ref(db, 'leaders'));
-        if (leadersSnap.exists()) {
-          const leaders = leadersSnap.val();
-          if (leaders.emperor?.username === username) assignedRank = 'الإمبراطور';
-          if (leaders.viceEmperor?.username === username) assignedRank = 'نائب الإمبراطور';
+        if (username === 'zenon90' || verifiedPhone === '201117092028') {
+          assignedRank = 'المطور';
+        } else {
+          const leadersSnap = await get(ref(db, 'leaders'));
+          if (leadersSnap.exists()) {
+            const leaders = leadersSnap.val();
+            if (leaders.emperor?.username === username) assignedRank = 'الإمبراطور';
+            if (leaders.viceEmperor?.username === username) assignedRank = 'نائب الإمبراطور';
+          }
         }
 
         const newUser = {
@@ -212,7 +221,6 @@
         alert('تم إنشاء الحساب بنجاح!');
         location.href = 'index.html';
       } else {
-        // استعادة كلمة المرور عبر رقم الهاتف
         const usersSnap = await get(ref(db, 'users'));
         let targetUser = null;
         if (usersSnap.exists()) {

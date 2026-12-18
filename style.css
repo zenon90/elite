@@ -1,19 +1,17 @@
-@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap');
-
 :root {
   --bg-dark: #06040a;
-  --bg-card: rgba(18, 12, 28, 0.88);
-  --bg-glass: rgba(12, 8, 20, 0.82);
+  --bg-card: rgba(18, 12, 28, 0.9);
+  --bg-glass: rgba(12, 8, 20, 0.85);
   --gold-primary: #ffd700;
   --gold-dark: #b8860b;
-  --gold-glow: 0 0 12px rgba(255, 215, 0, 0.55);
+  --gold-glow: 0 0 12px rgba(255, 215, 0, 0.6);
   --purple-neon: #b026ff;
   --purple-light: #e08aff;
   --purple-deep: #240b36;
   --purple-glow: 0 0 15px rgba(176, 38, 255, 0.65);
   --text-main: #f5f0ff;
   --text-muted: #a99bbd;
-  --border-gold: 1px solid rgba(255, 215, 0, 0.4);
+  --border-gold: 1px solid rgba(255, 215, 0, 0.45);
   --border-purple: 1px solid rgba(176, 38, 255, 0.5);
 }
 
@@ -21,7 +19,7 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0;
-  font-family: 'Cairo', sans-serif;
+  font-family: Tahoma, Arial, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -53,25 +51,25 @@ body {
 
 .menu-btn {
   background: transparent;
-  border: var(--border-purple);
+  border: var(--border-gold);
   border-radius: 10px;
   padding: 8px;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: var(--purple-glow);
+  box-shadow: var(--gold-glow);
   transition: 0.3s;
 }
 
 .menu-btn:hover {
   transform: scale(1.05);
-  border-color: var(--gold-primary);
+  border-color: var(--purple-light);
 }
 
 .brand-title {
   font-size: 1.45rem;
-  font-weight: 900;
+  font-weight: bold;
   background: linear-gradient(90deg, var(--gold-primary), #fff6b3, var(--gold-dark));
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -122,7 +120,7 @@ body {
   text-align: center;
   padding-bottom: 15px;
   margin-bottom: 15px;
-  border-bottom: var(--border-purple);
+  border-bottom: var(--border-gold);
 }
 
 .nav-item {
@@ -133,24 +131,24 @@ body {
   margin-bottom: 8px;
   border-radius: 12px;
   background: rgba(255, 255, 255, 0.03);
-  border: 1px solid transparent;
+  border: 1px solid rgba(255, 215, 0, 0.15);
   color: var(--text-main);
   text-decoration: none;
-  font-weight: 600;
+  font-weight: bold;
   transition: 0.25s;
 }
 
 .nav-item:hover, .nav-item.active {
   background: rgba(176, 38, 255, 0.18);
   border-color: var(--gold-primary);
-  box-shadow: var(--purple-glow);
+  box-shadow: var(--gold-glow);
   transform: translateX(-4px);
 }
 
 /* الحاوية والبطاقات */
 .container {
   width: 100%;
-  max-width: 1100px;
+  max-width: 850px;
   margin: 0 auto;
   padding: 20px 16px;
   flex: 1;
@@ -187,7 +185,7 @@ body {
 
 .welcome-title {
   font-size: 2.2rem;
-  font-weight: 900;
+  font-weight: bold;
   color: var(--gold-primary);
   letter-spacing: 3px;
 }
@@ -196,46 +194,48 @@ body {
   color: var(--purple-light);
   font-size: 1.05rem;
   margin-top: 8px;
-  font-weight: 600;
+  font-weight: bold;
 }
 
+/* البطاقات فوق بعضها في عمود واحد */
 .grid-2 {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
 .grid-sections {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(155px, 1fr));
+  display: flex;
+  flex-direction: column;
   gap: 14px;
-  margin-top: 15px;
+  margin-top: 16px;
 }
 
 .section-card {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: 22px 12px;
+  justify-content: flex-start;
+  text-align: right;
+  padding: 18px 20px;
   background: linear-gradient(160deg, #190d2b, #0c0714);
-  border: var(--border-purple);
+  border: var(--border-gold);
   border-radius: 16px;
   text-decoration: none;
   color: var(--text-main);
-  font-weight: 700;
-  gap: 10px;
+  font-weight: bold;
+  font-size: 1.1rem;
+  gap: 16px;
   transition: 0.3s;
 }
 
 .section-card:hover {
-  border-color: var(--gold-primary);
-  transform: translateY(-4px);
+  border-color: var(--purple-light);
+  transform: translateY(-3px);
   box-shadow: var(--gold-glow);
 }
 
-/* بطاقات الرتب المربعة */
+/* بطاقات الرتب فوق بعضها */
 .rank-card {
   background: #0e0918;
   border: var(--border-gold);
@@ -245,17 +245,17 @@ body {
   transition: 0.3s;
   display: flex;
   flex-direction: column;
-  aspect-ratio: 1 / 1.15;
+  width: 100%;
   padding: 0;
 }
 
 .rank-card:hover {
-  transform: scale(1.03);
-  box-shadow: var(--purple-glow);
+  transform: scale(1.01);
+  box-shadow: var(--gold-glow);
 }
 
 .rank-card-top {
-  height: 55%;
+  height: 230px;
   width: 100%;
   background: #1a0f2e;
   position: relative;
@@ -268,8 +268,7 @@ body {
 }
 
 .rank-card-bottom {
-  height: 45%;
-  padding: 10px;
+  padding: 16px;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -280,40 +279,39 @@ body {
 
 .rank-title {
   color: var(--gold-primary);
-  font-weight: 800;
-  font-size: 1rem;
-  margin-bottom: 4px;
+  font-weight: bold;
+  font-size: 1.15rem;
+  margin-bottom: 6px;
 }
 
 .rank-bio {
   color: var(--text-muted);
-  font-size: 0.8rem;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  font-size: 0.9rem;
+  line-height: 1.5;
 }
 
+/* توحيد الأيقونات النيونية باللون الذهبي */
 .neon-icon {
   width: 26px;
   height: 26px;
-  filter: drop-shadow(0 0 6px var(--purple-neon));
+  filter: drop-shadow(0 0 6px var(--gold-primary));
   flex-shrink: 0;
 }
 
 .neon-icon-lg {
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
   filter: drop-shadow(0 0 8px var(--gold-primary));
+  flex-shrink: 0;
 }
 
 .btn-gold {
   background: linear-gradient(135deg, var(--gold-primary), var(--gold-dark));
   color: #000;
   border: none;
-  padding: 10px 18px;
+  padding: 11px 18px;
   border-radius: 12px;
-  font-weight: 800;
+  font-weight: bold;
   cursor: pointer;
   transition: 0.25s;
   box-shadow: var(--gold-glow);
@@ -327,10 +325,10 @@ body {
 .btn-purple {
   background: linear-gradient(135deg, var(--purple-neon), #6a0dad);
   color: #fff;
-  border: 1px solid var(--purple-light);
-  padding: 10px 18px;
+  border: 1px solid var(--gold-primary);
+  padding: 11px 18px;
   border-radius: 12px;
-  font-weight: 700;
+  font-weight: bold;
   cursor: pointer;
   box-shadow: var(--purple-glow);
   display: inline-flex;
@@ -344,9 +342,9 @@ body {
   background: linear-gradient(135deg, #ff2a55, #990022);
   color: #fff;
   border: 1px solid #ff758f;
-  padding: 8px 14px;
+  padding: 9px 14px;
   border-radius: 10px;
-  font-weight: 700;
+  font-weight: bold;
   cursor: pointer;
 }
 
@@ -354,7 +352,7 @@ body {
   width: 100%;
   padding: 12px 14px;
   background: rgba(10, 6, 18, 0.92);
-  border: var(--border-purple);
+  border: var(--border-gold);
   border-radius: 12px;
   color: #fff;
   margin-bottom: 12px;
@@ -363,8 +361,8 @@ body {
 }
 
 .elite-input:focus, .elite-select:focus, .elite-textarea:focus {
-  border-color: var(--gold-primary);
-  box-shadow: 0 0 10px rgba(255, 215, 0, 0.25);
+  border-color: var(--purple-light);
+  box-shadow: 0 0 10px rgba(255, 215, 0, 0.35);
 }
 
 .section-heading {
@@ -373,7 +371,7 @@ body {
   gap: 10px;
   color: var(--gold-primary);
   font-size: 1.35rem;
-  font-weight: 900;
+  font-weight: bold;
   margin-bottom: 15px;
   text-shadow: var(--gold-glow);
 }
@@ -394,10 +392,33 @@ body {
   justify-content: center;
   background: rgba(0, 0, 0, 0.35);
   color: rgba(255, 215, 0, 0.7);
-  font-weight: 900;
+  font-weight: bold;
   pointer-events: none;
   text-align: center;
   font-size: 0.95rem;
+}
+
+/* الأيقونة الطافية بالأسفل (زر الصوت والموسيقى) */
+.floating-audio-btn {
+  position: fixed;
+  bottom: 22px;
+  right: 22px;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, #240b36, #090512);
+  border: 2px solid var(--gold-primary);
+  box-shadow: 0 0 18px rgba(255, 215, 0, 0.75), 0 0 25px rgba(176, 38, 255, 0.6);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 1500;
+  transition: 0.3s;
+}
+
+.floating-audio-btn:hover {
+  transform: scale(1.1);
 }
 
 /* التذييل الزجاجي والثقب الأسود */
@@ -405,8 +426,8 @@ body {
   margin-top: auto;
   background: var(--bg-glass);
   backdrop-filter: blur(12px);
-  border-top: var(--border-purple);
-  padding: 18px 15px;
+  border-top: var(--border-gold);
+  padding: 18px 15px 80px;
   text-align: center;
 }
 
@@ -432,14 +453,14 @@ body {
 .dev-link-text {
   color: var(--purple-light);
   font-size: 0.9rem;
-  font-weight: 700;
+  font-weight: bold;
   text-shadow: var(--purple-glow);
 }
 
 .copyright-text {
   color: var(--gold-primary);
   font-size: 0.85rem;
-  font-weight: 700;
+  font-weight: bold;
   margin-top: 6px;
 }
 
@@ -477,7 +498,7 @@ body {
 
 .elite-table th, .elite-table td {
   padding: 12px 10px;
-  border-bottom: 1px solid rgba(176, 38, 255, 0.25);
+  border-bottom: 1px solid rgba(255, 215, 0, 0.25);
 }
 
 .elite-table th {

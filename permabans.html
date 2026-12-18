@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>المؤبدات - ⚜️ ELITE ⚜️</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="container">
+    <h2 class="section-heading" id="permaHeading"></h2>
+
+    <div class="elite-card">
+      <h3 style="color:var(--gold-primary);margin-bottom:12px;">إضافة رقم إلى المؤبدات</h3>
+      <input type="tel" id="permaPhoneInput" class="elite-input" placeholder="أدخل رقم الهاتف مع رمز الدولة (مثال: 2010xxxxxxxx)">
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <button class="btn-danger" id="addManualPermaBtn">إضافة رقم مؤبد</button>
+        <button class="btn-gold" id="syncContactsBtn">سحب المؤبدات من جهات الاتصال تلقائياً</button>
+      </div>
+      <p id="syncStatusText" style="color:var(--purple-light);font-size:0.85rem;margin-top:10px;"></p>
+    </div>
+
+    <div class="elite-card">
+      <h3 style="color:var(--gold-primary);margin-bottom:12px;">قائمة الأرقام المؤبدة (<span id="permaCount">0</span>)</h3>
+      <div id="permaListContainer"></div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { initLayout, NeonIcons, db, githubStorage, isDeveloperUser } from './app.js';
+    import { ref, get, set, remove, onValue } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+    const layoutState = await initLayout('permabans');
+    const currentUser = JSON.parse(localStorage.getItem('elite_user') || 'null');
+
+    if (!currentUser || !layoutState.isPermaSup) {
+      alert('هذا القسم مخصص لمشرفي المؤبدات فقط!');
+      location.href = 'index.html';
+    }
+
+    document.getElementById('permaHeading').innerHTML = `${NeonIcons.permabans} إدارة المؤبدات`;
+
+    async function savePermaNumber(rawPhone, sourceNote = 'إضافة يدوية') {
+      const cleanPhone = rawPhone.replace(/\D/g, '');
+      if (cleanPhone.length < 8) return false;
+
+      await set(ref(db, `permaBans/${cleanPhone}`), {
+        addedBy: currentUser.username,
+        note: sourceNote,
+        timestamp: Date.now()
+      });
+
+      const gh = await githubStorage('get', 'permabans.json');
+      const list = gh?.data || [];
+      if (!list.includes(cleanPhone)) {
+        list.push(cleanPhone);
+        await githubStorage('save', 'permabans.json', list);
+      }
+      return true;
+    }
+
+    document.getElementById('addManualPermaBtn').onclick = async () => {
+      const inp = document.getElementById('permaPhoneInput');
+      const ok = await savePermaNumber(inp.value, 'إضافة يدوية');
+      if (!ok) {
+        alert('يرجى إدخال رقم هاتف صحيح.');
+        return;
+      }
+      inp.value = '';
+      alert('تمت إضافة الرقم إلى قائمة المؤبدات بنجاح!');
+    };
+
+    // الوصول إلى جهات الاتصال وسحب أي اسم يحتوي على كلمة (مؤبد)
+    document.getElementById('syncContactsBtn').onclick = async () => {
+      const statusEl = document.getElementById('syncStatusText');
+      if (!('contacts' in navigator && 'ContactsManager' in window)) {
+        alert('متصفحك الحالي لا يدعم الوصول المباشر لجهات الاتصال. يرجى فتح الموقع عبر متصفح Chrome على الهاتف.');
+        return;
+      }
+
+      try {
+        const props = ['name', 'tel'];
+        const opts = { multiple: true };
+        const contacts = await navigator.contacts.select(props, opts);
+
+        let addedCount = 0;
+        for (const contact of contacts) {
+          const names = contact.name || [];
+          const tels = contact.tel || [];
+          const hasPermaWord = names.some(n => n && n.includes('مؤبد'));
+
+          if (hasPermaWord && tels.length > 0) {
+            for (const t of tels) {
+              const saved = await savePermaNumber(t, `من جهات الاتصال: ${names.join(' ')}`);
+              if (saved) addedCount++;
+            }
+          }
+        }
+
+        statusEl.textContent = addedCount > 0
+          ? `تم فحص جهات الاتصال وحفظ ${addedCount} رقم مؤبد بنجاح!`
+          : 'لم يتم العثور على أرقام مسجلة باسم يحتوي على كلمة (مؤبد) ضمن الاختيار.';
+      } catch (err) {
+        statusEl.textContent = 'تم إلغاء الإذن أو تعذر الوصول لجهات الاتصال.';
+      }
+    };
+
+    // عرض قائمة المؤبدات وإمكانية الإزالة
+    onValue(ref(db, 'permaBans'), (snap) => {
+      const container = document.getElementById('permaListContainer');
+      const countEl = document.getElementById('permaCount');
+      if (!snap.exists()) {
+        countEl.textContent = '0';
+        container.innerHTML = '<p style="color:var(--text-muted);">لا توجد أرقام مؤبدة حالياً.</p>';
+        return;
+      }
+
+      const items = [];
+      snap.forEach(child => items.push({ phone: child.key, ...child.val() }));
+      countEl.textContent = items.length.toString();
+
+      container.innerHTML = items.map(item => `
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:12px;border-bottom:1px solid rgba(255,215,0,0.25);">
+          <div>
+            <div style="color:var(--gold-primary);font-weight:bold;direction:ltr;text-align:right;">+${item.phone}</div>
+            <div style="font-size:0.8rem;color:var(--text-muted);">${item.note || 'مؤبد'}</div>
+          </div>
+          <button class="btn-danger" style="padding:6px 12px;font-size:0.85rem;" onclick="removePerma('${item.phone}')">إزالة</button>
+        </div>
+      `).join('');
+    });
+
+    window.removePerma = async (phone) => {
+      await remove(ref(db, `permaBans/${phone}`));
+      const gh = await githubStorage('get', 'permabans.json');
+      if (gh?.data) {
+        await githubStorage('save', 'permabans.json', gh.data.filter(p => p !== phone));
+      }
+    };
+  </script>
+</body>
+</html>

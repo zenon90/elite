@@ -10,10 +10,10 @@
   <main class="container">
     <h2 class="section-heading" id="panelHeading"></h2>
 
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
+    <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:16px;">
       <button class="btn-gold" onclick="showTab('ranksTab')">إضافة الرتب</button>
       <button class="btn-purple" onclick="showTab('guildsTab')">إضافة نقابة</button>
-      <button class="btn-purple" onclick="showTab('supervisorsTab')">الإشراف</button>
+      <button class="btn-purple" onclick="showTab('supervisorsTab')">إدارة الإشراف</button>
       <button class="btn-purple" onclick="showTab('formsRulesTab')">الاستمارات والقوانين</button>
       <button class="btn-purple" onclick="showTab('usersTab')">الأعضاء والحظر</button>
       <button class="btn-purple" onclick="showTab('reportsTab')">البلاغات</button>
@@ -90,19 +90,20 @@
       <button class="btn-gold" style="width:100%;" id="saveGuildBtn">إضافة النقابة</button>
     </section>
 
-    <!-- 3. إضافة وإزالة الإشراف -->
+    <!-- 3. إضافة وإزالة الإشراف (بما في ذلك مشرف مؤبدات) -->
     <section id="supervisorsTab" class="elite-card tab-section" style="display:none;">
       <h3 style="color:var(--gold-primary);margin-bottom:12px;">إدارة الإشراف</h3>
       <select id="supSectionSelect" class="elite-select">
-        <option value="news">الصحيفة</option>
-        <option value="admin">الأدمن</option>
-        <option value="bank">البنك</option>
+        <option value="news">مشرف الصحيفة</option>
+        <option value="admin">مشرف الأدمن</option>
+        <option value="bank">مشرف البنك</option>
+        <option value="permabans">مشرف مؤبدات</option>
       </select>
       <input type="text" id="supUsernameInput" class="elite-input" placeholder="اسم المستخدم">
       <input type="text" id="supTitleInput" class="elite-input" placeholder="لقب المشرف (يظهر في توقيع البنك)">
-      <div style="display:flex;gap:10px;">
-        <button class="btn-gold" style="flex:1;" id="addSupBtn">منح الإشراف</button>
-        <button class="btn-danger" style="flex:1;" id="removeSupBtn">إزالة الإشراف</button>
+      <div style="display:flex;flex-direction:column;gap:10px;">
+        <button class="btn-gold" id="addSupBtn">منح الإشراف</button>
+        <button class="btn-danger" id="removeSupBtn">إزالة الإشراف</button>
       </div>
     </section>
 
@@ -148,16 +149,16 @@
   </main>
 
   <script type="module">
-    import { initLayout, NeonIcons, db, githubStorage } from './app.js';
+    import { initLayout, NeonIcons, db, githubStorage, isDeveloperUser } from './app.js';
     import { ref, get, set, update, remove, onValue } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 
+    await initLayout('empire-panel');
     const currentUser = JSON.parse(localStorage.getItem('elite_user') || 'null');
-    if (!currentUser || !['الإمبراطور', 'نائب الإمبراطور', 'المطور'].includes(currentUser.rank)) {
+    if (!currentUser || (!['الإمبراطور', 'نائب الإمبراطور', 'المطور'].includes(currentUser.rank) && !isDeveloperUser(currentUser))) {
       alert('هذه اللوحة مخصصة للإمبراطور ونائبه والمطور فقط!');
       location.href = 'index.html';
     }
 
-    initLayout('empire-panel');
     document.getElementById('panelHeading').innerHTML = `${NeonIcons.panel} لوحة تحكم الإمبراطورية`;
 
     window.showTab = (tabId) => {
@@ -169,7 +170,6 @@
     let rankImgBase64 = '';
     let rankVidBase64 = '';
 
-    // إظهار زر النقابة عند اختيار رتبة نقابة
     document.getElementById('rankCategorySelect').onchange = async (e) => {
       const val = e.target.value;
       const wrapper = document.getElementById('guildSelectWrapper');
@@ -236,7 +236,6 @@
       alert('تم نشر بطاقة الرتبة بنجاح!');
     };
 
-    // إضافة نقابة
     document.getElementById('saveGuildBtn').onclick = async () => {
       const emoji = document.getElementById('guildEmojiInput').value.trim();
       const name = document.getElementById('guildNameInput').value.trim().toUpperCase();
@@ -253,7 +252,6 @@
       alert('تمت إضافة النقابة بنجاح!');
     };
 
-    // الإشراف
     document.getElementById('addSupBtn').onclick = async () => {
       const sec = document.getElementById('supSectionSelect').value;
       const user = document.getElementById('supUsernameInput').value.trim().toLowerCase();
@@ -271,7 +269,6 @@
       alert('تمت إزالة الإشراف.');
     };
 
-    // الاستمارات والقوانين
     document.getElementById('publishFormBtn').onclick = async () => {
       const name = document.getElementById('formNameInput').value.trim();
       const template = document.getElementById('formTemplateInput').value.trim();
@@ -297,7 +294,6 @@
       alert('تم نشر القانون!');
     };
 
-    // جدول المستخدمين
     onValue(ref(db, 'users'), (snap) => {
       const tbody = document.getElementById('usersTableBody');
       tbody.innerHTML = '';
@@ -326,7 +322,6 @@
       await update(ref(db, `users/${username}`), { banned: !isBanned });
     };
 
-    // البلاغات
     onValue(ref(db, 'reportedMessages'), (snap) => {
       const box = document.getElementById('reportsList');
       if (!snap.exists()) {
