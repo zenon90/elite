@@ -70,11 +70,9 @@ export function renderBannedScreen() {
   `;
 }
 
-// ضغط الصور تلقائياً (يقبل File أو String)
+// ضغط الصور تلقائياً
 export function compressImageFile(file, maxWidth = 850, quality = 0.78) {
   return new Promise((resolve, reject) => {
-    if (!file) return resolve('');
-    if (typeof file === 'string') return resolve(file);
     const reader = new FileReader();
     reader.onload = (e) => {
       const img = new Image();
@@ -115,19 +113,9 @@ export async function getGithubToken() {
   return '';
 }
 
-// رفع ملف وسائط إلى GitHub (يقبل Base64 String أو File/Blob)
+// رفع ملف وسائط إلى GitHub
 export async function uploadMediaToGithub(base64DataUrl, prefix = 'media') {
-  if (!base64DataUrl) return '';
-  if (typeof base64DataUrl !== 'string') {
-    base64DataUrl = await new Promise((resolve, reject) => {
-      const r = new FileReader();
-      r.onload = (e) => resolve(e.target.result);
-      r.onerror = reject;
-      r.readAsDataURL(base64DataUrl);
-    });
-  }
-  if (!base64DataUrl.startsWith('data:')) return base64DataUrl;
-
+  if (!base64DataUrl || !base64DataUrl.startsWith('data:')) return base64DataUrl;
   const token = await getGithubToken();
   if (!token) throw new Error("مفتاح GitHub غير محفوظ! أدخله في لوحة المطور أولاً.");
 
@@ -191,8 +179,7 @@ export async function githubStorage(action, fileName, contentData = null) {
       const rawRes = await fetch(`${data.download_url}?t=${Date.now()}`);
       parsedData = await rawRes.json();
     } else {
-      const decoded = decodeURIComponent(escape(atob(data.content.replace(/
-/g, ''))));
+      const decoded = decodeURIComponent(escape(atob(data.content.replace(/\n/g, ''))));
       parsedData = JSON.parse(decoded);
     }
     try { localStorage.setItem(`gh_cache_${fileName}`, JSON.stringify(parsedData)); } catch (e) {}
@@ -482,7 +469,7 @@ export async function initLayout(activePage = 'index') {
           <a href="rules" class="nav-item ${activePage === 'rules' ? 'active' : ''}">${NeonIcons.rules} القوانين</a>
           <a href="bank" class="nav-item ${activePage === 'bank' ? 'active' : ''}">${NeonIcons.bank} البنك</a>
           ${isPermaSup ? `<a href="permabans" class="nav-item ${activePage === 'permabans' ? 'active' : ''}">${NeonIcons.permabans} المؤبدات</a>` : ''}
-          <a href="https://github.com/zenon90/elite/releases/download/v1.0/app-debug.apk" id="downloadApkLink" class="nav-item">${NeonIcons.download} تثبيت التطبيق</a>
+          <a href="https://github.com/zenon90/elite/releases/latest/download/elite.apk" id="downloadApkLink" class="nav-item">${NeonIcons.download} تثبيت التطبيق</a>
           ${isHighLeader ? `<a href="empire-panel" class="nav-item ${activePage === 'empire-panel' ? 'active' : ''}">${NeonIcons.panel} لوحة تحكم الإمبراطورية</a>` : ''}
           ${isDev ? `<a href="dev-panel" class="nav-item ${activePage === 'dev-panel' ? 'active' : ''}">${NeonIcons.panel} لوحة تحكم المطور</a>` : ''}
           ${isDev ? `<a href="bot-panel" class="nav-item ${activePage === 'bot-panel' ? 'active' : ''}">${NeonIcons.bot} لوحة تحكم البوت</a>` : ''}
@@ -522,9 +509,10 @@ export async function initLayout(activePage = 'index') {
       overlay.style.display = 'none';
     };
 
+    // تنزيل مباشر لملف elite.apk من GitHub Releases (يدعم أحجاماً أكبر من 25 ميجابايت)
     document.getElementById('downloadApkLink').onclick = (e) => {
       e.preventDefault();
-      window.location.href = 'https://github.com/zenon90/elite/releases/download/v1.0/app-debug.apk';
+      window.location.href = 'https://github.com/zenon90/elite/releases/latest/download/elite.apk';
     };
 
     const logoutBtn = document.getElementById('logoutBtn');
