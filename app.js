@@ -70,8 +70,8 @@ export function renderBannedScreen() {
   `;
 }
 
-// تحويل أي File أو Blob إلى Base64 DataURL
-function fileToDataUrl(file) {
+// تحويل File/Blob إلى DataURL
+function readFileAsDataUrl(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = (e) => resolve(e.target.result);
@@ -80,13 +80,13 @@ function fileToDataUrl(file) {
   });
 }
 
-// ضغط الصور تلقائياً (يقبل File أو String DataURL)
+// ضغط الصور تلقائياً (يدعم File أو DataURL String)
 export function compressImageFile(fileOrStr, maxWidth = 850, quality = 0.78) {
   return new Promise((resolve, reject) => {
     if (!fileOrStr) return resolve('');
     if (typeof fileOrStr === 'string' && !fileOrStr.startsWith('data:')) return resolve(fileOrStr);
 
-    const processSrc = (src) => {
+    const handleSrc = (src) => {
       const img = new Image();
       img.onload = () => {
         const canvas = document.createElement('canvas');
@@ -107,14 +107,14 @@ export function compressImageFile(fileOrStr, maxWidth = 850, quality = 0.78) {
     };
 
     if (typeof fileOrStr === 'string') {
-      processSrc(fileOrStr);
+      handleSrc(fileOrStr);
     } else {
-      fileToDataUrl(fileOrStr).then(processSrc).catch(reject);
+      readFileAsDataUrl(fileOrStr).then(handleSrc).catch(reject);
     }
   });
 }
 
-// جلب مفتاح GitHub من Firebase أو الذاكرة المحلية مع التحديث الدائم
+// جلب مفتاح GitHub من Firebase أو الذاكرة المحلية
 export async function getGithubToken() {
   try {
     const snap = await get(ref(db, 'system/githubToken'));
@@ -127,7 +127,7 @@ export async function getGithubToken() {
   return (localStorage.getItem('elite_gh_token') || '').trim();
 }
 
-// رفع ملف وسائط إلى GitHub (يقبل File أو Blob أو Base64 String)
+// رفع ملف وسائط إلى GitHub (يدعم File أو Blob أو Base64 DataURL)
 export async function uploadMediaToGithub(inputData, prefix = 'media') {
   if (!inputData) return '';
 
@@ -136,7 +136,7 @@ export async function uploadMediaToGithub(inputData, prefix = 'media') {
     if (inputData.type && inputData.type.startsWith('image/')) {
       base64DataUrl = await compressImageFile(inputData);
     } else {
-      base64DataUrl = await fileToDataUrl(inputData);
+      base64DataUrl = await readFileAsDataUrl(inputData);
     }
   }
 
@@ -179,7 +179,7 @@ export async function uploadMediaToGithub(inputData, prefix = 'media') {
   return `https://raw.githubusercontent.com/${repo}/main/${filePath}`;
 }
 
-// التخزين السحابي في GitHub API + نسخة احتياطية فورية في Firebase لضمان الاستدعاء الدائم والسريع
+// التخزين السحابي في GitHub API + مرآة احتياطية فورية في Firebase لضمان الاستدعاء الدائم
 export async function githubStorage(action, fileName, contentData = null) {
   const safeKey = fileName.replace(/[^a-zA-Z0-9_-]/g, '_');
   const token = await getGithubToken();
@@ -187,7 +187,6 @@ export async function githubStorage(action, fileName, contentData = null) {
   const url = `https://api.github.com/repos/${repo}/contents/${fileName}`;
 
   if (action === "get") {
-    // 1. محاولة الجلب المباشر من GitHub API
     if (token) {
       try {
         const res = await fetch(`${url}?t=${Date.now()}`, {
@@ -214,7 +213,6 @@ export async function githubStorage(action, fileName, contentData = null) {
       } catch (e) {}
     }
 
-    // 2. الاستدعاء الاحتياطي من مرآة Firebase السريعة في حال عدم توفر المفتاح أو تأخر GitHub
     try {
       const mirrorSnap = await get(ref(db, `storageMirror/${safeKey}`));
       if (mirrorSnap.exists()) {
@@ -224,16 +222,12 @@ export async function githubStorage(action, fileName, contentData = null) {
       }
     } catch (e) {}
 
-    // 3. آخر حل من ذاكرة المتصفح
-    const localCached = localStorage.getItem(`gh_cache_${fileName}`);
-    if (localCached) {
-      return { data: JSON.parse(localCached), sha: null };
-    }
+    const cached = localStorage.getItem(`gh_cache_${fileName}`);
+    if (cached) return { data: JSON.parse(cached), sha: null };
     return null;
   }
 
   if (action === "save") {
-    // حفظ فوري في Firebase وذاكرة المتصفح أولاً لضمان عدم ضياع أي بيانات
     try { localStorage.setItem(`gh_cache_${fileName}`, JSON.stringify(contentData)); } catch (e) {}
     await set(ref(db, `storageMirror/${safeKey}`), contentData).catch(() => {});
 
@@ -241,7 +235,6 @@ export async function githubStorage(action, fileName, contentData = null) {
       throw new Error("مفتاح GitHub غير محفوظ! يرجى حفظه في لوحة تحكم المطور أولاً.");
     }
 
-    // جلب أحدث SHA من GitHub قبل الكتابة لتجنب خطأ التعارض (409 Conflict)
     let currentSha = null;
     const checkRes = await fetch(`${url}?t=${Date.now()}`, {
       headers: {
@@ -260,7 +253,6 @@ export async function githubStorage(action, fileName, contentData = null) {
       content: encoded,
       ...(currentSha ? { sha: currentSha } : {})
     };
-
     const res = await fetch(url, {
       method: "PUT",
       headers: {
@@ -270,7 +262,6 @@ export async function githubStorage(action, fileName, contentData = null) {
       },
       body: JSON.stringify(body)
     });
-
     if (!res.ok) {
       const errBody = await res.json().catch(() => ({}));
       throw new Error(`فشل الحفظ في GitHub (${res.status}): ${errBody.message || 'تأكد من صلاحية الكتابة للمفتاح'}`);
@@ -440,11 +431,12 @@ function enableSeamlessNavigation() {
     const anchor = e.target.closest('a');
     if (!anchor) return;
     const href = anchor.getAttribute('href');
-    if (!href || href.startsWith('#') || href.startsWith('http') || href.startsWith('mailto:') || anchor.target === '_blank') return;
+    if (!href || href.startsWith('#') || href.startsWith('http') || href.startsWith('mailto:') || anchor.target === '_blank' || anchor.id === 'downloadApkLink') return;
 
     e.preventDefault();
     const targetUrl = href.includes('.') || href.includes('?') ? href : `${href}.html`;
 
+    // تنقل فوري بدون تأخير زائد
     showGlobalLoader();
     try {
       const res = await fetch(targetUrl);
@@ -585,6 +577,7 @@ export async function initLayout(activePage = 'index') {
       overlay.style.display = 'none';
     };
 
+    // تنزيل مباشر للتطبيق من الرابط المحدد
     document.getElementById('downloadApkLink').onclick = (e) => {
       e.preventDefault();
       window.location.href = APK_DOWNLOAD_URL;
