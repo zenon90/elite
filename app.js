@@ -20,14 +20,14 @@ export const InfinityLoader = `
   <div class="infinity-loader-box">
     <svg class="infinity-svg" viewBox="0 0 120 60" xmlns="http://www.w3.org/2000/svg">
       <path id="infTrack" d="M30,30 C30,12 52,12 60,30 C68,48 90,48 90,30 C90,12 68,12 60,30 C52,48 30,48 30,30 Z"
-            fill="none" stroke="rgba(255,215,0,0.18)" stroke-width="2" />
-      <circle r="6" class="orb-gold">
-        <animateMotion dur="1.8s" repeatCount="indefinite">
+            fill="none" stroke="rgba(255,215,0,0.22)" stroke-width="2" />
+      <circle r="6.5" class="orb-gold">
+        <animateMotion dur="1.7s" repeatCount="indefinite">
           <mpath href="#infTrack"/>
         </animateMotion>
       </circle>
-      <circle r="6" class="orb-purple">
-        <animateMotion dur="1.8s" begin="-0.9s" repeatCount="indefinite">
+      <circle r="6.5" class="orb-purple">
+        <animateMotion dur="1.7s" begin="-0.85s" repeatCount="indefinite">
           <mpath href="#infTrack"/>
         </animateMotion>
       </circle>
@@ -36,21 +36,39 @@ export const InfinityLoader = `
 `;
 
 export function showGlobalLoader() {
-  if (document.getElementById('globalInfLoader')) return;
-  const div = document.createElement('div');
-  div.id = 'globalInfLoader';
-  div.style.cssText = 'position:fixed;inset:0;background:rgba(6,4,10,0.82);backdrop-filter:blur(6px);z-index:9999;display:flex;align-items:center;justify-content:center;';
-  div.innerHTML = InfinityLoader;
-  document.body.appendChild(div);
+  let div = document.getElementById('globalInfLoader');
+  if (!div) {
+    div = document.createElement('div');
+    div.id = 'globalInfLoader';
+    div.style.cssText = 'position:fixed;inset:0;background:rgba(6,4,10,0.85);backdrop-filter:blur(6px);z-index:99999;display:flex;align-items:center;justify-content:center;transition:opacity 0.25s;';
+    div.innerHTML = InfinityLoader;
+    document.body.appendChild(div);
+  }
+  div.style.display = 'flex';
+  div.style.opacity = '1';
 }
 
 export function hideGlobalLoader() {
   const el = document.getElementById('globalInfLoader');
-  if (el) el.remove();
+  if (el) {
+    el.style.opacity = '0';
+    setTimeout(() => { if (el) el.remove(); }, 250);
+  }
 }
 
-// ضغط الصور تلقائياً لضمان سرعة الحفظ في Firebase و GitHub بدون فشل
-export function compressImageFile(file, maxWidth = 900, quality = 0.78) {
+// إظهار شاشة اللانهاية فوراً عند فتح أي صفحة أو الانتقال إليها
+if (document.body) {
+  showGlobalLoader();
+} else {
+  document.addEventListener('DOMContentLoaded', showGlobalLoader);
+}
+
+window.addEventListener('load', () => {
+  setTimeout(hideGlobalLoader, 350);
+});
+
+// ضغط الصور تلقائياً
+export function compressImageFile(file, maxWidth = 850, quality = 0.78) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = (e) => {
@@ -77,7 +95,106 @@ export function compressImageFile(file, maxWidth = 900, quality = 0.78) {
   });
 }
 
-// جميع الأيقونات مرسومة بالنيون الذهبي
+// جلب مفتاح GitHub من Firebase أو الذاكرة المحلية
+export async function getGithubToken() {
+  try {
+    const snap = await get(ref(db, 'system/githubToken'));
+    if (snap.exists() && snap.val()) {
+      const tk = snap.val().trim();
+      localStorage.setItem('elite_gh_token', tk);
+      return tk;
+    }
+  } catch (e) {}
+  return (localStorage.getItem('elite_gh_token') || '').trim();
+}
+
+// رفع ملف وسائط (صورة أو فيديو) كملف مستقل إلى GitHub
+export async function uploadMediaToGithub(base64DataUrl, prefix = 'media') {
+  if (!base64DataUrl || !base64DataUrl.startsWith('data:')) return base64DataUrl;
+  const token = await getGithubToken();
+  if (!token) throw new Error("مفتاح GitHub غير محفوظ! أدخله في لوحة المطور أولاً.");
+
+  const matches = base64DataUrl.match(/^data:([^;]+);base64,(.+)$/);
+  if (!matches) return base64DataUrl;
+
+  const mime = matches[1];
+  const base64Content = matches[2];
+  const ext = mime.includes('video') ? 'mp4' : (mime.includes('png') ? 'png' : 'jpg');
+  const filePath = `media/${prefix}_${Date.now()}_${Math.floor(Math.random() * 999)}.${ext}`;
+
+  const repo = "zenon90/elite.storage";
+  const url = `https://api.github.com/repos/${repo}/contents/${filePath}`;
+
+  const res = await fetch(url, {
+    method: "PUT",
+    headers: {
+      "Authorization": `Bearer ${token}`,
+      "Accept": "application/vnd.github.v3+json",
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      message: `Upload ${filePath}`,
+      content: base64Content
+    })
+  });
+
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(`فشل رفع الوسائط (${res.status}): ${err.message || 'تحقق من صلاحية المفتاح'}`);
+  }
+
+  return `https://raw.githubusercontent.com/${repo}/main/${filePath}`;
+}
+
+// التخزين السحابي في GitHub API
+export async function githubStorage(action, fileName, contentData = null) {
+  const token = await getGithubToken();
+  if (!token) {
+    throw new Error("مفتاح GitHub غير محفوظ! يرجى حفظه في لوحة تحكم المطور أولاً.");
+  }
+
+  const repo = "zenon90/elite.storage";
+  const url = `https://api.github.com/repos/${repo}/contents/${fileName}`;
+  const headers = {
+    "Authorization": `Bearer ${token}`,
+    "Accept": "application/vnd.github.v3+json",
+    "Content-Type": "application/json"
+  };
+
+  if (action === "get") {
+    const res = await fetch(`${url}?t=${Date.now()}`, { headers });
+    if (res.status === 404) return null;
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => ({}));
+      throw new Error(`خطأ قراءة GitHub (${res.status}): ${errBody.message || 'تأكد من المفتاح والمستودع'}`);
+    }
+    const data = await res.json();
+    if (!data.content && data.download_url) {
+      const rawRes = await fetch(`${data.download_url}?t=${Date.now()}`);
+      const jsonVal = await rawRes.json();
+      return { data: jsonVal, sha: data.sha };
+    }
+    const decoded = decodeURIComponent(escape(atob(data.content.replace(/\n/g, ''))));
+    return { data: JSON.parse(decoded), sha: data.sha };
+  }
+
+  if (action === "save") {
+    const existing = await githubStorage("get", fileName);
+    const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(contentData, null, 2))));
+    const body = {
+      message: `Update ${fileName} via ELITE System`,
+      content: encoded,
+      ...(existing?.sha ? { sha: existing.sha } : {})
+    };
+    const res = await fetch(url, { method: "PUT", headers, body: JSON.stringify(body) });
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => ({}));
+      throw new Error(`فشل الحفظ في GitHub (${res.status}): ${errBody.message || 'تأكد من صلاحية الكتابة للمفتاح'}`);
+    }
+    return await res.json();
+  }
+}
+
 export const NeonIcons = {
   menu: `<svg class="neon-icon" viewBox="0 0 24 24" fill="none" stroke="#ffd700" stroke-width="2.2"><path d="M3 6h18M3 12h18M3 18h18" stroke-linecap="round"/></svg>`,
   home: `<svg class="neon-icon" viewBox="0 0 24 24" fill="none" stroke="#ffd700" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-9.5z"/></svg>`,
@@ -118,70 +235,26 @@ export function hasRankAtLeast(userRank, minRank) {
   return RANK_HIERARCHY.indexOf(userRank || "عضو") >= RANK_HIERARCHY.indexOf(minRank);
 }
 
-// التخزين السحابي في GitHub API مع معالجة الأخطاء بوضوح
-export async function githubStorage(action, fileName, contentData = null) {
-  const tokenSnap = await get(ref(db, 'system/githubToken'));
-  const token = (tokenSnap.val() || '').trim();
-  if (!token) {
-    throw new Error("مفتاح GitHub غير مضبوط! يرجى إدخال المفتاح في لوحة تحكم المطور أولاً.");
-  }
-
-  const repo = "zenon90/elite.storage";
-  const url = `https://api.github.com/repos/${repo}/contents/${fileName}`;
-  const headers = {
-    "Authorization": `Bearer ${token}`,
-    "Accept": "application/vnd.github.v3+json",
-    "Content-Type": "application/json"
-  };
-
-  if (action === "get") {
-    const res = await fetch(`${url}?t=${Date.now()}`, { headers });
-    if (res.status === 404) return null;
-    if (!res.ok) {
-      const errBody = await res.json().catch(() => ({}));
-      throw new Error(`خطأ في قراءة الذاكرة من GitHub (${res.status}): ${errBody.message || 'تأكد من صلاحيات المفتاح والمستودع'}`);
-    }
-    const data = await res.json();
-    const decoded = decodeURIComponent(escape(atob(data.content.replace(/\n/g, ''))));
-    return { data: JSON.parse(decoded), sha: data.sha };
-  }
-
-  if (action === "save") {
-    const existing = await githubStorage("get", fileName);
-    const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(contentData, null, 2))));
-    const body = {
-      message: `Update ${fileName} via ELITE System`,
-      content: encoded,
-      ...(existing?.sha ? { sha: existing.sha } : {})
-    };
-    const res = await fetch(url, { method: "PUT", headers, body: JSON.stringify(body) });
-    if (!res.ok) {
-      const errBody = await res.json().catch(() => ({}));
-      throw new Error(`فشل الحفظ في GitHub (${res.status}): ${errBody.message || 'تأكد من صلاحية Contents: Read & Write للمفتاح'}`);
-    }
-    return await res.json();
-  }
-}
-
 export async function cleanOldFirebaseData() {
-  const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
-  const now = Date.now();
-  const paths = ['news', 'adminPosts', 'privateMessages'];
+  try {
+    const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+    const now = Date.now();
+    const paths = ['news', 'adminPosts', 'privateMessages'];
 
-  for (const path of paths) {
-    const snap = await get(ref(db, path));
-    if (snap.exists()) {
-      snap.forEach(child => {
-        const val = child.val();
-        if (val.timestamp && (now - val.timestamp) > sevenDaysMs) {
-          remove(ref(db, `${path}/${child.key}`));
-        }
-      });
+    for (const path of paths) {
+      const snap = await get(ref(db, path));
+      if (snap.exists()) {
+        snap.forEach(child => {
+          const val = child.val();
+          if (val.timestamp && (now - val.timestamp) > sevenDaysMs) {
+            remove(ref(db, `${path}/${child.key}`));
+          }
+        });
+      }
     }
-  }
+  } catch (e) {}
 }
 
-// مشغل صوت عالمي مستمر في window بحيث لا يتوقف أثناء التنقل أو التفاعل
 function setupContinuousAudio() {
   if (!window.__eliteAudio) {
     const audio = new Audio('audio.mp3');
@@ -198,7 +271,6 @@ function setupContinuousAudio() {
     audio.currentTime = savedTime;
   }
 
-  // حفظ الموضع لحظياً
   if (!audio.__boundSaver) {
     audio.__boundSaver = true;
     setInterval(() => {
@@ -232,13 +304,13 @@ function setupContinuousAudio() {
         sessionStorage.setItem('elite_audio_playing', 'true');
         btn.innerHTML = NeonIcons.audioOn;
       }).catch(() => {
-        alert('تأكد من رفع ملف audio.mp3 في المجلد الرئيسي للموقع.');
+        alert('تأكد من وجود ملف audio.mp3 في المستودع.');
       });
     }
   };
 }
 
-// التنقل السلس بين الصفحات بدون قطع الصوت
+// إظهار شاشة اللانهاية عند التنقل بين أي صفحتين دائماً
 function enableSeamlessNavigation() {
   if (window.__seamlessNavBound) return;
   window.__seamlessNavBound = true;
@@ -249,16 +321,16 @@ function enableSeamlessNavigation() {
     const href = anchor.getAttribute('href');
     if (!href || href.startsWith('#') || href.startsWith('http') || href.startsWith('mailto:') || anchor.target === '_blank') return;
 
-    // إذا كان الصوت يعمل، نجلب الصفحة الجديدة ونبدل محتوى main بدون إيقاف الصوت
+    e.preventDefault();
+    showGlobalLoader();
+
     const audio = window.__eliteAudio;
     if (audio && !audio.paused) {
-      e.preventDefault();
       sessionStorage.setItem('elite_audio_time', audio.currentTime.toString());
       sessionStorage.setItem('elite_audio_playing', 'true');
 
       const targetUrl = href.includes('.') || href.includes('?') ? href : `${href}.html`;
       try {
-        showGlobalLoader();
         const res = await fetch(targetUrl);
         if (!res.ok) {
           location.href = href;
@@ -268,17 +340,14 @@ function enableSeamlessNavigation() {
         const parser = new DOMParser();
         const doc = parser.parseFromString(htmlText, 'text/html');
 
-        // إغلاق القائمة الجانبية إن كانت مفتوحة
         const sidebar = document.getElementById('eliteSidebar');
         const overlay = document.getElementById('sidebarOverlay');
         if (sidebar) sidebar.classList.remove('active');
         if (overlay) overlay.style.display = 'none';
 
-        // استبدال المحتوى الداخلي وتشغيل السكربتات الخاصة بالصفحة
         const oldMain = document.querySelector('main.container');
         const newMain = doc.querySelector('main.container');
         if (oldMain && newMain) {
-          // إزالة النوافذ المنبثقة القديمة خارج main
           document.querySelectorAll('body > div[id$="Modal"]').forEach(m => m.remove());
           oldMain.replaceWith(newMain);
           doc.querySelectorAll('body > div[id$="Modal"]').forEach(m => {
@@ -288,7 +357,6 @@ function enableSeamlessNavigation() {
           document.title = doc.title;
           history.pushState({}, '', href);
 
-          // تنفيذ السكربتات في الصفحة الجديدة
           const scripts = doc.querySelectorAll('script[type="module"]');
           for (const oldScript of scripts) {
             const newScript = document.createElement('script');
@@ -302,129 +370,140 @@ function enableSeamlessNavigation() {
       } catch {
         location.href = href;
       } finally {
-        hideGlobalLoader();
+        setTimeout(hideGlobalLoader, 300);
       }
+    } else {
+      setTimeout(() => {
+        location.href = href;
+      }, 220);
     }
   });
 }
 
 export async function initLayout(activePage = 'index') {
-  const currentUser = JSON.parse(localStorage.getItem('elite_user') || 'null');
-  const isDev = isDeveloperUser(currentUser);
-  if (currentUser && isDev && currentUser.rank !== 'المطور') {
-    currentUser.rank = 'المطور';
-    localStorage.setItem('elite_user', JSON.stringify(currentUser));
-  }
-
-  const userRank = currentUser?.rank || 'عضو';
-  const isRanked = userRank !== 'عضو';
-  const isFlagBearerPlus = hasRankAtLeast(userRank, 'حامل بيرق') || isDev;
-  const isHighLeader = ['الإمبراطور', 'نائب الإمبراطور', 'المطور'].includes(userRank) || isDev;
-
-  let isPermaSup = isHighLeader;
-  if (currentUser && !isPermaSup) {
-    const supSnap = await get(ref(db, `supervisors/permabans/${currentUser.username}`));
-    if (supSnap.exists()) isPermaSup = true;
-  }
-
-  if (!document.querySelector('header.top-bar')) {
-    const headerHTML = `
-      <header class="top-bar">
-        <button class="menu-btn" id="openSidebarBtn" aria-label="القائمة">${NeonIcons.menu}</button>
-        <div class="brand-title">⚜️ ELITE ⚜️</div>
-        <img src="${currentUser?.avatar || 'https://ui-avatars.com/api/?name=ELITE&background=1a0b2e&color=ffd700'}" 
-             alt="الملف الشخصي" class="top-avatar" onclick="location.href='${currentUser ? 'profile' : 'auth'}'">
-      </header>
-      <div class="sidebar-overlay" id="sidebarOverlay"></div>
-      <aside class="sidebar" id="eliteSidebar">
-        <div class="sidebar-header">
-          <div style="font-size:2rem;color:var(--gold-primary);">⚜️</div>
-          <div style="font-weight:bold;color:var(--gold-primary);">ELITE EMPIRE</div>
-          <div style="font-size:0.85rem;color:var(--purple-light);">${currentUser ? currentUser.name : 'زائر'} (${userRank})</div>
-        </div>
-        <nav>
-          <a href="index.html" class="nav-item ${activePage === 'index' ? 'active' : ''}">${NeonIcons.home} الشاشة الرئيسية</a>
-          <a href="ranks" class="nav-item ${activePage === 'ranks' ? 'active' : ''}">${NeonIcons.ranks} الرتب</a>
-          <a href="guilds" class="nav-item ${activePage === 'guilds' ? 'active' : ''}">${NeonIcons.guilds} النقابات</a>
-          <a href="news" class="nav-item ${activePage === 'news' ? 'active' : ''}">${NeonIcons.news} الصحيفة</a>
-          ${isFlagBearerPlus ? `<a href="admin" class="nav-item ${activePage === 'admin' ? 'active' : ''}">${NeonIcons.admin} الأدمن</a>` : ''}
-          <a href="chats" class="nav-item ${activePage === 'chats' ? 'active' : ''}">${NeonIcons.chats} المحادثات</a>
-          ${isRanked ? `<a href="forms" class="nav-item ${activePage === 'forms' ? 'active' : ''}">${NeonIcons.forms} الإستمارات</a>` : ''}
-          <a href="rules" class="nav-item ${activePage === 'rules' ? 'active' : ''}">${NeonIcons.rules} القوانين</a>
-          <a href="bank" class="nav-item ${activePage === 'bank' ? 'active' : ''}">${NeonIcons.bank} البنك</a>
-          ${isPermaSup ? `<a href="permabans" class="nav-item ${activePage === 'permabans' ? 'active' : ''}">${NeonIcons.permabans} المؤبدات</a>` : ''}
-          <a href="#" id="downloadApkLink" class="nav-item">${NeonIcons.download} تثبيت التطبيق</a>
-          ${isHighLeader ? `<a href="empire-panel" class="nav-item ${activePage === 'empire-panel' ? 'active' : ''}">${NeonIcons.panel} لوحة تحكم الإمبراطورية</a>` : ''}
-          ${isDev ? `<a href="dev-panel" class="nav-item ${activePage === 'dev-panel' ? 'active' : ''}">${NeonIcons.panel} لوحة تحكم المطور</a>` : ''}
-          ${isDev ? `<a href="bot-panel" class="nav-item ${activePage === 'bot-panel' ? 'active' : ''}">${NeonIcons.bot} لوحة تحكم البوت</a>` : ''}
-          ${currentUser ? `<a href="#" id="logoutBtn" class="nav-item" style="color:#ff4d6d;">${NeonIcons.logout} تسجيل الخروج</a>` : `<a href="auth" class="nav-item">${NeonIcons.user} تسجيل الدخول</a>`}
-        </nav>
-      </aside>
-    `;
-
-    const footerHTML = `
-      <button class="floating-audio-btn" id="floatingAudioBtn" title="تشغيل/إيقاف الموسيقى">
-        ${NeonIcons.audioOff}
-      </button>
-      <footer class="glass-footer">
-          <a href="https://wa.me/201117092028" target="_blank" class="blackhole-section">
-              <svg class="blackhole-svg" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
-                  <ellipse cx="100" cy="100" rx="85" ry="26" fill="none" stroke="#e08aff" stroke-width="3" transform="rotate(-20 100 100)" />
-                  <ellipse cx="100" cy="100" rx="70" ry="20" fill="none" stroke="#b026ff" stroke-width="2" transform="rotate(-20 100 100)" />
-                  <circle cx="100" cy="100" r="36" fill="#000000" stroke="#d46bff" stroke-width="2.5" />
-              </svg>
-              <span class="dev-link-text">التواصل مع المطور للشكاوى و الإقتراحات</span>
-          </a>
-          <div class="copyright-text">جميع الحقوق محفوظة ELITE EMPIRE ☑</div>
-      </footer>
-    `;
-
-    document.body.insertAdjacentHTML('afterbegin', headerHTML);
-    document.body.insertAdjacentHTML('beforeend', footerHTML);
-
-    const sidebar = document.getElementById('eliteSidebar');
-    const overlay = document.getElementById('sidebarOverlay');
-    document.getElementById('openSidebarBtn').onclick = () => {
-      sidebar.classList.add('active');
-      overlay.style.display = 'block';
-    };
-    overlay.onclick = () => {
-      sidebar.classList.remove('active');
-      overlay.style.display = 'none';
-    };
-
-    document.getElementById('downloadApkLink').onclick = async (e) => {
-      e.preventDefault();
-      showGlobalLoader();
-      try {
-        const apkSnap = await get(ref(db, 'system/apkUrl'));
-        if (apkSnap.exists() && apkSnap.val()) {
-          window.open(apkSnap.val(), '_blank');
-        } else {
-          alert('لم يتم رفع ملف التطبيق بعد من قبل المطور.');
-        }
-      } finally {
-        hideGlobalLoader();
-      }
-    };
-
-    const logoutBtn = document.getElementById('logoutBtn');
-    if (logoutBtn) {
-      logoutBtn.onclick = (e) => {
-        e.preventDefault();
-        localStorage.removeItem('elite_user');
-        location.href = 'auth';
-      };
+  showGlobalLoader();
+  try {
+    const currentUser = JSON.parse(localStorage.getItem('elite_user') || 'null');
+    const isDev = isDeveloperUser(currentUser);
+    if (currentUser && isDev && currentUser.rank !== 'المطور') {
+      currentUser.rank = 'المطور';
+      localStorage.setItem('elite_user', JSON.stringify(currentUser));
     }
+
+    const userRank = currentUser?.rank || 'عضو';
+    const isRanked = userRank !== 'عضو';
+    const isFlagBearerPlus = hasRankAtLeast(userRank, 'حامل بيرق') || isDev;
+    const isHighLeader = ['الإمبراطور', 'نائب الإمبراطور', 'المطور'].includes(userRank) || isDev;
+
+    let isPermaSup = isHighLeader;
+    if (currentUser && !isPermaSup) {
+      try {
+        const supSnap = await get(ref(db, `supervisors/permabans/${currentUser.username}`));
+        if (supSnap.exists()) isPermaSup = true;
+      } catch (e) {}
+    }
+
+    if (!document.querySelector('header.top-bar')) {
+      const headerHTML = `
+        <header class="top-bar">
+          <button class="menu-btn" id="openSidebarBtn" aria-label="القائمة">${NeonIcons.menu}</button>
+          <div class="brand-title">⚜️ ELITE ⚜️</div>
+          <img src="${currentUser?.avatar || 'https://ui-avatars.com/api/?name=ELITE&background=1a0b2e&color=ffd700'}" 
+               alt="الملف الشخصي" class="top-avatar" onclick="location.href='${currentUser ? 'profile' : 'auth'}'">
+        </header>
+        <div class="sidebar-overlay" id="sidebarOverlay"></div>
+        <aside class="sidebar" id="eliteSidebar">
+          <div class="sidebar-header">
+            <div style="font-size:2rem;color:var(--gold-primary);">⚜️</div>
+            <div style="font-weight:bold;color:var(--gold-primary);">ELITE EMPIRE</div>
+            <div style="font-size:0.85rem;color:var(--purple-light);">${currentUser ? currentUser.name : 'زائر'} (${userRank})</div>
+          </div>
+          <nav>
+            <a href="index.html" class="nav-item ${activePage === 'index' ? 'active' : ''}">${NeonIcons.home} الشاشة الرئيسية</a>
+            <a href="ranks" class="nav-item ${activePage === 'ranks' ? 'active' : ''}">${NeonIcons.ranks} الرتب</a>
+            <a href="guilds" class="nav-item ${activePage === 'guilds' ? 'active' : ''}">${NeonIcons.guilds} النقابات</a>
+            <a href="news" class="nav-item ${activePage === 'news' ? 'active' : ''}">${NeonIcons.news} الصحيفة</a>
+            ${isFlagBearerPlus ? `<a href="admin" class="nav-item ${activePage === 'admin' ? 'active' : ''}">${NeonIcons.admin} الأدمن</a>` : ''}
+            <a href="chats" class="nav-item ${activePage === 'chats' ? 'active' : ''}">${NeonIcons.chats} المحادثات</a>
+            ${isRanked ? `<a href="forms" class="nav-item ${activePage === 'forms' ? 'active' : ''}">${NeonIcons.forms} الإستمارات</a>` : ''}
+            <a href="rules" class="nav-item ${activePage === 'rules' ? 'active' : ''}">${NeonIcons.rules} القوانين</a>
+            <a href="bank" class="nav-item ${activePage === 'bank' ? 'active' : ''}">${NeonIcons.bank} البنك</a>
+            ${isPermaSup ? `<a href="permabans" class="nav-item ${activePage === 'permabans' ? 'active' : ''}">${NeonIcons.permabans} المؤبدات</a>` : ''}
+            <a href="#" id="downloadApkLink" class="nav-item">${NeonIcons.download} تثبيت التطبيق</a>
+            ${isHighLeader ? `<a href="empire-panel" class="nav-item ${activePage === 'empire-panel' ? 'active' : ''}">${NeonIcons.panel} لوحة تحكم الإمبراطورية</a>` : ''}
+            ${isDev ? `<a href="dev-panel" class="nav-item ${activePage === 'dev-panel' ? 'active' : ''}">${NeonIcons.panel} لوحة تحكم المطور</a>` : ''}
+            ${isDev ? `<a href="bot-panel" class="nav-item ${activePage === 'bot-panel' ? 'active' : ''}">${NeonIcons.bot} لوحة تحكم البوت</a>` : ''}
+            ${currentUser ? `<a href="#" id="logoutBtn" class="nav-item" style="color:#ff4d6d;">${NeonIcons.logout} تسجيل الخروج</a>` : `<a href="auth" class="nav-item">${NeonIcons.user} تسجيل الدخول</a>`}
+          </nav>
+        </aside>
+      `;
+
+      const footerHTML = `
+        <button class="floating-audio-btn" id="floatingAudioBtn" title="تشغيل/إيقاف الموسيقى">
+          ${NeonIcons.audioOff}
+        </button>
+        <footer class="glass-footer">
+            <a href="https://wa.me/201117092028" target="_blank" class="blackhole-section">
+                <svg class="blackhole-svg" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+                    <ellipse cx="100" cy="100" rx="85" ry="26" fill="none" stroke="#e08aff" stroke-width="3" transform="rotate(-20 100 100)" />
+                    <ellipse cx="100" cy="100" rx="70" ry="20" fill="none" stroke="#b026ff" stroke-width="2" transform="rotate(-20 100 100)" />
+                    <circle cx="100" cy="100" r="36" fill="#000000" stroke="#d46bff" stroke-width="2.5" />
+                </svg>
+                <span class="dev-link-text">التواصل مع المطور للشكاوى و الإقتراحات</span>
+            </a>
+            <div class="copyright-text">جميع الحقوق محفوظة ELITE EMPIRE ☑</div>
+        </footer>
+      `;
+
+      document.body.insertAdjacentHTML('afterbegin', headerHTML);
+      document.body.insertAdjacentHTML('beforeend', footerHTML);
+
+      const sidebar = document.getElementById('eliteSidebar');
+      const overlay = document.getElementById('sidebarOverlay');
+      document.getElementById('openSidebarBtn').onclick = () => {
+        sidebar.classList.add('active');
+        overlay.style.display = 'block';
+      };
+      overlay.onclick = () => {
+        sidebar.classList.remove('active');
+        overlay.style.display = 'none';
+      };
+
+      document.getElementById('downloadApkLink').onclick = async (e) => {
+        e.preventDefault();
+        showGlobalLoader();
+        try {
+          const apkSnap = await get(ref(db, 'system/apkUrl'));
+          if (apkSnap.exists() && apkSnap.val()) {
+            window.open(apkSnap.val(), '_blank');
+          } else {
+            alert('لم يتم رفع ملف التطبيق بعد من قبل المطور.');
+          }
+        } finally {
+          hideGlobalLoader();
+        }
+      };
+
+      const logoutBtn = document.getElementById('logoutBtn');
+      if (logoutBtn) {
+        logoutBtn.onclick = (e) => {
+          e.preventDefault();
+          localStorage.removeItem('elite_user');
+          location.href = 'auth';
+        };
+      }
+    }
+
+    setupContinuousAudio();
+    enableSeamlessNavigation();
+
+    if (currentUser?.username) {
+      update(ref(db, `users/${currentUser.username}`), { online: true, lastSeen: Date.now() }).catch(() => {});
+    }
+
+    cleanOldFirebaseData();
+    return { isPermaSup };
+  } finally {
+    setTimeout(hideGlobalLoader, 300);
   }
-
-  setupContinuousAudio();
-  enableSeamlessNavigation();
-
-  if (currentUser?.username) {
-    update(ref(db, `users/${currentUser.username}`), { online: true, lastSeen: Date.now() });
-  }
-
-  cleanOldFirebaseData();
-  return { isPermaSup };
 }

@@ -90,7 +90,7 @@
       <button class="btn-gold" style="width:100%;" id="saveGuildBtn">إضافة النقابة</button>
     </section>
 
-    <!-- 3. إضافة وإزالة الإشراف (بما في ذلك مشرف مؤبدات) -->
+    <!-- 3. إضافة وإزالة الإشراف -->
     <section id="supervisorsTab" class="elite-card tab-section" style="display:none;">
       <h3 style="color:var(--gold-primary);margin-bottom:12px;">إدارة الإشراف</h3>
       <select id="supSectionSelect" class="elite-select">
@@ -149,7 +149,7 @@
   </main>
 
   <script type="module">
-    import { initLayout, NeonIcons, db, githubStorage, isDeveloperUser } from './app.js';
+    import { initLayout, NeonIcons, db, githubStorage, isDeveloperUser, showGlobalLoader, hideGlobalLoader, compressImageFile, uploadMediaToGithub } from './app.js';
     import { ref, get, set, update, remove, onValue } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 
     await initLayout('empire-panel');
@@ -175,9 +175,14 @@
       const wrapper = document.getElementById('guildSelectWrapper');
       if (GUILD_RANKS.includes(val)) {
         wrapper.style.display = 'block';
-        const gStored = await githubStorage('get', 'guilds.json');
-        const guilds = gStored?.data || [];
-        document.getElementById('targetGuildSelect').innerHTML = guilds.map(g => `<option value="${g.name}">${g.emoji} ${g.name}</option>`).join('');
+        showGlobalLoader();
+        try {
+          const gStored = await githubStorage('get', 'guilds.json');
+          const guilds = gStored?.data || [];
+          document.getElementById('targetGuildSelect').innerHTML = guilds.map(g => `<option value="${g.name}">${g.emoji} ${g.name}</option>`).join('');
+        } finally {
+          hideGlobalLoader();
+        }
       } else {
         wrapper.style.display = 'none';
       }
@@ -188,12 +193,11 @@
       sel.style.display = sel.style.display === 'none' ? 'block' : 'none';
     };
 
-    document.getElementById('rankImgInput').onchange = (e) => {
+    document.getElementById('rankImgInput').onchange = async (e) => {
       const file = e.target.files[0];
       if (!file) return;
-      const r = new FileReader();
-      r.onload = () => { rankImgBase64 = r.result; document.getElementById('rankImgStatus').textContent = 'تم اختيار الصورة ✓'; };
-      r.readAsDataURL(file);
+      rankImgBase64 = await compressImageFile(file, 850, 0.8);
+      document.getElementById('rankImgStatus').textContent = 'تم تجهيز وضغط الصورة ✓';
     };
 
     document.getElementById('rankVidInput').onchange = (e) => {
@@ -212,28 +216,38 @@
 
       if (!title || !rankImgBase64) return alert('يرجى إدخال اللقب واختيار الصورة.');
 
-      const isGuildRank = GUILD_RANKS.includes(rankType);
-      const fileName = isGuildRank ? 'guild_ranks.json' : 'ranks.json';
-      const existing = await githubStorage('get', fileName);
-      const list = existing?.data || [];
+      showGlobalLoader();
+      try {
+        const imageUrl = await uploadMediaToGithub(rankImgBase64, 'rank_img');
+        const videoUrl = rankVidBase64 ? await uploadMediaToGithub(rankVidBase64, 'rank_vid') : '';
 
-      const newCard = {
-        rankType,
-        title,
-        bio,
-        username,
-        image: rankImgBase64,
-        video: rankVidBase64,
-        ...(isGuildRank ? { guildName: document.getElementById('targetGuildSelect').value } : {})
-      };
+        const isGuildRank = GUILD_RANKS.includes(rankType);
+        const fileName = isGuildRank ? 'guild_ranks.json' : 'ranks.json';
+        const existing = await githubStorage('get', fileName);
+        const list = existing?.data || [];
 
-      list.push(newCard);
-      await githubStorage('save', fileName, list);
+        const newCard = {
+          rankType,
+          title,
+          bio,
+          username,
+          image: imageUrl,
+          video: videoUrl,
+          ...(isGuildRank ? { guildName: document.getElementById('targetGuildSelect').value } : {})
+        };
 
-      if (username) {
-        await update(ref(db, `users/${username}`), { rank: rankType });
+        list.push(newCard);
+        await githubStorage('save', fileName, list);
+
+        if (username) {
+          await update(ref(db, `users/${username}`), { rank: rankType });
+        }
+        alert('تم نشر بطاقة الرتبة بنجاح!');
+      } catch (err) {
+        alert('فشل حفظ الرتبة: ' + err.message);
+      } finally {
+        hideGlobalLoader();
       }
-      alert('تم نشر بطاقة الرتبة بنجاح!');
     };
 
     document.getElementById('saveGuildBtn').onclick = async () => {
@@ -245,11 +259,18 @@
         return alert('يرجى إدخال شعار إيموجي واسم نقابة باللغة الإنجليزية فقط.');
       }
 
-      const existing = await githubStorage('get', 'guilds.json');
-      const list = existing?.data || [];
-      list.push({ emoji, name, description });
-      await githubStorage('save', 'guilds.json', list);
-      alert('تمت إضافة النقابة بنجاح!');
+      showGlobalLoader();
+      try {
+        const existing = await githubStorage('get', 'guilds.json');
+        const list = existing?.data || [];
+        list.push({ emoji, name, description });
+        await githubStorage('save', 'guilds.json', list);
+        alert('تمت إضافة النقابة بنجاح!');
+      } catch (err) {
+        alert('فشل إضافة النقابة: ' + err.message);
+      } finally {
+        hideGlobalLoader();
+      }
     };
 
     document.getElementById('addSupBtn').onclick = async () => {
@@ -257,16 +278,28 @@
       const user = document.getElementById('supUsernameInput').value.trim().toLowerCase();
       const title = document.getElementById('supTitleInput').value.trim();
       if (!user) return alert('اكتب اسم المستخدم.');
-      await set(ref(db, `supervisors/${sec}/${user}`), { active: true, title: title || user });
-      alert('تم منح الإشراف بنجاح!');
+      showGlobalLoader();
+      try {
+        await set(ref(db, `supervisors/${sec}/${user}`), { active: true, title: title || user });
+        alert('تم منح الإشراف بنجاح!');
+      } catch (err) {
+        alert('فشل منح الإشراف: ' + err.message);
+      } finally {
+        hideGlobalLoader();
+      }
     };
 
     document.getElementById('removeSupBtn').onclick = async () => {
       const sec = document.getElementById('supSectionSelect').value;
       const user = document.getElementById('supUsernameInput').value.trim().toLowerCase();
       if (!user) return alert('اكتب اسم المستخدم.');
-      await remove(ref(db, `supervisors/${sec}/${user}`));
-      alert('تمت إزالة الإشراف.');
+      showGlobalLoader();
+      try {
+        await remove(ref(db, `supervisors/${sec}/${user}`));
+        alert('تمت إزالة الإشراف.');
+      } finally {
+        hideGlobalLoader();
+      }
     };
 
     document.getElementById('publishFormBtn').onclick = async () => {
@@ -275,11 +308,18 @@
       const explanation = document.getElementById('formExplainInput').value.trim();
       if (!name || !template) return alert('يرجى إدخال اسم الإستمارة ونصها.');
 
-      const existing = await githubStorage('get', 'forms.json');
-      const list = existing?.data || [];
-      list.push({ name, template, explanation });
-      await githubStorage('save', 'forms.json', list);
-      alert('تم نشر الإستمارة!');
+      showGlobalLoader();
+      try {
+        const existing = await githubStorage('get', 'forms.json');
+        const list = existing?.data || [];
+        list.push({ name, template, explanation });
+        await githubStorage('save', 'forms.json', list);
+        alert('تم نشر الإستمارة!');
+      } catch (err) {
+        alert('فشل نشر الإستمارة: ' + err.message);
+      } finally {
+        hideGlobalLoader();
+      }
     };
 
     document.getElementById('publishRuleBtn').onclick = async () => {
@@ -287,11 +327,18 @@
       const content = document.getElementById('ruleContentInput').value.trim();
       if (!title || !content) return alert('يرجى إدخال عنوان القانون ونصه.');
 
-      const existing = await githubStorage('get', 'rules.json');
-      const list = existing?.data || [];
-      list.push({ title, content });
-      await githubStorage('save', 'rules.json', list);
-      alert('تم نشر القانون!');
+      showGlobalLoader();
+      try {
+        const existing = await githubStorage('get', 'rules.json');
+        const list = existing?.data || [];
+        list.push({ title, content });
+        await githubStorage('save', 'rules.json', list);
+        alert('تم نشر القانون!');
+      } catch (err) {
+        alert('فشل نشر القانون: ' + err.message);
+      } finally {
+        hideGlobalLoader();
+      }
     };
 
     onValue(ref(db, 'users'), (snap) => {
