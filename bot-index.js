@@ -4,9 +4,9 @@ const cron = require('node-cron');
 const { Jimp, loadFont } = require('jimp');
 const { SANS_32_WHITE, SANS_16_WHITE } = require('jimp/fonts');
 
-// منع توقف السيرفر نهائياً عند حدوث أي خطأ مؤقت من خوادم واتساب (مثل statusCode 500 أو SessionError)
+// 1. حماية شاملة ضد التوقف النهائي: لا يتوقف البوت أبداً مهما حدث
 process.on('uncaughtException', (err) => {
-  console.error('⚠️ Uncaught Exception:', err.message);
+  console.error('⚠️ Uncaught Exception:', err?.message || err);
 });
 process.on('unhandledRejection', (reason) => {
   console.error('⚠️ Unhandled Rejection:', reason?.message || reason);
@@ -168,298 +168,347 @@ function isParticipantPermaBanned(participantJid, permaBansObj) {
   return false;
 }
 
+let currentSock = null;
+let isSocketOpen = false;
 let lastPairTimestamp = 0;
 
-async function startEliteBot() {
-  await dbSet('botControl/status', 'جاري تهيئة الاتصال...');
-  const { state, saveCreds } = await useFirebaseAuthState();
-  const { version } = await fetchLatestBaileysVersion();
+// نبض مستمر كل 20 ثانية لإبقاء البوت نشطاً وحالته محدثة في Firebase
+setInterval(async () => {
+  if (isSocketOpen && currentSock?.user) {
+    await dbSet('botControl/heartbeat', Date.now());
+  }
+}, 20000);
 
-  const sock = makeWASocket({
-    version,
-    logger: pino({ level: 'silent' }),
-    auth: state,
-    printQRInTerminal: false,
-    browser: Browsers.ubuntu('Chrome'),
-    connectTimeoutMs: 60000,
-    defaultQueryTimeoutMs: 60000,
-    keepAliveIntervalMs: 25000,
-    syncFullHistory: false,
-    retryRequestDelayMs: 2000
-  });
+// إرسال رموز التحقق عبر واتساب (مع إصلاح bad-request وحل مشكلة رقم 201070293736)
+const processingOtps = new Set();
+setInterval(async () => {
+  if (!isSocketOpen || !currentSock?.user) return;
+  const queue = await dbGet('verificationQueue');
+  if (!queue || typeof queue !== 'object') return;
 
-  sock.ev.on('creds.update', saveCreds);
+  for (const [id, req] of Object.entries(queue)) {
+    if (!req || !req.phone || !req.code || processingOtps.has(id)) continue;
 
-  // طلب كود الربط (8 رموز)
-  setInterval(async () => {
-    try {
-      const req = await dbGet('botControl/pairRequest');
-      if (req && req.phone && req.requestedAt && req.requestedAt > lastPairTimestamp) {
-        if (!sock.authState.creds.registered) {
-          lastPairTimestamp = req.requestedAt;
-          const cleanNum = req.phone.replace(/\D/g, '');
-          await dbSet('botControl/status', `جاري طلب كود الربط للرقم ${cleanNum}...`);
-          const code = await sock.requestPairingCode(cleanNum);
-          const formattedCode = code?.match(/.{1,4}/g)?.join('-') || code;
-          await dbSet('botControl/pairingCode', formattedCode);
-          await dbSet('botControl/status', 'تم إصدار كود الربط ✓ أدخله في واتساب');
-        } else {
-          lastPairTimestamp = req.requestedAt;
-          await dbSet('botControl/status', 'البوت متصل ومسجل بالفعل!');
-        }
-      }
-    } catch (err) {
-      await dbSet('botControl/status', `خطأ في طلب الكود: ${err.message}`);
+    if (req.timestamp && (Date.now() - req.timestamp) > 5 * 60 * 1000) {
+      await dbDelete(`verificationQueue/${id}`);
+      continue;
     }
-  }, 3000);
 
-  // إرسال رموز التحقق عبر واتساب (مع إصلاح bad-request وحذف الطلبات المنتهية)
-  const processingOtps = new Set();
-  setInterval(async () => {
-    if (!sock.user) return;
-    const queue = await dbGet('verificationQueue');
-    if (!queue || typeof queue !== 'object') return;
+    processingOtps.add(id);
+    try {
+      let cleanPhone = String(req.phone).replace(/\D/g, '');
+      if (cleanPhone.startsWith('00')) cleanPhone = cleanPhone.slice(2);
+      if (cleanPhone.startsWith('01') && cleanPhone.length === 11) cleanPhone = '2' + cleanPhone;
 
-    for (const [id, req] of Object.entries(queue)) {
-      if (!req || !req.phone || !req.code || processingOtps.has(id)) continue;
+      const targetJid = `${cleanPhone}@s.whatsapp.net`;
+      const otpMessage = `⚜️ *مملكة إيليت - ELITE EMPIRE* ⚜️\n\nرمز التحقق الخاص بك هو:\n*${req.code}*\n\nيرجى عدم مشاركة الرمز مع أي شخص.`;
 
-      // حذف الطلبات القديمة التي مر عليها أكثر من 5 دقائق حتى لا تتراكم
-      if (req.timestamp && (Date.now() - req.timestamp) > 5 * 60 * 1000) {
-        await dbDelete(`verificationQueue/${id}`);
-        continue;
-      }
+      // تنبيه حضور المحادثة أولاً لتفادي خطأ bad-request في الجلسات الجديدة
+      await currentSock.presenceSubscribe(targetJid).catch(() => {});
+      await new Promise(r => setTimeout(r, 400));
 
-      processingOtps.add(id);
-
+      await currentSock.sendMessage(targetJid, { text: otpMessage });
+      console.log(`✅ Sent OTP ${req.code} to ${targetJid}`);
+      await dbDelete(`verificationQueue/${id}`);
+    } catch (err) {
+      console.error(`❌ OTP send error for ${req.phone}:`, err?.message || err);
+      // محاولة ثانية بصيغة نص مبسطة بدون تنسيق
       try {
         let cleanPhone = String(req.phone).replace(/\D/g, '');
-        if (cleanPhone.startsWith('00')) cleanPhone = cleanPhone.slice(2);
         if (cleanPhone.startsWith('01') && cleanPhone.length === 11) cleanPhone = '2' + cleanPhone;
-
-        // إرسال مباشر للـ JID القياسي بدون استدعاء onWhatsApp التي تسبب bad-request أحياناً
-        const targetJid = `${cleanPhone}@s.whatsapp.net`;
-
-        await sock.sendMessage(targetJid, {
-          text: `⚜️ *مملكة إيليت - ELITE EMPIRE* ⚜️\n\nرمز التحقق الخاص بك هو:\n*${req.code}*\n\nيرجى عدم مشاركة الرمز مع أي شخص.`
+        await currentSock.sendMessage(`${cleanPhone}@s.whatsapp.net`, {
+          text: `رمز التحقق الخاص بك في مملكة إيليت هو: ${req.code}`
         });
-        console.log(`✅ Sent OTP ${req.code} to ${targetJid}`);
-        await dbDelete(`verificationQueue/${id}`);
-      } catch (err) {
-        console.error(`❌ OTP send error for ${req.phone}:`, err.message);
-        // حذف الطلب الفاشل حتى لا يعيد المحاولة للأبد ويسبب ضغطاً
-        await dbDelete(`verificationQueue/${id}`);
-      } finally {
-        processingOtps.delete(id);
+        console.log(`✅ Sent OTP (fallback) ${req.code} to ${cleanPhone}`);
+      } catch (e2) {}
+      await dbDelete(`verificationQueue/${id}`);
+    } finally {
+      processingOtps.delete(id);
+    }
+  }
+}, 2500);
+
+// فحص دوري للمؤبدات في كل الجروبات
+setInterval(async () => {
+  if (!isSocketOpen || !currentSock?.user) return;
+  try {
+    const permaBans = await dbGet('permaBans');
+    if (!permaBans) return;
+    const groups = await currentSock.groupFetchAllParticipating();
+    for (const [groupJid, meta] of Object.entries(groups)) {
+      for (const p of meta.participants) {
+        if (isParticipantPermaBanned(p.id, permaBans)) {
+          await currentSock.groupParticipantsUpdate(groupJid, [p.id], 'remove').catch(() => {});
+        }
       }
     }
-  }, 2500);
+  } catch (e) {}
+}, 25000);
 
-  // فحص دوري للمؤبدات في كل الجروبات
-  setInterval(async () => {
-    if (!sock.user) return;
-    try {
-      const permaBans = await dbGet('permaBans');
-      if (!permaBans) return;
-      const groups = await sock.groupFetchAllParticipating();
-      for (const [groupJid, meta] of Object.entries(groups)) {
-        for (const p of meta.participants) {
-          if (isParticipantPermaBanned(p.id, permaBans)) {
-            await sock.groupParticipantsUpdate(groupJid, [p.id], 'remove').catch(() => {});
+// جدولة نشر الحسب اليومي الساعة 11:30 صباحاً بتوقيت مصر
+cron.schedule('30 11 * * *', async () => {
+  if (!isSocketOpen || !currentSock?.user) return;
+  const cairoTime = new Date(new Date().toLocaleString("en-US", { timeZone: "Africa/Cairo" }));
+  const dateKey = cairoTime.toISOString().split('T')[0];
+
+  const config = await dbGet('botConfig');
+  if (!config || !config.statsPublishGroup || !config.mainGroups) return;
+
+  const targetPublishGroup = config.statsPublishGroup.trim();
+
+  for (const [safeKey, groupData] of Object.entries(config.mainGroups)) {
+    const groupJid = (groupData.jid || safeKey.replace('_g_us', '@g.us')).trim();
+    const dbGroupKey = groupJid.replace(/[.@]/g, '_');
+    const statsObj = (await dbGet(`dailyStats/${dateKey}/${dbGroupKey}`)) || {};
+
+    let totalGroupMsgs = 0;
+    const statsArray = Object.entries(statsObj)
+      .map(([phone, count]) => {
+        totalGroupMsgs += count;
+        return { phone: `+${phone}`, count };
+      })
+      .sort((a, b) => b.count - a.count);
+
+    const imageBuffer = await generateActivityImage(groupData.name || 'ELITE GROUP', statsArray);
+    const captionTemplate = groupData.message || '⚜️ إجمالي تفاعل اليوم: {number}';
+    const finalCaption = captionTemplate.replace('{number}', totalGroupMsgs.toString());
+
+    await currentSock.sendMessage(targetPublishGroup, {
+      image: imageBuffer,
+      caption: finalCaption
+    }).catch(() => {});
+  }
+}, { timezone: "Africa/Cairo" });
+
+async function startEliteBot() {
+  try {
+    await dbSet('botControl/status', 'جاري تهيئة الاتصال...');
+    const { state, saveCreds } = await useFirebaseAuthState();
+    const { version } = await fetchLatestBaileysVersion();
+
+    const sock = makeWASocket({
+      version,
+      logger: pino({ level: 'silent' }),
+      auth: state,
+      printQRInTerminal: false,
+      browser: Browsers.ubuntu('Chrome'),
+      connectTimeoutMs: 60000,
+      defaultQueryTimeoutMs: 60000,
+      keepAliveIntervalMs: 20000,
+      syncFullHistory: false,
+      retryRequestDelayMs: 2000
+    });
+
+    currentSock = sock;
+    sock.ev.on('creds.update', saveCreds);
+
+    // طلب كود الربط (8 رموز)
+    const pairChecker = setInterval(async () => {
+      if (currentSock !== sock) {
+        clearInterval(pairChecker);
+        return;
+      }
+      try {
+        const req = await dbGet('botControl/pairRequest');
+        if (req && req.phone && req.requestedAt && req.requestedAt > lastPairTimestamp) {
+          if (!sock.authState.creds.registered) {
+            lastPairTimestamp = req.requestedAt;
+            const cleanNum = req.phone.replace(/\D/g, '');
+            await dbSet('botControl/status', `جاري طلب كود الربط للرقم ${cleanNum}...`);
+            const code = await sock.requestPairingCode(cleanNum);
+            const formattedCode = code?.match(/.{1,4}/g)?.join('-') || code;
+            await dbSet('botControl/pairingCode', formattedCode);
+            await dbSet('botControl/status', 'تم إصدار كود الربط ✓ أدخله في واتساب');
+          } else {
+            lastPairTimestamp = req.requestedAt;
+            await dbSet('botControl/status', 'البوت متصل ومسجل بالفعل!');
+          }
+        }
+      } catch (err) {
+        await dbSet('botControl/status', `خطأ في طلب الكود: ${err.message}`);
+      }
+    }, 3000);
+
+    // مراقبة الرسائل في الخاص والجروبات
+    sock.ev.on('messages.upsert', async ({ messages }) => {
+      for (const msg of messages) {
+        if (!msg.message) continue;
+
+        const chatId = msg.key.remoteJid;
+        if (!chatId || chatId === 'status@broadcast') continue;
+
+        const isGroup = chatId.endsWith('@g.us');
+        const sender = isGroup ? (msg.key.participant || msg.participant || chatId) : chatId;
+        const unwrapped = unwrapMessage(msg.message);
+        const textBody = (
+          unwrapped?.conversation ||
+          unwrapped?.extendedTextMessage?.text ||
+          unwrapped?.imageMessage?.caption ||
+          unwrapped?.videoMessage?.caption ||
+          ''
+        ).trim();
+
+        // 1. أمر ".بوت" في الخاص أو الجروبات للتأكد أن البوت نشط ويعمل
+        if (textBody === '.بوت') {
+          await sock.sendMessage(chatId, {
+            text: 'زنيتسو عمكم'
+          }, { quoted: msg }).catch(() => {});
+          continue;
+        }
+
+        // 2. أمر "هلو" في الخاص يرسل JID المستخدم الذي تتحدث معه
+        if (!isGroup && /^هلو$/i.test(textBody)) {
+          await sock.sendMessage(chatId, {
+            text: `⚜️ *JID المستخدم:*\n\n${chatId}`
+          }, { quoted: msg }).catch(() => {});
+          continue;
+        }
+
+        // باقي الأوامر والحماية داخل الجروبات
+        if (!isGroup) continue;
+
+        // 3. الحماية الفورية: حذف جهة الاتصال -> إغلاق الجروب -> طرد المرسل -> فتح الجروب
+        if (!msg.key.fromMe && containsContactCard(msg.message)) {
+          try {
+            await Promise.all([
+              sock.sendMessage(chatId, { delete: msg.key }).catch(() => {}),
+              sock.groupSettingUpdate(chatId, 'announcement').catch(() => {})
+            ]);
+            await sock.groupParticipantsUpdate(chatId, [sender], 'remove').catch(() => {});
+            await sock.groupSettingUpdate(chatId, 'not_announcement').catch(() => {});
+          } catch (err) {}
+          continue;
+        }
+
+        // 4. أمر "هلو جروب" لإحضار JID الجروب الحالي
+        if (/^هلو\s+جروب$/i.test(textBody)) {
+          await sock.sendMessage(chatId, {
+            text: `⚜️ *JID الجروب الحالي:*\n\n${chatId}`
+          }, { quoted: msg }).catch(() => {});
+          continue;
+        }
+
+        // 5. أمر "هلو" في الجروب لإحضار JID العضو
+        if (/^هلو(?:\s+|$)/i.test(textBody)) {
+          const query = textBody.replace(/^هلو\s*/i, '').trim();
+          const contextInfo = unwrapped?.extendedTextMessage?.contextInfo || {};
+          const mentioned = contextInfo.mentionedJid || [];
+          const quotedParticipant = contextInfo.participant;
+
+          if (mentioned.length > 0) {
+            await sock.sendMessage(chatId, {
+              text: `⚜️ *JID المستخدم:*\n${mentioned[0]}`
+            }, { quoted: msg }).catch(() => {});
+            continue;
+          }
+
+          if (quotedParticipant) {
+            await sock.sendMessage(chatId, {
+              text: `⚜️ *JID المستخدم:*\n${quotedParticipant}`
+            }, { quoted: msg }).catch(() => {});
+            continue;
+          }
+
+          const digits = query.replace(/\D/g, '');
+          if (digits.length >= 7) {
+            let cleanDigits = digits;
+            if (cleanDigits.startsWith('01') && cleanDigits.length === 11) cleanDigits = '2' + cleanDigits;
+            const resolvedJid = `${cleanDigits}@s.whatsapp.net`;
+
+            await sock.sendMessage(chatId, {
+              text: `⚜️ *JID المستخدم:*\n${resolvedJid}`
+            }, { quoted: msg }).catch(() => {});
+            continue;
+          }
+
+          if (query.length > 0) {
+            try {
+              const meta = await sock.groupMetadata(chatId);
+              const cleanQuery = query.replace('@', '').toLowerCase();
+              const found = meta.participants.find(p =>
+                p.id.toLowerCase().includes(cleanQuery) ||
+                (p.notify && p.notify.toLowerCase().includes(cleanQuery)) ||
+                (p.name && p.name.toLowerCase().includes(cleanQuery))
+              );
+              if (found) {
+                await sock.sendMessage(chatId, {
+                  text: `⚜️ *JID العضو:*\n${found.id}`
+                }, { quoted: msg }).catch(() => {});
+              } else {
+                await sock.sendMessage(chatId, {
+                  text: `لم يتم العثور على "${query}" بالاسم؛ اكتب *هلو* مع منشن @العضو أو رقمه أو بالرد على رسالته.`
+                }, { quoted: msg }).catch(() => {});
+              }
+            } catch (e) {}
+            continue;
+          }
+        }
+
+        if (msg.key.fromMe) continue;
+
+        const permaBans = await dbGet('permaBans');
+        if (isParticipantPermaBanned(sender, permaBans)) {
+          await sock.groupParticipantsUpdate(chatId, [sender], 'remove').catch(() => {});
+          continue;
+        }
+
+        // تسجيل التفاعل اليومي (00:00 إلى 11:30 بتوقيت القاهرة)
+        const cairoTime = new Date(new Date().toLocaleString("en-US", { timeZone: "Africa/Cairo" }));
+        const hours = cairoTime.getHours();
+        const minutes = cairoTime.getMinutes();
+
+        if (hours < 11 || (hours === 11 && minutes <= 30)) {
+          const config = await dbGet('botConfig');
+          const mainGroups = config?.mainGroups || {};
+          const isTrackedGroup = Object.entries(mainGroups).some(([k, g]) => {
+            const gJid = (g.jid || k.replace('_g_us', '@g.us')).trim();
+            return gJid === chatId;
+          });
+
+          if (isTrackedGroup) {
+            const dateKey = cairoTime.toISOString().split('T')[0];
+            const safeGroupKey = chatId.replace(/[.@]/g, '_');
+            const senderId = sender.split('@')[0].split(':')[0];
+            const currentCount = (await dbGet(`dailyStats/${dateKey}/${safeGroupKey}/${senderId}`)) || 0;
+            await dbSet(`dailyStats/${dateKey}/${safeGroupKey}/${senderId}`, currentCount + 1);
           }
         }
       }
-    } catch (e) {}
-  }, 25000);
+    });
 
-  // مراقبة الرسائل في الجروبات
-  sock.ev.on('messages.upsert', async ({ messages }) => {
-    for (const msg of messages) {
-      if (!msg.message) continue;
-
-      const chatId = msg.key.remoteJid;
-      if (!chatId || !chatId.endsWith('@g.us')) continue;
-
-      const sender = msg.key.participant || msg.participant || msg.key.remoteJid;
-      const unwrapped = unwrapMessage(msg.message);
-      const textBody = (
-        unwrapped?.conversation ||
-        unwrapped?.extendedTextMessage?.text ||
-        unwrapped?.imageMessage?.caption ||
-        unwrapped?.videoMessage?.caption ||
-        ''
-      ).trim();
-
-      // 1. الحماية الفورية: حذف جهة الاتصال -> إغلاق الجروب -> طرد المرسل -> فتح الجروب
-      if (!msg.key.fromMe && containsContactCard(msg.message)) {
-        try {
-          await Promise.all([
-            sock.sendMessage(chatId, { delete: msg.key }).catch(() => {}),
-            sock.groupSettingUpdate(chatId, 'announcement').catch(() => {})
-          ]);
-          await sock.groupParticipantsUpdate(chatId, [sender], 'remove').catch(() => {});
-          await sock.groupSettingUpdate(chatId, 'not_announcement').catch(() => {});
-        } catch (err) {}
-        continue;
-      }
-
-      // 2. أمر "هلو جروب" لإحضار JID الجروب الحالي
-      if (/^هلو\s+جروب$/i.test(textBody)) {
-        await sock.sendMessage(chatId, {
-          text: `⚜️ *JID الجروب الحالي:*\n\n${chatId}`
-        }, { quoted: msg }).catch(() => {});
-        continue;
-      }
-
-      // 3. أمر "هلو" لإحضار JID المستخدم (بالمنشن أو الرد أو الرقم أو الاسم)
-      if (/^هلو(?:\s+|$)/i.test(textBody)) {
-        const query = textBody.replace(/^هلو\s*/i, '').trim();
-        const contextInfo = unwrapped?.extendedTextMessage?.contextInfo || {};
-        const mentioned = contextInfo.mentionedJid || [];
-        const quotedParticipant = contextInfo.participant;
-
-        if (mentioned.length > 0) {
-          await sock.sendMessage(chatId, {
-            text: `⚜️ *JID المستخدم:*\n${mentioned[0]}`
-          }, { quoted: msg }).catch(() => {});
-          continue;
-        }
-
-        if (quotedParticipant) {
-          await sock.sendMessage(chatId, {
-            text: `⚜️ *JID المستخدم:*\n${quotedParticipant}`
-          }, { quoted: msg }).catch(() => {});
-          continue;
-        }
-
-        const digits = query.replace(/\D/g, '');
-        if (digits.length >= 7) {
-          let cleanDigits = digits;
-          if (cleanDigits.startsWith('01') && cleanDigits.length === 11) cleanDigits = '2' + cleanDigits;
-          const resolvedJid = `${cleanDigits}@s.whatsapp.net`;
-
-          await sock.sendMessage(chatId, {
-            text: `⚜️ *JID المستخدم:*\n${resolvedJid}`
-          }, { quoted: msg }).catch(() => {});
-          continue;
-        }
-
-        if (query.length > 0) {
-          try {
-            const meta = await sock.groupMetadata(chatId);
-            const cleanQuery = query.replace('@', '').toLowerCase();
-            const found = meta.participants.find(p =>
-              p.id.toLowerCase().includes(cleanQuery) ||
-              (p.notify && p.notify.toLowerCase().includes(cleanQuery)) ||
-              (p.name && p.name.toLowerCase().includes(cleanQuery))
-            );
-            if (found) {
-              await sock.sendMessage(chatId, {
-                text: `⚜️ *JID العضو:*\n${found.id}`
-              }, { quoted: msg }).catch(() => {});
-            } else {
-              await sock.sendMessage(chatId, {
-                text: `لم يتم العثور على "${query}" بالاسم؛ اكتب *هلو* مع منشن @العضو أو رقمه أو بالرد على رسالته.`
-              }, { quoted: msg }).catch(() => {});
-            }
-          } catch (e) {}
-          continue;
+    sock.ev.on('group-participants.update', async ({ id, participants, action }) => {
+      if (action === 'add') {
+        const permaBans = await dbGet('permaBans');
+        for (const participant of participants) {
+          if (isParticipantPermaBanned(participant, permaBans)) {
+            await sock.groupParticipantsUpdate(id, [participant], 'remove').catch(() => {});
+          }
         }
       }
+    });
 
-      if (msg.key.fromMe) continue;
-
-      const permaBans = await dbGet('permaBans');
-      if (isParticipantPermaBanned(sender, permaBans)) {
-        await sock.groupParticipantsUpdate(chatId, [sender], 'remove').catch(() => {});
-        continue;
-      }
-
-      // تسجيل التفاعل اليومي (00:00 إلى 11:30 بتوقيت القاهرة)
-      const cairoTime = new Date(new Date().toLocaleString("en-US", { timeZone: "Africa/Cairo" }));
-      const hours = cairoTime.getHours();
-      const minutes = cairoTime.getMinutes();
-
-      if (hours < 11 || (hours === 11 && minutes <= 30)) {
-        const config = await dbGet('botConfig');
-        const mainGroups = config?.mainGroups || {};
-        const isTrackedGroup = Object.entries(mainGroups).some(([k, g]) => {
-          const gJid = (g.jid || k.replace('_g_us', '@g.us')).trim();
-          return gJid === chatId;
-        });
-
-        if (isTrackedGroup) {
-          const dateKey = cairoTime.toISOString().split('T')[0];
-          const safeGroupKey = chatId.replace(/[.@]/g, '_');
-          const senderId = sender.split('@')[0].split(':')[0];
-          const currentCount = (await dbGet(`dailyStats/${dateKey}/${safeGroupKey}/${senderId}`)) || 0;
-          await dbSet(`dailyStats/${dateKey}/${safeGroupKey}/${senderId}`, currentCount + 1);
+    sock.ev.on('connection.update', async (update) => {
+      const { connection, lastDisconnect } = update;
+      if (connection === 'open') {
+        isSocketOpen = true;
+        console.log('⚜️ ELITE BOT CONNECTED ⚜️');
+        await dbSet('botControl/status', 'متصل بالواتساب ويعمل بنجاح ✓');
+        await dbDelete('botControl/pairingCode');
+      } else if (connection === 'close') {
+        isSocketOpen = false;
+        clearInterval(pairChecker);
+        const statusCode = lastDisconnect?.error?.output?.statusCode;
+        const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
+        await dbSet('botControl/status', shouldReconnect ? 'انقطع الاتصال، جاري إعادة المحاولة تلقائياً...' : 'تم تسجيل الخروج من واتساب');
+        if (shouldReconnect) {
+          setTimeout(startEliteBot, 3000);
         }
       }
-    }
-  });
-
-  sock.ev.on('group-participants.update', async ({ id, participants, action }) => {
-    if (action === 'add') {
-      const permaBans = await dbGet('permaBans');
-      for (const participant of participants) {
-        if (isParticipantPermaBanned(participant, permaBans)) {
-          await sock.groupParticipantsUpdate(id, [participant], 'remove').catch(() => {});
-        }
-      }
-    }
-  });
-
-  cron.schedule('30 11 * * *', async () => {
-    const cairoTime = new Date(new Date().toLocaleString("en-US", { timeZone: "Africa/Cairo" }));
-    const dateKey = cairoTime.toISOString().split('T')[0];
-
-    const config = await dbGet('botConfig');
-    if (!config || !config.statsPublishGroup || !config.mainGroups) return;
-
-    const targetPublishGroup = config.statsPublishGroup.trim();
-
-    for (const [safeKey, groupData] of Object.entries(config.mainGroups)) {
-      const groupJid = (groupData.jid || safeKey.replace('_g_us', '@g.us')).trim();
-      const dbGroupKey = groupJid.replace(/[.@]/g, '_');
-      const statsObj = (await dbGet(`dailyStats/${dateKey}/${dbGroupKey}`)) || {};
-
-      let totalGroupMsgs = 0;
-      const statsArray = Object.entries(statsObj)
-        .map(([phone, count]) => {
-          totalGroupMsgs += count;
-          return { phone: `+${phone}`, count };
-        })
-        .sort((a, b) => b.count - a.count);
-
-      const imageBuffer = await generateActivityImage(groupData.name || 'ELITE GROUP', statsArray);
-      const captionTemplate = groupData.message || '⚜️ إجمالي تفاعل اليوم: {number}';
-      const finalCaption = captionTemplate.replace('{number}', totalGroupMsgs.toString());
-
-      await sock.sendMessage(targetPublishGroup, {
-        image: imageBuffer,
-        caption: finalCaption
-      }).catch(() => {});
-    }
-  }, { timezone: "Africa/Cairo" });
-
-  sock.ev.on('connection.update', async (update) => {
-    const { connection, lastDisconnect } = update;
-    if (connection === 'open') {
-      console.log('⚜️ ELITE BOT CONNECTED ⚜️');
-      await dbSet('botControl/status', 'متصل بالواتساب ويعمل بنجاح ✓');
-      await dbDelete('botControl/pairingCode');
-    } else if (connection === 'close') {
-      const statusCode = lastDisconnect?.error?.output?.statusCode;
-      const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
-      await dbSet('botControl/status', shouldReconnect ? 'انقطع الاتصال، جاري إعادة المحاولة...' : 'تم تسجيل الخروج من واتساب');
-      if (shouldReconnect) {
-        setTimeout(startEliteBot, 3000);
-      }
-    }
-  });
+    });
+  } catch (err) {
+    console.error('Restarting bot after error:', err?.message || err);
+    setTimeout(startEliteBot, 4000);
+  }
 }
 
-startEliteBot().catch(async (err) => {
-  console.error(err);
-  await dbSet('botControl/status', `خطأ تشغيل: ${err.message}`);
-});
+startEliteBot();
