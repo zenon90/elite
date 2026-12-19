@@ -83,7 +83,6 @@ export function hideGlobalLoader() {
   if (loader) loader.style.display = 'none';
 }
 
-// ضغط الصور تلقائياً لسرعة الحفظ وتجنب حدود الحجم
 export function compressImageFile(file, maxDim = 900, quality = 0.78) {
   return new Promise((resolve, reject) => {
     if (!file || !file.type.startsWith('image/')) {
@@ -119,7 +118,6 @@ export function compressImageFile(file, maxDim = 900, quality = 0.78) {
   });
 }
 
-// الحصول على مفتاح GitHub الدائم
 async function getStoredGithubToken() {
   let token = localStorage.getItem('elite_github_token');
   if (token) return token;
@@ -132,7 +130,6 @@ async function getStoredGithubToken() {
   throw new Error("مفتاح GitHub غير مضبوط في لوحة تحكم المطور");
 }
 
-// رفع ملفات الوسائط إلى مستودع GitHub وإرجاع الرابط المباشر
 export async function uploadMediaToGithub(file, pathPrefix = 'media/file') {
   const token = await getStoredGithubToken();
   const repo = "zenon90/elite.storage";
@@ -184,7 +181,6 @@ export async function uploadMediaToGithub(file, pathPrefix = 'media/file') {
   return `https://raw.githubusercontent.com/${repo}/main/${filePath}`;
 }
 
-// التخزين السحابي المنظم في GitHub API
 export async function githubStorage(action, fileName, contentData = null) {
   const token = await getStoredGithubToken();
   const repo = "zenon90/elite.storage";
@@ -232,7 +228,6 @@ export function getCachedGithubData(fileName) {
   }
 }
 
-// شاشة الحظر بالنيون الذهبي 🚫
 export function renderBannedScreen() {
   document.body.innerHTML = `
     <div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#050308;text-align:center;padding:24px;">
@@ -250,7 +245,6 @@ export function renderBannedScreen() {
   `;
 }
 
-// حذف المنشورات والرسائل الأقدم من 7 أيام تلقائياً
 export async function cleanOldFirebaseData() {
   const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
   const now = Date.now();
@@ -269,7 +263,6 @@ export async function cleanOldFirebaseData() {
   }
 }
 
-// تشغيل الصوت الخلفي المستمر بدون تقطع
 function initPersistentAudio() {
   if (document.getElementById('floatingAudioBtn')) return;
 
@@ -332,7 +325,6 @@ function initPersistentAudio() {
   };
 }
 
-// التنقل السلس السريع مع عرض كرات اللانهاية واستمرار الصوت
 function enableSmoothNavigation() {
   document.addEventListener('click', async (e) => {
     const link = e.target.closest('a[href]');
@@ -394,7 +386,6 @@ function enableSmoothNavigation() {
   });
 }
 
-// بناء الواجهة العامة والصلاحيات اللحظية
 export function initLayout(activePage = 'index') {
   let currentUser = JSON.parse(localStorage.getItem('elite_user') || 'null');
 
@@ -440,7 +431,7 @@ export function initLayout(activePage = 'index') {
         <a href="rules" class="nav-item ${activePage === 'rules' ? 'active' : ''}">${NeonIcons.rules} القوانين</a>
         <a href="bank" class="nav-item ${activePage === 'bank' ? 'active' : ''}">${NeonIcons.bank} البنك</a>
         ${isPermaBanMod ? `<a href="permabans" class="nav-item ${activePage === 'permabans' ? 'active' : ''}">${NeonIcons.permabans} المؤبدات</a>` : ''}
-        <a href="elite.apk" download="elite.apk" id="downloadApkLink" class="nav-item">${NeonIcons.download} تثبيت التطبيق</a>
+        <a href="https://github.com/zenon90/elite/releases/latest/download/elite.apk" id="downloadApkLink" class="nav-item">${NeonIcons.download} تثبيت التطبيق</a>
         ${isHighLeader ? `<a href="empire-panel" class="nav-item ${activePage === 'empire-panel' ? 'active' : ''}">${NeonIcons.panel} لوحة تحكم الإمبراطورية</a>` : ''}
         ${isDev ? `<a href="dev-panel" class="nav-item ${activePage === 'dev-panel' ? 'active' : ''}">${NeonIcons.panel} لوحة تحكم المطور</a>` : ''}
         ${isDev ? `<a href="bot-panel" class="nav-item ${activePage === 'bot-panel' ? 'active' : ''}">${NeonIcons.bot} لوحة تحكم البوت</a>` : ''}
@@ -477,27 +468,10 @@ export function initLayout(activePage = 'index') {
     overlay.style.display = 'none';
   };
 
-  // تحميل ملف elite.apk الموجود مباشرة في المستودع
-  document.getElementById('downloadApkLink').onclick = async (e) => {
+  // تحميل ملف elite.apk من GitHub Releases (يدعم حتى 2 جيجابايت مجاناً!)
+  document.getElementById('downloadApkLink').onclick = (e) => {
     e.preventDefault();
-    showGlobalLoader('جاري التحقق من ملف التطبيق...');
-    try {
-      const checkRes = await fetch('elite.apk', { method: 'HEAD' });
-      hideGlobalLoader();
-      if (checkRes.ok) {
-        const a = document.createElement('a');
-        a.href = 'elite.apk';
-        a.download = 'elite.apk';
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-      } else {
-        alert('ملف التطبيق elite.apk غير موجود حالياً في المستودع.');
-      }
-    } catch (err) {
-      hideGlobalLoader();
-      window.open('elite.apk', '_blank');
-    }
+    window.location.href = 'https://github.com/zenon90/elite/releases/latest/download/elite.apk';
   };
 
   const logoutBtn = document.getElementById('logoutBtn');
@@ -509,7 +483,6 @@ export function initLayout(activePage = 'index') {
     };
   }
 
-  // متصل وآخر ظهور لحظياً عبر Firebase (.info/connected + onDisconnect)
   if (currentUser?.username) {
     const userRef = ref(db, `users/${currentUser.username}`);
     const connectedRef = ref(db, '.info/connected');
