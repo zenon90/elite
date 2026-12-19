@@ -10,14 +10,19 @@
   <main class="container">
     <div class="elite-card" style="text-align:center;">
       <h2 style="color:var(--gold-primary);">لوحة تحكم المطور</h2>
-      <p style="color:var(--text-muted);font-size:0.9rem;">إدارة المفاتيح السحابية، القيادة العليا، وملف التطبيق</p>
+      <p style="color:var(--text-muted);font-size:0.9rem;">إدارة المفاتيح السحابية وتعيين القيادة العليا</p>
     </div>
 
     <!-- 1. إدارة مفاتيح API (GitHub + Gemini) -->
     <div class="elite-card" id="keysCard">
       <h3 style="color:var(--gold-primary);margin-bottom:12px;">1. مفاتيح الربط السحابي والذكاء الاصطناعي</h3>
       <div id="keysContainer" style="text-align:center;padding:15px;">
-        <div class="infinity-loader"></div>
+        <div class="infinity-wrapper">
+          <div class="infinity-track">
+            <span class="orb orb-gold"></span>
+            <span class="orb orb-purple"></span>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -38,22 +43,11 @@
       <input type="password" id="leaderPassword" class="elite-input" placeholder="كلمة مرور حسابه (إذا كان حساباً جديداً)">
       <button id="saveLeaderBtn" class="btn-gold" style="width:100%;">حفظ وتعيين القائد</button>
     </div>
-
-    <!-- 3. إدارة ملف التطبيق APK -->
-    <div class="elite-card">
-      <h3 style="color:var(--gold-primary);margin-bottom:12px;">3. إدارة ملف التطبيق (APK)</h3>
-      <div id="apkStatus" style="margin-bottom:12px;color:var(--purple-light);"></div>
-      <input type="file" id="apkFileInput" accept=".apk,application/vnd.android.package-archive" class="elite-input">
-      <div style="display:flex;gap:10px;">
-        <button id="uploadApkBtn" class="btn-gold" style="flex:1;">رفع / تحديث APK</button>
-        <button id="deleteApkBtn" class="btn-purple" style="flex:1;background:#600;border-color:#ff4d6d;">حذف APK</button>
-      </div>
-    </div>
   </main>
 
   <script type="module">
     import { initLayout, db, uploadMediaToGithub, showGlobalLoader, hideGlobalLoader } from './app.js';
-    import { ref, set, get, update, remove } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+    import { ref, set, get, update } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 
     initLayout('dev-panel');
 
@@ -65,7 +59,7 @@
 
     const keysContainer = document.getElementById('keysContainer');
 
-    // تحميل حالة المفاتيح من الذاكرة المحلية أولاً لسرعة العرض ثم المزامنة الدائمة مع Firebase
+    // حفظ المفاتيح بشكل دائم وعرض زر "تغيير" فقط عند وجودها
     async function renderKeysSection(forceEdit = false) {
       let ghToken = localStorage.getItem('elite_github_token') || '';
       let gmKey = localStorage.getItem('elite_gemini_key') || '';
@@ -88,7 +82,6 @@
       }
 
       if (!forceEdit && (ghToken || gmKey)) {
-        // عرض حالة الحفظ الدائم مع زر "تغيير" فقط
         keysContainer.innerHTML = `
           <div style="background:rgba(255,215,0,0.08);border:1px solid var(--gold-primary);border-radius:14px;padding:16px;text-align:right;margin-bottom:14px;">
             <div style="color:var(--gold-primary);font-weight:bold;margin-bottom:8px;">✓ المفاتيح محفوظة ومفعّلة بشكل دائم</div>
@@ -116,7 +109,6 @@
           renderKeysSection(true);
         };
       } else {
-        // عرض حقول إدخال المفاتيح الجديدة
         keysContainer.innerHTML = `
           <div style="text-align:right;">
             <input type="password" id="githubTokenInput" class="elite-input" placeholder="ضع مفتاح GitHub (Fine-grained Token)">
@@ -225,46 +217,7 @@
       }
     };
 
-    // إدارة ملف APK
-    async function loadApkStatus() {
-      const apkSnap = await get(ref(db, 'system/apkUrl'));
-      const statusEl = document.getElementById('apkStatus');
-      if (apkSnap.exists() && apkSnap.val()) {
-        statusEl.innerHTML = `✓ يوجد ملف تطبيق مرفوع حالياً: <a href="${apkSnap.val()}" target="_blank" style="color:var(--gold-primary);">رابط التحميل</a>`;
-      } else {
-        statusEl.textContent = 'لا يوجد ملف APK مرفوع حالياً.';
-      }
-    }
-
-    document.getElementById('uploadApkBtn').onclick = async () => {
-      const file = document.getElementById('apkFileInput').files[0];
-      if (!file) {
-        alert('اختر ملف APK أولاً.');
-        return;
-      }
-      showGlobalLoader('جاري رفع ملف التطبيق APK...');
-      try {
-        const apkUrl = await uploadMediaToGithub(file, `apk/ELITE_${Date.now()}.apk`);
-        await update(ref(db, 'system'), { apkUrl });
-        hideGlobalLoader();
-        alert('تم رفع ملف التطبيق بنجاح!');
-        loadApkStatus();
-      } catch (err) {
-        hideGlobalLoader();
-        alert('فشل رفع الملف: ' + err.message);
-      }
-    };
-
-    document.getElementById('deleteApkBtn').onclick = async () => {
-      if (!confirm('هل تريد حذف رابط ملف التطبيق APK؟')) return;
-      showGlobalLoader('جاري الحذف...');
-      await update(ref(db, 'system'), { apkUrl: null });
-      hideGlobalLoader();
-      loadApkStatus();
-    };
-
     renderKeysSection(false);
-    loadApkStatus();
   </script>
 </body>
 </html>
