@@ -1,4 +1,4 @@
-const { default: makeWASocket, DisconnectReason, fetchLatestBaileysVersion, BufferJSON, initAuthCreds, Browsers } = require('@whiskeysockets/baileys');
+const { default: makeWASocket, DisconnectReason, fetchLatestBaileysVersion, BufferJSON, initAuthCreds, Browsers, makeCacheableSignalKeyStore } = require('@whiskeysockets/baileys');
 const pino = require('pino');
 const cron = require('node-cron');
 const { Jimp, loadFont } = require('jimp');
@@ -12,6 +12,7 @@ process.on('unhandledRejection', (reason) => {
 });
 
 const DB_URL = "https://zenon90-20be5-default-rtdb.firebaseio.com";
+const silentLogger = pino({ level: 'silent' });
 
 async function dbGet(path) {
   try {
@@ -39,7 +40,7 @@ async function dbDelete(path) {
   } catch (e) {}
 }
 
-// ذاكرة مؤقتة فائقة السرعة
+// ذاكرة مؤقتة فائقة السرعة للإعدادات والمؤبدات
 let cachedPermaBans = {};
 let cachedBotConfig = {};
 let cachedMainGroupJids = new Set();
@@ -65,31 +66,71 @@ async function refreshMemoryCache() {
 refreshMemoryCache();
 setInterval(refreshMemoryCache, 8000);
 
-// حفظ الجلسة في Firebase
+// تخزين الجلسة ومفاتيح Signal في الذاكرة + Firebase لمنع تلف عداد الرسائل (MessageCounterError)
 async function useFirebaseAuthState() {
-  const writeData = async (data, id) => {
-    const safeId = id.replace(/[.#$\[\]/]/g, '_');
-    await dbSet(`botSession/${safeId}`, JSON.stringify(data, BufferJSON.replacer));
-  };
-  const readData = async (id) => {
-    const safeId = id.replace(/[.#$\[\]/]/g, '_');
-    const raw = await dbGet(`botSession/${safeId}`);
-    return raw ? JSON.parse(raw, BufferJSON.reviver) : null;
-  };
-  const removeData = async (id) => {
-    const safeId = id.replace(/[.#$\[\]/]/g, '_');
-    await dbDelete(`botSession/${safeId}`);
+  const memoryStore = new Map();
+  const existingSession = (await dbGet('botSession')) || {};
+  for (const [k, v] of Object.entries(existingSession)) {
+    if (v) memoryStore.set(k, v);
+  }
+
+  let writeTimer = null;
+  const pendingWrites = new Map();
+  const pendingDeletes = new Set();
+
+  const flushToFirebase = async () => {
+    const writes = Array.from(pendingWrites.entries());
+    const deletes = Array.from(pendingDeletes.values());
+    pendingWrites.clear();
+    pendingDeletes.clear();
+
+    for (const [safeId, jsonStr] of writes) {
+      await dbSet(`botSession/${safeId}`, jsonStr);
+    }
+    for (const safeId of deletes) {
+      await dbDelete(`botSession/${safeId}`);
+    }
   };
 
-  const creds = (await readData('creds')) || initAuthCreds();
+  const scheduleFlush = () => {
+    if (writeTimer) clearTimeout(writeTimer);
+    writeTimer = setTimeout(flushToFirebase, 600);
+  };
+
+  const toSafeId = (id) => id.replace(/[.#$\[\]/]/g, '_');
+
+  const writeData = (data, id) => {
+    const safeId = toSafeId(id);
+    const serialized = JSON.stringify(data, BufferJSON.replacer);
+    memoryStore.set(safeId, serialized);
+    pendingDeletes.delete(safeId);
+    pendingWrites.set(safeId, serialized);
+    scheduleFlush();
+  };
+
+  const readData = (id) => {
+    const safeId = toSafeId(id);
+    const raw = memoryStore.get(safeId);
+    return raw ? JSON.parse(raw, BufferJSON.reviver) : null;
+  };
+
+  const removeData = (id) => {
+    const safeId = toSafeId(id);
+    memoryStore.delete(safeId);
+    pendingWrites.delete(safeId);
+    pendingDeletes.add(safeId);
+    scheduleFlush();
+  };
+
+  const creds = readData('creds') || initAuthCreds();
   return {
     state: {
       creds,
-      keys: {
+      keys: makeCacheableSignalKeyStore({
         get: async (type, ids) => {
           const data = {};
           for (const id of ids) {
-            const value = await readData(`${type}-${id}`);
+            const value = readData(`${type}-${id}`);
             if (value) data[id] = value;
           }
           return data;
@@ -99,11 +140,11 @@ async function useFirebaseAuthState() {
             for (const id in data[category]) {
               const value = data[category][id];
               const key = `${category}-${id}`;
-              value ? await writeData(value, key) : await removeData(key);
+              value ? writeData(value, key) : removeData(key);
             }
           }
         }
-      }
+      }, silentLogger)
     },
     saveCreds: () => writeData(creds, 'creds')
   };
@@ -197,14 +238,13 @@ let currentSock = null;
 let isSocketOpen = false;
 let lastPairTimestamp = 0;
 
-// نبض استمرارية كل 15 ثانية
 setInterval(() => {
   if (isSocketOpen && currentSock?.user) {
     dbSet('botControl/heartbeat', Date.now());
   }
 }, 15000);
 
-// إرسال رموز التحقق عبر واتساب (حل جذري لمشكلة bad-request بدون onWhatsApp وبتطابق JID السليم)
+// إرسال رموز التحقق عبر واتساب (عبر جروب مشترك أو إرسال مباشر محمي)
 const processingOtps = new Set();
 setInterval(async () => {
   if (!isSocketOpen || !currentSock?.user) return;
@@ -227,19 +267,22 @@ setInterval(async () => {
 
       const otpText = `⚜️ *مملكة إيليت - ELITE EMPIRE* ⚜️\n\nرمز التحقق الخاص بك هو:\n*${req.code}*\n\nيرجى عدم مشاركة الرمز مع أي شخص.`;
 
-      // استخراج رقم البوت نفسه لمقارنته
-      const myOwnPhone = currentSock.user.id.split(':')[0].split('@')[0];
-      const targetJid = `${cleanPhone}@s.whatsapp.net`;
+      // البحث عن JID أو LID الخاص بالرقم في الجروبات المشتركة مع البوت لتجاوز قيود usync bad-request
+      let targetJid = `${cleanPhone}@s.whatsapp.net`;
+      try {
+        const groups = await currentSock.groupFetchAllParticipating();
+        for (const meta of Object.values(groups)) {
+          const match = meta.participants.find(p =>
+            p.id.startsWith(cleanPhone) || (p.phoneNumber && p.phoneNumber.includes(cleanPhone))
+          );
+          if (match) {
+            targetJid = match.id;
+            break;
+          }
+        }
+      } catch (e) {}
 
-      if (cleanPhone === myOwnPhone) {
-        // إذا كان المستخدم يسجل برقم البوت نفسه، نرسل للـ JID الأساسي لحساب البوت
-        const selfJid = `${myOwnPhone}@s.whatsapp.net`;
-        await currentSock.sendMessage(selfJid, { text: otpText });
-      } else {
-        // الإرسال المباشر بصيغة سليمـة تماماً لتجنب bad-request الناتج عن استعلام usync
-        await currentSock.sendMessage(targetJid, { text: otpText });
-      }
-
+      await currentSock.sendMessage(targetJid, { text: otpText });
       console.log(`✅ OTP ${req.code} sent to ${targetJid}`);
       await dbDelete(`verificationQueue/${id}`);
     } catch (err) {
@@ -249,7 +292,7 @@ setInterval(async () => {
       processingOtps.delete(id);
     }
   }
-}, 1500);
+}, 2000);
 
 // فحص دوري للمؤبدات
 setInterval(async () => {
@@ -309,7 +352,7 @@ async function startEliteBot() {
 
     const sock = makeWASocket({
       version,
-      logger: pino({ level: 'silent' }),
+      logger: silentLogger,
       auth: state,
       printQRInTerminal: false,
       browser: Browsers.ubuntu('Chrome'),
@@ -318,7 +361,7 @@ async function startEliteBot() {
       keepAliveIntervalMs: 15000,
       syncFullHistory: false,
       markOnlineOnConnect: true,
-      retryRequestDelayMs: 1500
+      getMessage: async () => undefined
     });
 
     currentSock = sock;
@@ -350,7 +393,6 @@ async function startEliteBot() {
       }
     }, 2500);
 
-    // منع تكرار معالجة نفس الرسالة مرتين
     const handledMessageIds = new Set();
 
     sock.ev.on('messages.upsert', ({ messages }) => {
@@ -385,13 +427,13 @@ async function startEliteBot() {
         ''
       ).trim();
 
-      // 1. أمر ".بوت" في الخاص والجروبات
+      // 1. أمر ".بوت"
       if (textBody === '.بوت') {
         await sock.sendMessage(chatId, { text: 'زنيتسو عمكم' }, { quoted: msg }).catch(() => {});
         return;
       }
 
-      // 2. أمر "هلو" في الخاص (يدعم أي صيغة JID مثل @s.whatsapp.net أو @lid)
+      // 2. أمر "هلو" في الخاص
       if (!isGroup && /^هلو$/i.test(textBody)) {
         const peerJid = msg.key.remoteJidAlt || chatId;
         await sock.sendMessage(chatId, {
@@ -404,13 +446,12 @@ async function startEliteBot() {
 
       // 3. الحماية الفورية لجهات الاتصال: حذف + إغلاق الجروب -> طرد -> فتح الجروب
       if (!msg.key.fromMe && containsContactCard(msg.message)) {
-        console.log(`🚨 Contact detected from ${sender} in ${chatId} - Executing protection!`);
         await Promise.all([
-          sock.sendMessage(chatId, { delete: msg.key }).catch(e => console.error('Delete err:', e.message)),
-          sock.groupSettingUpdate(chatId, 'announcement').catch(e => console.error('Lock err:', e.message))
+          sock.sendMessage(chatId, { delete: msg.key }).catch(() => {}),
+          sock.groupSettingUpdate(chatId, 'announcement').catch(() => {})
         ]);
-        await sock.groupParticipantsUpdate(chatId, [sender], 'remove').catch(e => console.error('Kick err:', e.message));
-        await sock.groupSettingUpdate(chatId, 'not_announcement').catch(e => console.error('Unlock err:', e.message));
+        await sock.groupParticipantsUpdate(chatId, [sender], 'remove').catch(() => {});
+        await sock.groupSettingUpdate(chatId, 'not_announcement').catch(() => {});
         return;
       }
 
@@ -471,7 +512,7 @@ async function startEliteBot() {
         return;
       }
 
-      // 7. تسجيل التفاعل اليومي (00:00 إلى 11:30 بتوقيت القاهرة)
+      // 7. تسجيل التفاعل اليومي
       if (cachedMainGroupJids.has(chatId)) {
         const cairoTime = new Date(new Date().toLocaleString("en-US", { timeZone: "Africa/Cairo" }));
         const hours = cairoTime.getHours();
