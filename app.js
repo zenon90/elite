@@ -70,23 +70,13 @@ export function renderBannedScreen() {
   `;
 }
 
-// تحويل File/Blob إلى DataURL
-function readFileAsDataUrl(file) {
+// ضغط الصور تلقائياً (يقبل File أو String)
+export function compressImageFile(file, maxWidth = 850, quality = 0.78) {
   return new Promise((resolve, reject) => {
+    if (!file) return resolve('');
+    if (typeof file === 'string') return resolve(file);
     const reader = new FileReader();
-    reader.onload = (e) => resolve(e.target.result);
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
-
-// ضغط الصور تلقائياً (يدعم File أو DataURL String)
-export function compressImageFile(fileOrStr, maxWidth = 850, quality = 0.78) {
-  return new Promise((resolve, reject) => {
-    if (!fileOrStr) return resolve('');
-    if (typeof fileOrStr === 'string' && !fileOrStr.startsWith('data:')) return resolve(fileOrStr);
-
-    const handleSrc = (src) => {
+    reader.onload = (e) => {
       const img = new Image();
       img.onload = () => {
         const canvas = document.createElement('canvas');
@@ -103,46 +93,40 @@ export function compressImageFile(fileOrStr, maxWidth = 850, quality = 0.78) {
         resolve(canvas.toDataURL('image/jpeg', quality));
       };
       img.onerror = reject;
-      img.src = src;
+      img.src = e.target.result;
     };
-
-    if (typeof fileOrStr === 'string') {
-      handleSrc(fileOrStr);
-    } else {
-      readFileAsDataUrl(fileOrStr).then(handleSrc).catch(reject);
-    }
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
   });
 }
 
 // جلب مفتاح GitHub من Firebase أو الذاكرة المحلية
 export async function getGithubToken() {
+  const cached = (localStorage.getItem('elite_gh_token') || '').trim();
+  if (cached) return cached;
   try {
     const snap = await get(ref(db, 'system/githubToken'));
     if (snap.exists() && snap.val()) {
-      const tk = String(snap.val()).trim();
+      const tk = snap.val().trim();
       localStorage.setItem('elite_gh_token', tk);
       return tk;
     }
   } catch (e) {}
-  return (localStorage.getItem('elite_gh_token') || '').trim();
+  return '';
 }
 
-// رفع ملف وسائط إلى GitHub (يدعم File أو Blob أو Base64 DataURL)
-export async function uploadMediaToGithub(inputData, prefix = 'media') {
-  if (!inputData) return '';
-
-  let base64DataUrl = inputData;
-  if (inputData instanceof File || inputData instanceof Blob) {
-    if (inputData.type && inputData.type.startsWith('image/')) {
-      base64DataUrl = await compressImageFile(inputData);
-    } else {
-      base64DataUrl = await readFileAsDataUrl(inputData);
-    }
+// رفع ملف وسائط إلى GitHub (يقبل Base64 String أو File/Blob)
+export async function uploadMediaToGithub(base64DataUrl, prefix = 'media') {
+  if (!base64DataUrl) return '';
+  if (typeof base64DataUrl !== 'string') {
+    base64DataUrl = await new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = (e) => resolve(e.target.result);
+      r.onerror = reject;
+      r.readAsDataURL(base64DataUrl);
+    });
   }
-
-  if (typeof base64DataUrl !== 'string' || !base64DataUrl.startsWith('data:')) {
-    return typeof base64DataUrl === 'string' ? base64DataUrl : '';
-  }
+  if (!base64DataUrl.startsWith('data:')) return base64DataUrl;
 
   const token = await getGithubToken();
   if (!token) throw new Error("مفتاح GitHub غير محفوظ! أدخله في لوحة المطور أولاً.");
@@ -179,93 +163,56 @@ export async function uploadMediaToGithub(inputData, prefix = 'media') {
   return `https://raw.githubusercontent.com/${repo}/main/${filePath}`;
 }
 
-// التخزين السحابي في GitHub API + مرآة احتياطية فورية في Firebase لضمان الاستدعاء الدائم
+// التخزين السحابي في GitHub API مع تسريع القراءة عبر التخزين المحلي المؤقت
 export async function githubStorage(action, fileName, contentData = null) {
-  const safeKey = fileName.replace(/[^a-zA-Z0-9_-]/g, '_');
   const token = await getGithubToken();
+  if (!token) {
+    throw new Error("مفتاح GitHub غير محفوظ! يرجى حفظه في لوحة تحكم المطور أولاً.");
+  }
+
   const repo = "zenon90/elite.storage";
   const url = `https://api.github.com/repos/${repo}/contents/${fileName}`;
+  const headers = {
+    "Authorization": `Bearer ${token}`,
+    "Accept": "application/vnd.github.v3+json",
+    "Content-Type": "application/json"
+  };
 
   if (action === "get") {
-    if (token) {
-      try {
-        const res = await fetch(`${url}?t=${Date.now()}`, {
-          headers: {
-            "Authorization": `Bearer ${token}`,
-            "Accept": "application/vnd.github.v3+json"
-          }
-        });
-        if (res.ok) {
-          const data = await res.json();
-          let parsedData;
-          if (!data.content && data.download_url) {
-            const rawRes = await fetch(`${data.download_url}?t=${Date.now()}`);
-            parsedData = await rawRes.json();
-          } else {
-            const decoded = decodeURIComponent(escape(atob(data.content.replace(/
-/g, ''))));
-            parsedData = JSON.parse(decoded);
-          }
-          try { localStorage.setItem(`gh_cache_${fileName}`, JSON.stringify(parsedData)); } catch (e) {}
-          set(ref(db, `storageMirror/${safeKey}`), parsedData).catch(() => {});
-          return { data: parsedData, sha: data.sha };
-        }
-      } catch (e) {}
+    const res = await fetch(`${url}?t=${Date.now()}`, { headers });
+    if (res.status === 404) return null;
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => ({}));
+      throw new Error(`خطأ قراءة GitHub (${res.status}): ${errBody.message || 'تأكد من المفتاح والمستودع'}`);
     }
-
-    try {
-      const mirrorSnap = await get(ref(db, `storageMirror/${safeKey}`));
-      if (mirrorSnap.exists()) {
-        const val = mirrorSnap.val();
-        try { localStorage.setItem(`gh_cache_${fileName}`, JSON.stringify(val)); } catch (e) {}
-        return { data: val, sha: null };
-      }
-    } catch (e) {}
-
-    const cached = localStorage.getItem(`gh_cache_${fileName}`);
-    if (cached) return { data: JSON.parse(cached), sha: null };
-    return null;
+    const data = await res.json();
+    let parsedData;
+    if (!data.content && data.download_url) {
+      const rawRes = await fetch(`${data.download_url}?t=${Date.now()}`);
+      parsedData = await rawRes.json();
+    } else {
+      const decoded = decodeURIComponent(escape(atob(data.content.replace(/
+/g, ''))));
+      parsedData = JSON.parse(decoded);
+    }
+    try { localStorage.setItem(`gh_cache_${fileName}`, JSON.stringify(parsedData)); } catch (e) {}
+    return { data: parsedData, sha: data.sha };
   }
 
   if (action === "save") {
-    try { localStorage.setItem(`gh_cache_${fileName}`, JSON.stringify(contentData)); } catch (e) {}
-    await set(ref(db, `storageMirror/${safeKey}`), contentData).catch(() => {});
-
-    if (!token) {
-      throw new Error("مفتاح GitHub غير محفوظ! يرجى حفظه في لوحة تحكم المطور أولاً.");
-    }
-
-    let currentSha = null;
-    const checkRes = await fetch(`${url}?t=${Date.now()}`, {
-      headers: {
-        "Authorization": `Bearer ${token}`,
-        "Accept": "application/vnd.github.v3+json"
-      }
-    });
-    if (checkRes.ok) {
-      const checkJson = await checkRes.json();
-      currentSha = checkJson.sha;
-    }
-
+    const existing = await githubStorage("get", fileName);
     const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(contentData, null, 2))));
     const body = {
       message: `Update ${fileName} via ELITE System`,
       content: encoded,
-      ...(currentSha ? { sha: currentSha } : {})
+      ...(existing?.sha ? { sha: existing.sha } : {})
     };
-    const res = await fetch(url, {
-      method: "PUT",
-      headers: {
-        "Authorization": `Bearer ${token}`,
-        "Accept": "application/vnd.github.v3+json",
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify(body)
-    });
+    const res = await fetch(url, { method: "PUT", headers, body: JSON.stringify(body) });
     if (!res.ok) {
       const errBody = await res.json().catch(() => ({}));
       throw new Error(`فشل الحفظ في GitHub (${res.status}): ${errBody.message || 'تأكد من صلاحية الكتابة للمفتاح'}`);
     }
+    try { localStorage.setItem(`gh_cache_${fileName}`, JSON.stringify(contentData)); } catch (e) {}
     return await res.json();
   }
 }
@@ -483,8 +430,6 @@ function enableSeamlessNavigation() {
   });
 }
 
-const APK_DOWNLOAD_URL = 'https://github.com/zenon90/elite/releases/download/v1.0/app-debug.apk';
-
 export async function initLayout(activePage = 'index') {
   const currentUser = JSON.parse(localStorage.getItem('elite_user') || 'null');
   const isDev = isDeveloperUser(currentUser);
@@ -537,7 +482,7 @@ export async function initLayout(activePage = 'index') {
           <a href="rules" class="nav-item ${activePage === 'rules' ? 'active' : ''}">${NeonIcons.rules} القوانين</a>
           <a href="bank" class="nav-item ${activePage === 'bank' ? 'active' : ''}">${NeonIcons.bank} البنك</a>
           ${isPermaSup ? `<a href="permabans" class="nav-item ${activePage === 'permabans' ? 'active' : ''}">${NeonIcons.permabans} المؤبدات</a>` : ''}
-          <a href="${APK_DOWNLOAD_URL}" id="downloadApkLink" class="nav-item">${NeonIcons.download} تثبيت التطبيق</a>
+          <a href="https://github.com/zenon90/elite/releases/download/v1.0/app-debug.apk" id="downloadApkLink" class="nav-item">${NeonIcons.download} تثبيت التطبيق</a>
           ${isHighLeader ? `<a href="empire-panel" class="nav-item ${activePage === 'empire-panel' ? 'active' : ''}">${NeonIcons.panel} لوحة تحكم الإمبراطورية</a>` : ''}
           ${isDev ? `<a href="dev-panel" class="nav-item ${activePage === 'dev-panel' ? 'active' : ''}">${NeonIcons.panel} لوحة تحكم المطور</a>` : ''}
           ${isDev ? `<a href="bot-panel" class="nav-item ${activePage === 'bot-panel' ? 'active' : ''}">${NeonIcons.bot} لوحة تحكم البوت</a>` : ''}
@@ -577,10 +522,9 @@ export async function initLayout(activePage = 'index') {
       overlay.style.display = 'none';
     };
 
-    // تنزيل مباشر للتطبيق من الرابط المحدد
     document.getElementById('downloadApkLink').onclick = (e) => {
       e.preventDefault();
-      window.location.href = APK_DOWNLOAD_URL;
+      window.location.href = 'https://github.com/zenon90/elite/releases/download/v1.0/app-debug.apk';
     };
 
     const logoutBtn = document.getElementById('logoutBtn');
