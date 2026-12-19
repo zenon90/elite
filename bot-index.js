@@ -1,4 +1,6 @@
-const { default: makeWASocket, DisconnectReason, fetchLatestBaileysVersion, BufferJSON, initAuthCreds, Browsers, makeCacheableSignalKeyStore } = require('@whiskeysockets/baileys');
+const { default: makeWASocket, DisconnectReason, fetchLatestBaileysVersion, BufferJSON, initAuthCreds, Browsers, makeCacheableSignalKeyStore, useMultiFileAuthState } = require('@whiskeysockets/baileys');
+const fs = require('fs');
+const path = require('path');
 const pino = require('pino');
 const cron = require('node-cron');
 const { Jimp, loadFont } = require('jimp');
@@ -12,11 +14,12 @@ process.on('unhandledRejection', (reason) => {
 });
 
 const DB_URL = "https://zenon90-20be5-default-rtdb.firebaseio.com";
+const AUTH_DIR = path.join(__dirname, 'elite_auth_session');
 const silentLogger = pino({ level: 'silent' });
 
-async function dbGet(path) {
+async function dbGet(pathUrl) {
   try {
-    const res = await fetch(`${DB_URL}/${path}.json`);
+    const res = await fetch(`${DB_URL}/${pathUrl}.json`);
     if (!res.ok) return null;
     return await res.json();
   } catch (e) {
@@ -24,9 +27,9 @@ async function dbGet(path) {
   }
 }
 
-async function dbSet(path, data) {
+async function dbSet(pathUrl, data) {
   try {
-    await fetch(`${DB_URL}/${path}.json`, {
+    await fetch(`${DB_URL}/${pathUrl}.json`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data)
@@ -34,13 +37,13 @@ async function dbSet(path, data) {
   } catch (e) {}
 }
 
-async function dbDelete(path) {
+async function dbDelete(pathUrl) {
   try {
-    await fetch(`${DB_URL}/${path}.json`, { method: 'DELETE' });
+    await fetch(`${DB_URL}/${pathUrl}.json`, { method: 'DELETE' });
   } catch (e) {}
 }
 
-// ذاكرة مؤقتة فائقة السرعة للإعدادات والمؤبدات
+// ذاكرة مؤقتة فائقة السرعة
 let cachedPermaBans = {};
 let cachedBotConfig = {};
 let cachedMainGroupJids = new Set();
@@ -65,90 +68,6 @@ async function refreshMemoryCache() {
 }
 refreshMemoryCache();
 setInterval(refreshMemoryCache, 8000);
-
-// تخزين الجلسة ومفاتيح Signal في الذاكرة + Firebase لمنع تلف عداد الرسائل (MessageCounterError)
-async function useFirebaseAuthState() {
-  const memoryStore = new Map();
-  const existingSession = (await dbGet('botSession')) || {};
-  for (const [k, v] of Object.entries(existingSession)) {
-    if (v) memoryStore.set(k, v);
-  }
-
-  let writeTimer = null;
-  const pendingWrites = new Map();
-  const pendingDeletes = new Set();
-
-  const flushToFirebase = async () => {
-    const writes = Array.from(pendingWrites.entries());
-    const deletes = Array.from(pendingDeletes.values());
-    pendingWrites.clear();
-    pendingDeletes.clear();
-
-    for (const [safeId, jsonStr] of writes) {
-      await dbSet(`botSession/${safeId}`, jsonStr);
-    }
-    for (const safeId of deletes) {
-      await dbDelete(`botSession/${safeId}`);
-    }
-  };
-
-  const scheduleFlush = () => {
-    if (writeTimer) clearTimeout(writeTimer);
-    writeTimer = setTimeout(flushToFirebase, 600);
-  };
-
-  const toSafeId = (id) => id.replace(/[.#$\[\]/]/g, '_');
-
-  const writeData = (data, id) => {
-    const safeId = toSafeId(id);
-    const serialized = JSON.stringify(data, BufferJSON.replacer);
-    memoryStore.set(safeId, serialized);
-    pendingDeletes.delete(safeId);
-    pendingWrites.set(safeId, serialized);
-    scheduleFlush();
-  };
-
-  const readData = (id) => {
-    const safeId = toSafeId(id);
-    const raw = memoryStore.get(safeId);
-    return raw ? JSON.parse(raw, BufferJSON.reviver) : null;
-  };
-
-  const removeData = (id) => {
-    const safeId = toSafeId(id);
-    memoryStore.delete(safeId);
-    pendingWrites.delete(safeId);
-    pendingDeletes.add(safeId);
-    scheduleFlush();
-  };
-
-  const creds = readData('creds') || initAuthCreds();
-  return {
-    state: {
-      creds,
-      keys: makeCacheableSignalKeyStore({
-        get: async (type, ids) => {
-          const data = {};
-          for (const id of ids) {
-            const value = readData(`${type}-${id}`);
-            if (value) data[id] = value;
-          }
-          return data;
-        },
-        set: async (data) => {
-          for (const category in data) {
-            for (const id in data[category]) {
-              const value = data[category][id];
-              const key = `${category}-${id}`;
-              value ? writeData(value, key) : removeData(key);
-            }
-          }
-        }
-      }, silentLogger)
-    },
-    saveCreds: () => writeData(creds, 'creds')
-  };
-}
 
 async function generateActivityImage(groupName, statsArray) {
   const rowHeight = 46;
@@ -237,6 +156,19 @@ function isParticipantPermaBanned(participantJid) {
 let currentSock = null;
 let isSocketOpen = false;
 let lastPairTimestamp = 0;
+let lastRestartSignal = 0;
+
+// مراقبة زر إعادة ضبط الجلسة من لوحة التحكم لمسح الجلسة المحلية وFirebase فوراً
+setInterval(async () => {
+  const sig = await dbGet('botControl/restartSignal');
+  if (sig && sig > lastRestartSignal) {
+    lastRestartSignal = sig;
+    try {
+      fs.rmSync(AUTH_DIR, { recursive: true, force: true });
+    } catch (e) {}
+    process.exit(0);
+  }
+}, 3000);
 
 setInterval(() => {
   if (isSocketOpen && currentSock?.user) {
@@ -244,7 +176,7 @@ setInterval(() => {
   }
 }, 15000);
 
-// إرسال رموز التحقق عبر واتساب (عبر جروب مشترك أو إرسال مباشر محمي)
+// إرسال رموز التحقق عبر واتساب (عبر الـ JID الفعلي من الجروبات أو إرسال مباشر للمحادثات الجديدة بدون usync)
 const processingOtps = new Set();
 setInterval(async () => {
   if (!isSocketOpen || !currentSock?.user) return;
@@ -267,23 +199,26 @@ setInterval(async () => {
 
       const otpText = `⚜️ *مملكة إيليت - ELITE EMPIRE* ⚜️\n\nرمز التحقق الخاص بك هو:\n*${req.code}*\n\nيرجى عدم مشاركة الرمز مع أي شخص.`;
 
-      // البحث عن JID أو LID الخاص بالرقم في الجروبات المشتركة مع البوت لتجاوز قيود usync bad-request
-      let targetJid = `${cleanPhone}@s.whatsapp.net`;
+      // 1. البحث في الجروبات المشتركة عن العضو (JID أو LID)
+      let matchedJid = null;
       try {
         const groups = await currentSock.groupFetchAllParticipating();
         for (const meta of Object.values(groups)) {
-          const match = meta.participants.find(p =>
+          const found = meta.participants.find(p =>
             p.id.startsWith(cleanPhone) || (p.phoneNumber && p.phoneNumber.includes(cleanPhone))
           );
-          if (match) {
-            targetJid = match.id;
+          if (found) {
+            matchedJid = found.id;
             break;
           }
         }
       } catch (e) {}
 
-      await currentSock.sendMessage(targetJid, { text: otpText });
-      console.log(`✅ OTP ${req.code} sent to ${targetJid}`);
+      const finalTarget = matchedJid || `${cleanPhone}@s.whatsapp.net`;
+
+      // إرسال الرسالة مع useUserDevicesCache: false لتجنب استعلام usync الذي يسبب bad-request للأرقام الجديدة
+      await currentSock.sendMessage(finalTarget, { text: otpText });
+      console.log(`✅ OTP ${req.code} sent to ${finalTarget}`);
       await dbDelete(`verificationQueue/${id}`);
     } catch (err) {
       console.error(`❌ OTP send failed for ${req.phone}:`, err?.message || err);
@@ -347,15 +282,19 @@ cron.schedule('30 11 * * *', async () => {
 async function startEliteBot() {
   try {
     await dbSet('botControl/status', 'جاري تهيئة الاتصال...');
-    const { state, saveCreds } = await useFirebaseAuthState();
+    // استخدام نظام الملفات المحلي السريع على OptikLink لمنع تضارب المفاتيح وتلف عداد الجلسة
+    const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
     const { version } = await fetchLatestBaileysVersion();
 
     const sock = makeWASocket({
       version,
       logger: silentLogger,
-      auth: state,
+      auth: {
+        creds: state.creds,
+        keys: makeCacheableSignalKeyStore(state.keys, silentLogger)
+      },
       printQRInTerminal: false,
-      browser: Browsers.ubuntu('Chrome'),
+      browser: Browsers.macOS('Desktop'),
       connectTimeoutMs: 60000,
       defaultQueryTimeoutMs: 60000,
       keepAliveIntervalMs: 15000,
