@@ -1,16 +1,15 @@
-const { default: makeWASocket, DisconnectReason, fetchLatestBaileysVersion, BufferJSON, initAuthCreds, Browsers, makeCacheableSignalKeyStore, useMultiFileAuthState } = require('@whiskeysockets/baileys');
+const { default: makeWASocket, DisconnectReason, fetchLatestBaileysVersion, Browsers, makeCacheableSignalKeyStore, useMultiFileAuthState } = require('@whiskeysockets/baileys');
 const fs = require('fs');
 const path = require('path');
 const pino = require('pino');
 const cron = require('node-cron');
 const { Jimp, loadFont } = require('jimp');
-const { SANS_32_WHITE, SANS_16_WHITE } = require('jimp/fonts');
 
 process.on('uncaughtException', (err) => {
-  console.error('⚠️ Uncaught Exception:', err?.message || err);
+  console.error('⚠️ Uncaught Exception:', err?.stack || err);
 });
 process.on('unhandledRejection', (reason) => {
-  console.error('⚠️ Unhandled Rejection:', reason?.message || reason);
+  console.error('⚠️ Unhandled Rejection:', reason?.stack || reason);
 });
 
 const DB_URL = "https://zenon90-20be5-default-rtdb.firebaseio.com";
@@ -43,7 +42,6 @@ async function dbDelete(pathUrl) {
   } catch (e) {}
 }
 
-// ذاكرة مؤقتة فائقة السرعة
 let cachedPermaBans = {};
 let cachedBotConfig = {};
 let cachedMainGroupJids = new Set();
@@ -76,8 +74,9 @@ async function generateActivityImage(groupName, statsArray) {
   const height = Math.max(240, headerHeight + (statsArray.length * rowHeight) + 50);
 
   const image = new Jimp({ width, height, color: 0x090512ff });
-  const fontTitle = await loadFont(SANS_32_WHITE);
-  const fontRow = await loadFont(SANS_16_WHITE);
+  const jimpFonts = require('jimp/fonts');
+  const fontTitle = await loadFont(jimpFonts.SANS_32_WHITE);
+  const fontRow = await loadFont(jimpFonts.SANS_16_WHITE);
 
   for (let x = 15; x < width - 15; x++) {
     for (let t = 0; t < 4; t++) {
@@ -158,7 +157,6 @@ let isSocketOpen = false;
 let lastPairTimestamp = 0;
 let lastRestartSignal = 0;
 
-// مراقبة زر إعادة ضبط الجلسة من لوحة التحكم لمسح الجلسة المحلية وFirebase فوراً
 setInterval(async () => {
   const sig = await dbGet('botControl/restartSignal');
   if (sig && sig > lastRestartSignal) {
@@ -176,7 +174,6 @@ setInterval(() => {
   }
 }, 15000);
 
-// إرسال رموز التحقق عبر واتساب (عبر الـ JID الفعلي من الجروبات أو إرسال مباشر للمحادثات الجديدة بدون usync)
 const processingOtps = new Set();
 setInterval(async () => {
   if (!isSocketOpen || !currentSock?.user) return;
@@ -199,7 +196,6 @@ setInterval(async () => {
 
       const otpText = `⚜️ *مملكة إيليت - ELITE EMPIRE* ⚜️\n\nرمز التحقق الخاص بك هو:\n*${req.code}*\n\nيرجى عدم مشاركة الرمز مع أي شخص.`;
 
-      // 1. البحث في الجروبات المشتركة عن العضو (JID أو LID)
       let matchedJid = null;
       try {
         const groups = await currentSock.groupFetchAllParticipating();
@@ -215,8 +211,6 @@ setInterval(async () => {
       } catch (e) {}
 
       const finalTarget = matchedJid || `${cleanPhone}@s.whatsapp.net`;
-
-      // إرسال الرسالة مع useUserDevicesCache: false لتجنب استعلام usync الذي يسبب bad-request للأرقام الجديدة
       await currentSock.sendMessage(finalTarget, { text: otpText });
       console.log(`✅ OTP ${req.code} sent to ${finalTarget}`);
       await dbDelete(`verificationQueue/${id}`);
@@ -229,7 +223,6 @@ setInterval(async () => {
   }
 }, 2000);
 
-// فحص دوري للمؤبدات
 setInterval(async () => {
   if (!isSocketOpen || !currentSock?.user) return;
   try {
@@ -244,7 +237,6 @@ setInterval(async () => {
   } catch (e) {}
 }, 20000);
 
-// جدولة نشر الحسب اليومي الساعة 11:30 صباحاً بتوقيت مصر
 cron.schedule('30 11 * * *', async () => {
   if (!isSocketOpen || !currentSock?.user) return;
   const cairoTime = new Date(new Date().toLocaleString("en-US", { timeZone: "Africa/Cairo" }));
@@ -281,8 +273,8 @@ cron.schedule('30 11 * * *', async () => {
 
 async function startEliteBot() {
   try {
+    console.log('🚀 Starting ELITE BOT...');
     await dbSet('botControl/status', 'جاري تهيئة الاتصال...');
-    // استخدام نظام الملفات المحلي السريع على OptikLink لمنع تضارب المفاتيح وتلف عداد الجلسة
     const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
     const { version } = await fetchLatestBaileysVersion();
 
@@ -366,13 +358,11 @@ async function startEliteBot() {
         ''
       ).trim();
 
-      // 1. أمر ".بوت"
       if (textBody === '.بوت') {
         await sock.sendMessage(chatId, { text: 'زنيتسو عمكم' }, { quoted: msg }).catch(() => {});
         return;
       }
 
-      // 2. أمر "هلو" في الخاص
       if (!isGroup && /^هلو$/i.test(textBody)) {
         const peerJid = msg.key.remoteJidAlt || chatId;
         await sock.sendMessage(chatId, {
@@ -383,7 +373,6 @@ async function startEliteBot() {
 
       if (!isGroup) return;
 
-      // 3. الحماية الفورية لجهات الاتصال: حذف + إغلاق الجروب -> طرد -> فتح الجروب
       if (!msg.key.fromMe && containsContactCard(msg.message)) {
         await Promise.all([
           sock.sendMessage(chatId, { delete: msg.key }).catch(() => {}),
@@ -394,7 +383,6 @@ async function startEliteBot() {
         return;
       }
 
-      // 4. أمر "هلو جروب"
       if (/^هلو\s+جروب$/i.test(textBody)) {
         await sock.sendMessage(chatId, {
           text: `⚜️ *JID الجروب الحالي:*\n\n${chatId}`
@@ -402,7 +390,6 @@ async function startEliteBot() {
         return;
       }
 
-      // 5. أمر "هلو" في الجروب
       if (/^هلو(?:\s+|$)/i.test(textBody)) {
         const query = textBody.replace(/^هلو\s*/i, '').trim();
         const contextInfo = unwrapped?.extendedTextMessage?.contextInfo || {};
@@ -445,13 +432,11 @@ async function startEliteBot() {
 
       if (msg.key.fromMe) return;
 
-      // 6. فحص المؤبدات
       if (isParticipantPermaBanned(sender)) {
         await sock.groupParticipantsUpdate(chatId, [sender], 'remove').catch(() => {});
         return;
       }
 
-      // 7. تسجيل التفاعل اليومي
       if (cachedMainGroupJids.has(chatId)) {
         const cairoTime = new Date(new Date().toLocaleString("en-US", { timeZone: "Africa/Cairo" }));
         const hours = cairoTime.getHours();
@@ -496,7 +481,7 @@ async function startEliteBot() {
       }
     });
   } catch (err) {
-    console.error('Restarting bot after error:', err?.message || err);
+    console.error('Restarting bot after error:', err?.stack || err);
     setTimeout(startEliteBot, 3000);
   }
 }
