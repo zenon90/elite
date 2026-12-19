@@ -39,7 +39,7 @@ async function dbDelete(path) {
   } catch (e) {}
 }
 
-// ذاكرة مؤقتة فائقة السرعة (Instant Memory Cache) لمنع أي بطء أثناء فحص الرسائل
+// ذاكرة مؤقتة فائقة السرعة
 let cachedPermaBans = {};
 let cachedBotConfig = {};
 let cachedMainGroupJids = new Set();
@@ -65,7 +65,7 @@ async function refreshMemoryCache() {
 refreshMemoryCache();
 setInterval(refreshMemoryCache, 8000);
 
-// حفظ الجلسة في Firebase لضمان الاستمرارية
+// حفظ الجلسة في Firebase
 async function useFirebaseAuthState() {
   const writeData = async (data, id) => {
     const safeId = id.replace(/[.#$\[\]/]/g, '_');
@@ -165,7 +165,6 @@ function unwrapMessage(msgContent) {
   return msgContent;
 }
 
-// كشف شامل وفوري لأي جهة اتصال
 function containsContactCard(rawMsg) {
   const m = unwrapMessage(rawMsg);
   if (!m) return false;
@@ -199,13 +198,13 @@ let isSocketOpen = false;
 let lastPairTimestamp = 0;
 
 // نبض استمرارية كل 15 ثانية
-setInterval(async () => {
+setInterval(() => {
   if (isSocketOpen && currentSock?.user) {
     dbSet('botControl/heartbeat', Date.now());
   }
 }, 15000);
 
-// إرسال رموز التحقق عبر واتساب (عبر onWhatsApp للحصول على JID الحقيقي وتجنب bad-request)
+// إرسال رموز التحقق عبر واتساب (حل جذري لمشكلة bad-request بدون onWhatsApp وبتطابق JID السليم)
 const processingOtps = new Set();
 setInterval(async () => {
   if (!isSocketOpen || !currentSock?.user) return;
@@ -226,18 +225,22 @@ setInterval(async () => {
       if (cleanPhone.startsWith('00')) cleanPhone = cleanPhone.slice(2);
       if (cleanPhone.startsWith('01') && cleanPhone.length === 11) cleanPhone = '2' + cleanPhone;
 
-      // فحص الرقم عبر onWhatsApp للحصول على الـ JID الفعلي المعتمد في واتساب
-      let resolvedJid = `${cleanPhone}@s.whatsapp.net`;
-      try {
-        const waResults = await currentSock.onWhatsApp(cleanPhone);
-        if (Array.isArray(waResults) && waResults[0]?.exists && waResults[0]?.jid) {
-          resolvedJid = waResults[0].jid;
-        }
-      } catch (e) {}
-
       const otpText = `⚜️ *مملكة إيليت - ELITE EMPIRE* ⚜️\n\nرمز التحقق الخاص بك هو:\n*${req.code}*\n\nيرجى عدم مشاركة الرمز مع أي شخص.`;
-      await currentSock.sendMessage(resolvedJid, { text: otpText });
-      console.log(`✅ OTP ${req.code} delivered to ${resolvedJid}`);
+
+      // استخراج رقم البوت نفسه لمقارنته
+      const myOwnPhone = currentSock.user.id.split(':')[0].split('@')[0];
+      const targetJid = `${cleanPhone}@s.whatsapp.net`;
+
+      if (cleanPhone === myOwnPhone) {
+        // إذا كان المستخدم يسجل برقم البوت نفسه، نرسل للـ JID الأساسي لحساب البوت
+        const selfJid = `${myOwnPhone}@s.whatsapp.net`;
+        await currentSock.sendMessage(selfJid, { text: otpText });
+      } else {
+        // الإرسال المباشر بصيغة سليمـة تماماً لتجنب bad-request الناتج عن استعلام usync
+        await currentSock.sendMessage(targetJid, { text: otpText });
+      }
+
+      console.log(`✅ OTP ${req.code} sent to ${targetJid}`);
       await dbDelete(`verificationQueue/${id}`);
     } catch (err) {
       console.error(`❌ OTP send failed for ${req.phone}:`, err?.message || err);
@@ -248,7 +251,7 @@ setInterval(async () => {
   }
 }, 1500);
 
-// فحص دوري للمؤبدات في كل الجروبات
+// فحص دوري للمؤبدات
 setInterval(async () => {
   if (!isSocketOpen || !currentSock?.user) return;
   try {
@@ -347,9 +350,20 @@ async function startEliteBot() {
       }
     }, 2500);
 
-    // معالجة فورية ومتوازية للرسائل بدون أي انتظار أو تأخير
+    // منع تكرار معالجة نفس الرسالة مرتين
+    const handledMessageIds = new Set();
+
     sock.ev.on('messages.upsert', ({ messages }) => {
       for (const msg of messages) {
+        const msgId = msg.key?.id;
+        if (msgId) {
+          if (handledMessageIds.has(msgId)) continue;
+          handledMessageIds.add(msgId);
+          if (handledMessageIds.size > 1000) {
+            const first = handledMessageIds.values().next().value;
+            handledMessageIds.delete(first);
+          }
+        }
         handleIncomingMessage(sock, msg).catch(() => {});
       }
     });
@@ -371,13 +385,13 @@ async function startEliteBot() {
         ''
       ).trim();
 
-      // 1. أمر ".بوت" يرد فوراً بـ "زنيتسو عمكم"
+      // 1. أمر ".بوت" في الخاص والجروبات
       if (textBody === '.بوت') {
         await sock.sendMessage(chatId, { text: 'زنيتسو عمكم' }, { quoted: msg }).catch(() => {});
         return;
       }
 
-      // 2. أمر "هلو" في الخاص (يرسل JID المستخدم الذي تتحدث معه حتى لو أرسلته أنت من نفس حساب البوت!)
+      // 2. أمر "هلو" في الخاص (يدعم أي صيغة JID مثل @s.whatsapp.net أو @lid)
       if (!isGroup && /^هلو$/i.test(textBody)) {
         const peerJid = msg.key.remoteJidAlt || chatId;
         await sock.sendMessage(chatId, {
@@ -388,14 +402,15 @@ async function startEliteBot() {
 
       if (!isGroup) return;
 
-      // 3. الحماية الفورية لجهات الاتصال في أقل من ثانية: حذف + إغلاق الجروب -> طرد -> فتح الجروب
+      // 3. الحماية الفورية لجهات الاتصال: حذف + إغلاق الجروب -> طرد -> فتح الجروب
       if (!msg.key.fromMe && containsContactCard(msg.message)) {
+        console.log(`🚨 Contact detected from ${sender} in ${chatId} - Executing protection!`);
         await Promise.all([
-          sock.sendMessage(chatId, { delete: msg.key }).catch(() => {}),
-          sock.groupSettingUpdate(chatId, 'announcement').catch(() => {})
+          sock.sendMessage(chatId, { delete: msg.key }).catch(e => console.error('Delete err:', e.message)),
+          sock.groupSettingUpdate(chatId, 'announcement').catch(e => console.error('Lock err:', e.message))
         ]);
-        await sock.groupParticipantsUpdate(chatId, [sender], 'remove').catch(() => {});
-        await sock.groupSettingUpdate(chatId, 'not_announcement').catch(() => {});
+        await sock.groupParticipantsUpdate(chatId, [sender], 'remove').catch(e => console.error('Kick err:', e.message));
+        await sock.groupSettingUpdate(chatId, 'not_announcement').catch(e => console.error('Unlock err:', e.message));
         return;
       }
 
@@ -450,7 +465,7 @@ async function startEliteBot() {
 
       if (msg.key.fromMe) return;
 
-      // 6. فحص المؤبدات من الذاكرة الفورية
+      // 6. فحص المؤبدات
       if (isParticipantPermaBanned(sender)) {
         await sock.groupParticipantsUpdate(chatId, [sender], 'remove').catch(() => {});
         return;
