@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-import { getDatabase, ref, set, get, push, update, remove, onValue } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+import { getDatabase, ref, set, get, push, update, remove, onValue, onDisconnect, runTransaction } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCKMwerVQYpVqNa04ePh8nCw9SCONZNF_E",
@@ -22,12 +22,12 @@ export const InfinityLoader = `
       <path id="infTrack" d="M30,30 C30,12 52,12 60,30 C68,48 90,48 90,30 C90,12 68,12 60,30 C52,48 30,48 30,30 Z"
             fill="none" stroke="rgba(255,215,0,0.22)" stroke-width="2" />
       <circle r="6.5" class="orb-gold">
-        <animateMotion dur="1.7s" repeatCount="indefinite">
+        <animateMotion dur="1.5s" repeatCount="indefinite">
           <mpath href="#infTrack"/>
         </animateMotion>
       </circle>
       <circle r="6.5" class="orb-purple">
-        <animateMotion dur="1.7s" begin="-0.85s" repeatCount="indefinite">
+        <animateMotion dur="1.5s" begin="-0.75s" repeatCount="indefinite">
           <mpath href="#infTrack"/>
         </animateMotion>
       </circle>
@@ -40,32 +40,35 @@ export function showGlobalLoader() {
   if (!div) {
     div = document.createElement('div');
     div.id = 'globalInfLoader';
-    div.style.cssText = 'position:fixed;inset:0;background:rgba(6,4,10,0.85);backdrop-filter:blur(6px);z-index:99999;display:flex;align-items:center;justify-content:center;transition:opacity 0.25s;';
+    div.style.cssText = 'position:fixed;inset:0;background:rgba(6,4,10,0.78);backdrop-filter:blur(4px);z-index:99999;display:flex;align-items:center;justify-content:center;';
     div.innerHTML = InfinityLoader;
     document.body.appendChild(div);
   }
   div.style.display = 'flex';
-  div.style.opacity = '1';
 }
 
 export function hideGlobalLoader() {
   const el = document.getElementById('globalInfLoader');
-  if (el) {
-    el.style.opacity = '0';
-    setTimeout(() => { if (el) el.remove(); }, 250);
-  }
+  if (el) el.remove();
 }
 
-// إظهار شاشة اللانهاية فوراً عند فتح أي صفحة أو الانتقال إليها
-if (document.body) {
-  showGlobalLoader();
-} else {
-  document.addEventListener('DOMContentLoaded', showGlobalLoader);
+// شاشة الحظر بالنيون الذهبي
+export function renderBannedScreen() {
+  document.body.innerHTML = `
+    <div style="min-height:100vh;background:radial-gradient(circle at center, #1a0b2e 0%, #050308 85%);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;direction:rtl;">
+      <svg width="135" height="135" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg" style="filter:drop-shadow(0 0 18px #ffd700) drop-shadow(0 0 32px rgba(255,215,0,0.65));margin-bottom:24px;">
+        <circle cx="50" cy="50" r="42" stroke="#ffd700" stroke-width="7"/>
+        <line x1="21" y1="21" x2="79" y2="79" stroke="#ffd700" stroke-width="7" stroke-linecap="round"/>
+      </svg>
+      <h1 style="color:#ffd700;font-size:1.75rem;font-weight:bold;text-shadow:0 0 14px rgba(255,215,0,0.75);margin-bottom:20px;">
+        تم حظر حسابك من المملكة .
+      </h1>
+      <button onclick="localStorage.removeItem('elite_user');location.href='auth';" style="background:linear-gradient(135deg,#ffd700,#b8860b);color:#000;border:none;padding:12px 26px;border-radius:12px;font-weight:bold;cursor:pointer;box-shadow:0 0 15px rgba(255,215,0,0.6);">
+        العودة لتسجيل الدخول
+      </button>
+    </div>
+  `;
 }
-
-window.addEventListener('load', () => {
-  setTimeout(hideGlobalLoader, 350);
-});
 
 // ضغط الصور تلقائياً
 export function compressImageFile(file, maxWidth = 850, quality = 0.78) {
@@ -97,6 +100,8 @@ export function compressImageFile(file, maxWidth = 850, quality = 0.78) {
 
 // جلب مفتاح GitHub من Firebase أو الذاكرة المحلية
 export async function getGithubToken() {
+  const cached = (localStorage.getItem('elite_gh_token') || '').trim();
+  if (cached) return cached;
   try {
     const snap = await get(ref(db, 'system/githubToken'));
     if (snap.exists() && snap.val()) {
@@ -105,10 +110,10 @@ export async function getGithubToken() {
       return tk;
     }
   } catch (e) {}
-  return (localStorage.getItem('elite_gh_token') || '').trim();
+  return '';
 }
 
-// رفع ملف وسائط (صورة أو فيديو) كملف مستقل إلى GitHub
+// رفع ملف وسائط إلى GitHub
 export async function uploadMediaToGithub(base64DataUrl, prefix = 'media') {
   if (!base64DataUrl || !base64DataUrl.startsWith('data:')) return base64DataUrl;
   const token = await getGithubToken();
@@ -146,7 +151,7 @@ export async function uploadMediaToGithub(base64DataUrl, prefix = 'media') {
   return `https://raw.githubusercontent.com/${repo}/main/${filePath}`;
 }
 
-// التخزين السحابي في GitHub API
+// التخزين السحابي في GitHub API مع تسريع القراءة عبر التخزين المحلي المؤقت
 export async function githubStorage(action, fileName, contentData = null) {
   const token = await getGithubToken();
   if (!token) {
@@ -169,13 +174,16 @@ export async function githubStorage(action, fileName, contentData = null) {
       throw new Error(`خطأ قراءة GitHub (${res.status}): ${errBody.message || 'تأكد من المفتاح والمستودع'}`);
     }
     const data = await res.json();
+    let parsedData;
     if (!data.content && data.download_url) {
       const rawRes = await fetch(`${data.download_url}?t=${Date.now()}`);
-      const jsonVal = await rawRes.json();
-      return { data: jsonVal, sha: data.sha };
+      parsedData = await rawRes.json();
+    } else {
+      const decoded = decodeURIComponent(escape(atob(data.content.replace(/\n/g, ''))));
+      parsedData = JSON.parse(decoded);
     }
-    const decoded = decodeURIComponent(escape(atob(data.content.replace(/\n/g, ''))));
-    return { data: JSON.parse(decoded), sha: data.sha };
+    try { localStorage.setItem(`gh_cache_${fileName}`, JSON.stringify(parsedData)); } catch (e) {}
+    return { data: parsedData, sha: data.sha };
   }
 
   if (action === "save") {
@@ -191,6 +199,7 @@ export async function githubStorage(action, fileName, contentData = null) {
       const errBody = await res.json().catch(() => ({}));
       throw new Error(`فشل الحفظ في GitHub (${res.status}): ${errBody.message || 'تأكد من صلاحية الكتابة للمفتاح'}`);
     }
+    try { localStorage.setItem(`gh_cache_${fileName}`, JSON.stringify(contentData)); } catch (e) {}
     return await res.json();
   }
 }
@@ -233,6 +242,44 @@ export function isDeveloperUser(user) {
 
 export function hasRankAtLeast(userRank, minRank) {
   return RANK_HIERARCHY.indexOf(userRank || "عضو") >= RANK_HIERARCHY.indexOf(minRank);
+}
+
+// متصل الآن وآخر ظهور لحظياً باستخدام .info/connected و onDisconnect
+export function setupRealtimePresence(username) {
+  if (!username || window.__presenceBound === username) return;
+  window.__presenceBound = username;
+
+  const userStatusRef = ref(db, `users/${username}`);
+  const connectedRef = ref(db, '.info/connected');
+
+  onValue(connectedRef, (snap) => {
+    if (snap.val() === true) {
+      onDisconnect(userStatusRef).update({
+        online: false,
+        lastSeen: Date.now()
+      });
+      update(userStatusRef, {
+        online: true,
+        lastSeen: Date.now()
+      }).catch(() => {});
+    }
+  });
+}
+
+// مراقبة حالة حظر المستخدم لحظياً وإظهار شاشة الحظر بالنيون الذهبي
+export function watchUserBanStatus(username) {
+  if (!username || window.__banWatchBound === username) return;
+  window.__banWatchBound = username;
+
+  onValue(ref(db, `users/${username}`), (snap) => {
+    if (!snap.exists()) return;
+    const data = snap.val();
+    if (data.banned && !isDeveloperUser(data)) {
+      renderBannedScreen();
+    } else {
+      localStorage.setItem('elite_user', JSON.stringify(data));
+    }
+  });
 }
 
 export async function cleanOldFirebaseData() {
@@ -278,7 +325,7 @@ function setupContinuousAudio() {
         sessionStorage.setItem('elite_audio_time', audio.currentTime.toString());
         sessionStorage.setItem('elite_audio_playing', 'true');
       }
-    }, 300);
+    }, 250);
   }
 
   const btn = document.getElementById('floatingAudioBtn');
@@ -310,7 +357,6 @@ function setupContinuousAudio() {
   };
 }
 
-// إظهار شاشة اللانهاية عند التنقل بين أي صفحتين دائماً
 function enableSeamlessNavigation() {
   if (window.__seamlessNavBound) return;
   window.__seamlessNavBound = true;
@@ -322,188 +368,185 @@ function enableSeamlessNavigation() {
     if (!href || href.startsWith('#') || href.startsWith('http') || href.startsWith('mailto:') || anchor.target === '_blank') return;
 
     e.preventDefault();
-    showGlobalLoader();
-
     const audio = window.__eliteAudio;
-    if (audio && !audio.paused) {
-      sessionStorage.setItem('elite_audio_time', audio.currentTime.toString());
-      sessionStorage.setItem('elite_audio_playing', 'true');
+    const targetUrl = href.includes('.') || href.includes('?') ? href : `${href}.html`;
 
-      const targetUrl = href.includes('.') || href.includes('?') ? href : `${href}.html`;
-      try {
-        const res = await fetch(targetUrl);
-        if (!res.ok) {
-          location.href = href;
-          return;
-        }
-        const htmlText = await res.text();
-        const parser = new DOMParser();
-        const doc = parser.parseFromString(htmlText, 'text/html');
-
-        const sidebar = document.getElementById('eliteSidebar');
-        const overlay = document.getElementById('sidebarOverlay');
-        if (sidebar) sidebar.classList.remove('active');
-        if (overlay) overlay.style.display = 'none';
-
-        const oldMain = document.querySelector('main.container');
-        const newMain = doc.querySelector('main.container');
-        if (oldMain && newMain) {
-          document.querySelectorAll('body > div[id$="Modal"]').forEach(m => m.remove());
-          oldMain.replaceWith(newMain);
-          doc.querySelectorAll('body > div[id$="Modal"]').forEach(m => {
-            document.body.insertBefore(m, document.getElementById('floatingAudioBtn'));
-          });
-
-          document.title = doc.title;
-          history.pushState({}, '', href);
-
-          const scripts = doc.querySelectorAll('script[type="module"]');
-          for (const oldScript of scripts) {
-            const newScript = document.createElement('script');
-            newScript.type = 'module';
-            newScript.textContent = oldScript.textContent.replace(/await initLayout\([^)]*\);?/g, '');
-            document.body.appendChild(newScript);
-          }
-        } else {
-          location.href = href;
-        }
-      } catch {
+    // تنقل فوري بدون تأخير زائد
+    showGlobalLoader();
+    try {
+      const res = await fetch(targetUrl);
+      if (!res.ok) {
         location.href = href;
-      } finally {
-        setTimeout(hideGlobalLoader, 300);
+        return;
       }
-    } else {
-      setTimeout(() => {
+      const htmlText = await res.text();
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(htmlText, 'text/html');
+
+      const sidebar = document.getElementById('eliteSidebar');
+      const overlay = document.getElementById('sidebarOverlay');
+      if (sidebar) sidebar.classList.remove('active');
+      if (overlay) overlay.style.display = 'none';
+
+      const oldMain = document.querySelector('main.container');
+      const newMain = doc.querySelector('main.container');
+      if (oldMain && newMain) {
+        document.querySelectorAll('body > div[id$="Modal"]').forEach(m => m.remove());
+        oldMain.replaceWith(newMain);
+        doc.querySelectorAll('body > div[id$="Modal"]').forEach(m => {
+          document.body.insertBefore(m, document.getElementById('floatingAudioBtn'));
+        });
+
+        document.title = doc.title;
+        history.pushState({}, '', href);
+
+        const scripts = doc.querySelectorAll('script[type="module"]');
+        for (const oldScript of scripts) {
+          const newScript = document.createElement('script');
+          newScript.type = 'module';
+          newScript.textContent = oldScript.textContent.replace(/await initLayout\([^)]*\);?/g, '');
+          document.body.appendChild(newScript);
+        }
+      } else {
         location.href = href;
-      }, 220);
+      }
+    } catch {
+      location.href = href;
+    } finally {
+      hideGlobalLoader();
     }
   });
 }
 
 export async function initLayout(activePage = 'index') {
-  showGlobalLoader();
-  try {
-    const currentUser = JSON.parse(localStorage.getItem('elite_user') || 'null');
-    const isDev = isDeveloperUser(currentUser);
-    if (currentUser && isDev && currentUser.rank !== 'المطور') {
-      currentUser.rank = 'المطور';
-      localStorage.setItem('elite_user', JSON.stringify(currentUser));
-    }
-
-    const userRank = currentUser?.rank || 'عضو';
-    const isRanked = userRank !== 'عضو';
-    const isFlagBearerPlus = hasRankAtLeast(userRank, 'حامل بيرق') || isDev;
-    const isHighLeader = ['الإمبراطور', 'نائب الإمبراطور', 'المطور'].includes(userRank) || isDev;
-
-    let isPermaSup = isHighLeader;
-    if (currentUser && !isPermaSup) {
-      try {
-        const supSnap = await get(ref(db, `supervisors/permabans/${currentUser.username}`));
-        if (supSnap.exists()) isPermaSup = true;
-      } catch (e) {}
-    }
-
-    if (!document.querySelector('header.top-bar')) {
-      const headerHTML = `
-        <header class="top-bar">
-          <button class="menu-btn" id="openSidebarBtn" aria-label="القائمة">${NeonIcons.menu}</button>
-          <div class="brand-title">⚜️ ELITE ⚜️</div>
-          <img src="${currentUser?.avatar || 'https://ui-avatars.com/api/?name=ELITE&background=1a0b2e&color=ffd700'}" 
-               alt="الملف الشخصي" class="top-avatar" onclick="location.href='${currentUser ? 'profile' : 'auth'}'">
-        </header>
-        <div class="sidebar-overlay" id="sidebarOverlay"></div>
-        <aside class="sidebar" id="eliteSidebar">
-          <div class="sidebar-header">
-            <div style="font-size:2rem;color:var(--gold-primary);">⚜️</div>
-            <div style="font-weight:bold;color:var(--gold-primary);">ELITE EMPIRE</div>
-            <div style="font-size:0.85rem;color:var(--purple-light);">${currentUser ? currentUser.name : 'زائر'} (${userRank})</div>
-          </div>
-          <nav>
-            <a href="index.html" class="nav-item ${activePage === 'index' ? 'active' : ''}">${NeonIcons.home} الشاشة الرئيسية</a>
-            <a href="ranks" class="nav-item ${activePage === 'ranks' ? 'active' : ''}">${NeonIcons.ranks} الرتب</a>
-            <a href="guilds" class="nav-item ${activePage === 'guilds' ? 'active' : ''}">${NeonIcons.guilds} النقابات</a>
-            <a href="news" class="nav-item ${activePage === 'news' ? 'active' : ''}">${NeonIcons.news} الصحيفة</a>
-            ${isFlagBearerPlus ? `<a href="admin" class="nav-item ${activePage === 'admin' ? 'active' : ''}">${NeonIcons.admin} الأدمن</a>` : ''}
-            <a href="chats" class="nav-item ${activePage === 'chats' ? 'active' : ''}">${NeonIcons.chats} المحادثات</a>
-            ${isRanked ? `<a href="forms" class="nav-item ${activePage === 'forms' ? 'active' : ''}">${NeonIcons.forms} الإستمارات</a>` : ''}
-            <a href="rules" class="nav-item ${activePage === 'rules' ? 'active' : ''}">${NeonIcons.rules} القوانين</a>
-            <a href="bank" class="nav-item ${activePage === 'bank' ? 'active' : ''}">${NeonIcons.bank} البنك</a>
-            ${isPermaSup ? `<a href="permabans" class="nav-item ${activePage === 'permabans' ? 'active' : ''}">${NeonIcons.permabans} المؤبدات</a>` : ''}
-            <a href="#" id="downloadApkLink" class="nav-item">${NeonIcons.download} تثبيت التطبيق</a>
-            ${isHighLeader ? `<a href="empire-panel" class="nav-item ${activePage === 'empire-panel' ? 'active' : ''}">${NeonIcons.panel} لوحة تحكم الإمبراطورية</a>` : ''}
-            ${isDev ? `<a href="dev-panel" class="nav-item ${activePage === 'dev-panel' ? 'active' : ''}">${NeonIcons.panel} لوحة تحكم المطور</a>` : ''}
-            ${isDev ? `<a href="bot-panel" class="nav-item ${activePage === 'bot-panel' ? 'active' : ''}">${NeonIcons.bot} لوحة تحكم البوت</a>` : ''}
-            ${currentUser ? `<a href="#" id="logoutBtn" class="nav-item" style="color:#ff4d6d;">${NeonIcons.logout} تسجيل الخروج</a>` : `<a href="auth" class="nav-item">${NeonIcons.user} تسجيل الدخول</a>`}
-          </nav>
-        </aside>
-      `;
-
-      const footerHTML = `
-        <button class="floating-audio-btn" id="floatingAudioBtn" title="تشغيل/إيقاف الموسيقى">
-          ${NeonIcons.audioOff}
-        </button>
-        <footer class="glass-footer">
-            <a href="https://wa.me/201117092028" target="_blank" class="blackhole-section">
-                <svg class="blackhole-svg" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
-                    <ellipse cx="100" cy="100" rx="85" ry="26" fill="none" stroke="#e08aff" stroke-width="3" transform="rotate(-20 100 100)" />
-                    <ellipse cx="100" cy="100" rx="70" ry="20" fill="none" stroke="#b026ff" stroke-width="2" transform="rotate(-20 100 100)" />
-                    <circle cx="100" cy="100" r="36" fill="#000000" stroke="#d46bff" stroke-width="2.5" />
-                </svg>
-                <span class="dev-link-text">التواصل مع المطور للشكاوى و الإقتراحات</span>
-            </a>
-            <div class="copyright-text">جميع الحقوق محفوظة ELITE EMPIRE ☑</div>
-        </footer>
-      `;
-
-      document.body.insertAdjacentHTML('afterbegin', headerHTML);
-      document.body.insertAdjacentHTML('beforeend', footerHTML);
-
-      const sidebar = document.getElementById('eliteSidebar');
-      const overlay = document.getElementById('sidebarOverlay');
-      document.getElementById('openSidebarBtn').onclick = () => {
-        sidebar.classList.add('active');
-        overlay.style.display = 'block';
-      };
-      overlay.onclick = () => {
-        sidebar.classList.remove('active');
-        overlay.style.display = 'none';
-      };
-
-      document.getElementById('downloadApkLink').onclick = async (e) => {
-        e.preventDefault();
-        showGlobalLoader();
-        try {
-          const apkSnap = await get(ref(db, 'system/apkUrl'));
-          if (apkSnap.exists() && apkSnap.val()) {
-            window.open(apkSnap.val(), '_blank');
-          } else {
-            alert('لم يتم رفع ملف التطبيق بعد من قبل المطور.');
-          }
-        } finally {
-          hideGlobalLoader();
-        }
-      };
-
-      const logoutBtn = document.getElementById('logoutBtn');
-      if (logoutBtn) {
-        logoutBtn.onclick = (e) => {
-          e.preventDefault();
-          localStorage.removeItem('elite_user');
-          location.href = 'auth';
-        };
-      }
-    }
-
-    setupContinuousAudio();
-    enableSeamlessNavigation();
-
-    if (currentUser?.username) {
-      update(ref(db, `users/${currentUser.username}`), { online: true, lastSeen: Date.now() }).catch(() => {});
-    }
-
-    cleanOldFirebaseData();
-    return { isPermaSup };
-  } finally {
-    setTimeout(hideGlobalLoader, 300);
+  const currentUser = JSON.parse(localStorage.getItem('elite_user') || 'null');
+  const isDev = isDeveloperUser(currentUser);
+  if (currentUser && isDev && currentUser.rank !== 'المطور') {
+    currentUser.rank = 'المطور';
+    localStorage.setItem('elite_user', JSON.stringify(currentUser));
   }
+
+  if (currentUser?.banned && !isDev) {
+    renderBannedScreen();
+    return { isPermaSup: false };
+  }
+
+  const userRank = currentUser?.rank || 'عضو';
+  const isRanked = userRank !== 'عضو';
+  const isFlagBearerPlus = hasRankAtLeast(userRank, 'حامل بيرق') || isDev;
+  const isHighLeader = ['الإمبراطور', 'نائب الإمبراطور', 'المطور'].includes(userRank) || isDev;
+
+  let isPermaSup = isHighLeader;
+  if (currentUser && !isPermaSup) {
+    try {
+      const supSnap = await get(ref(db, `supervisors/permabans/${currentUser.username}`));
+      if (supSnap.exists()) isPermaSup = true;
+    } catch (e) {}
+  }
+
+  if (!document.querySelector('header.top-bar')) {
+    const headerHTML = `
+      <header class="top-bar">
+        <button class="menu-btn" id="openSidebarBtn" aria-label="القائمة">${NeonIcons.menu}</button>
+        <div class="brand-title">⚜️ ELITE ⚜️</div>
+        <img src="${currentUser?.avatar || 'https://ui-avatars.com/api/?name=ELITE&background=1a0b2e&color=ffd700'}" 
+             alt="الملف الشخصي" class="top-avatar" onclick="location.href='${currentUser ? 'profile' : 'auth'}'">
+      </header>
+      <div class="sidebar-overlay" id="sidebarOverlay"></div>
+      <aside class="sidebar" id="eliteSidebar">
+        <div class="sidebar-header">
+          <div style="font-size:2rem;color:var(--gold-primary);">⚜️</div>
+          <div style="font-weight:bold;color:var(--gold-primary);">ELITE EMPIRE</div>
+          <div style="font-size:0.85rem;color:var(--purple-light);">${currentUser ? currentUser.name : 'زائر'} (${userRank})</div>
+        </div>
+        <nav>
+          <a href="index.html" class="nav-item ${activePage === 'index' ? 'active' : ''}">${NeonIcons.home} الشاشة الرئيسية</a>
+          <a href="ranks" class="nav-item ${activePage === 'ranks' ? 'active' : ''}">${NeonIcons.ranks} الرتب</a>
+          <a href="guilds" class="nav-item ${activePage === 'guilds' ? 'active' : ''}">${NeonIcons.guilds} النقابات</a>
+          <a href="news" class="nav-item ${activePage === 'news' ? 'active' : ''}">${NeonIcons.news} الصحيفة</a>
+          ${isFlagBearerPlus ? `<a href="admin" class="nav-item ${activePage === 'admin' ? 'active' : ''}">${NeonIcons.admin} الأدمن</a>` : ''}
+          <a href="chats" class="nav-item ${activePage === 'chats' ? 'active' : ''}">${NeonIcons.chats} المحادثات</a>
+          ${isRanked ? `<a href="forms" class="nav-item ${activePage === 'forms' ? 'active' : ''}">${NeonIcons.forms} الإستمارات</a>` : ''}
+          <a href="rules" class="nav-item ${activePage === 'rules' ? 'active' : ''}">${NeonIcons.rules} القوانين</a>
+          <a href="bank" class="nav-item ${activePage === 'bank' ? 'active' : ''}">${NeonIcons.bank} البنك</a>
+          ${isPermaSup ? `<a href="permabans" class="nav-item ${activePage === 'permabans' ? 'active' : ''}">${NeonIcons.permabans} المؤبدات</a>` : ''}
+          <a href="#" id="downloadApkLink" class="nav-item">${NeonIcons.download} تثبيت التطبيق</a>
+          ${isHighLeader ? `<a href="empire-panel" class="nav-item ${activePage === 'empire-panel' ? 'active' : ''}">${NeonIcons.panel} لوحة تحكم الإمبراطورية</a>` : ''}
+          ${isDev ? `<a href="dev-panel" class="nav-item ${activePage === 'dev-panel' ? 'active' : ''}">${NeonIcons.panel} لوحة تحكم المطور</a>` : ''}
+          ${isDev ? `<a href="bot-panel" class="nav-item ${activePage === 'bot-panel' ? 'active' : ''}">${NeonIcons.bot} لوحة تحكم البوت</a>` : ''}
+          ${currentUser ? `<a href="#" id="logoutBtn" class="nav-item" style="color:#ff4d6d;">${NeonIcons.logout} تسجيل الخروج</a>` : `<a href="auth" class="nav-item">${NeonIcons.user} تسجيل الدخول</a>`}
+        </nav>
+      </aside>
+    `;
+
+    const footerHTML = `
+      <button class="floating-audio-btn" id="floatingAudioBtn" title="تشغيل/إيقاف الموسيقى">
+        ${NeonIcons.audioOff}
+      </button>
+      <footer class="glass-footer">
+          <a href="https://wa.me/201117092028" target="_blank" class="blackhole-section">
+              <svg class="blackhole-svg" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+                  <ellipse cx="100" cy="100" rx="85" ry="26" fill="none" stroke="#e08aff" stroke-width="3" transform="rotate(-20 100 100)" />
+                  <ellipse cx="100" cy="100" rx="70" ry="20" fill="none" stroke="#b026ff" stroke-width="2" transform="rotate(-20 100 100)" />
+                  <circle cx="100" cy="100" r="36" fill="#000000" stroke="#d46bff" stroke-width="2.5" />
+              </svg>
+              <span class="dev-link-text">التواصل مع المطور للشكاوى و الإقتراحات</span>
+          </a>
+          <div class="copyright-text">جميع الحقوق محفوظة ELITE EMPIRE ☑</div>
+      </footer>
+    `;
+
+    document.body.insertAdjacentHTML('afterbegin', headerHTML);
+    document.body.insertAdjacentHTML('beforeend', footerHTML);
+
+    const sidebar = document.getElementById('eliteSidebar');
+    const overlay = document.getElementById('sidebarOverlay');
+    document.getElementById('openSidebarBtn').onclick = () => {
+      sidebar.classList.add('active');
+      overlay.style.display = 'block';
+    };
+    overlay.onclick = () => {
+      sidebar.classList.remove('active');
+      overlay.style.display = 'none';
+    };
+
+    document.getElementById('downloadApkLink').onclick = async (e) => {
+      e.preventDefault();
+      showGlobalLoader();
+      try {
+        const apkSnap = await get(ref(db, 'system/apkUrl'));
+        if (apkSnap.exists() && apkSnap.val()) {
+          window.open(apkSnap.val(), '_blank');
+        } else {
+          alert('لم يتم رفع ملف التطبيق بعد من قبل المطور.');
+        }
+      } finally {
+        hideGlobalLoader();
+      }
+    };
+
+    const logoutBtn = document.getElementById('logoutBtn');
+    if (logoutBtn) {
+      logoutBtn.onclick = (e) => {
+        e.preventDefault();
+        if (currentUser?.username) {
+          update(ref(db, `users/${currentUser.username}`), { online: false, lastSeen: Date.now() }).catch(() => {});
+        }
+        localStorage.removeItem('elite_user');
+        location.href = 'auth';
+      };
+    }
+  }
+
+  setupContinuousAudio();
+  enableSeamlessNavigation();
+
+  if (currentUser?.username) {
+    setupRealtimePresence(currentUser.username);
+    watchUserBanStatus(currentUser.username);
+  }
+
+  hideGlobalLoader();
+  cleanOldFirebaseData();
+  return { isPermaSup };
 }

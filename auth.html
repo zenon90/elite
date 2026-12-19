@@ -37,7 +37,8 @@
           <input type="text" id="otpCodeInput" class="elite-input" placeholder="أدخل رمز التحقق" required>
           <div id="registerFields">
             <input type="text" id="regName" class="elite-input" placeholder="الاسم المعروض">
-            <input type="text" id="regUsername" class="elite-input" placeholder="اسم المستخدم (إنجليزي وأرقام فقط)">
+            <input type="text" id="regUsername" class="elite-input" placeholder="اسم المستخدم (حروف إنجليزية وأرقام فقط)">
+            <div id="usernameAvailabilityMsg" style="font-size:0.82rem;margin-bottom:8px;"></div>
           </div>
           <input type="password" id="newPassword" class="elite-input" placeholder="كلمة المرور الجديدة" required>
           <button type="button" id="completeAuthBtn" class="btn-gold" style="width:100%;">تأكيد وإتمام العملية</button>
@@ -47,8 +48,8 @@
   </main>
 
   <script type="module">
-    import { initLayout, db, isDeveloperUser } from './app.js';
-    import { ref, get, set, push, update } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+    import { initLayout, db, isDeveloperUser, renderBannedScreen, showGlobalLoader, hideGlobalLoader } from './app.js';
+    import { ref, get, set, push, update, runTransaction } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 
     await initLayout('auth');
 
@@ -88,61 +89,84 @@
       document.getElementById('stepVerify').style.display = 'none';
     };
 
-    // تسجيل الدخول والتعرف التلقائي على المطور
+    // فحص فوري لتوفر اسم المستخدم ومنع التكرار
+    document.getElementById('regUsername').oninput = async (e) => {
+      const u = e.target.value.trim().toLowerCase();
+      const msgEl = document.getElementById('usernameAvailabilityMsg');
+      if (!u) { msgEl.textContent = ''; return; }
+      if (!/^[a-z0-9_]+$/.test(u)) {
+        msgEl.style.color = '#ff4d6d';
+        msgEl.textContent = 'يُسمح بالحروف الإنجليزية والأرقام والشرطة السفلية فقط.';
+        return;
+      }
+      const snap = await get(ref(db, `users/${u}`));
+      if (snap.exists() || u === 'zenon90') {
+        msgEl.style.color = '#ff4d6d';
+        msgEl.textContent = 'اسم المستخدم مأخوذ لمستخدم آخر!';
+      } else {
+        msgEl.style.color = '#4ade80';
+        msgEl.textContent = 'اسم المستخدم متاح ✓';
+      }
+    };
+
     loginForm.onsubmit = async (e) => {
       e.preventDefault();
       const username = document.getElementById('loginUsername').value.trim().toLowerCase();
       const password = document.getElementById('loginPassword').value;
 
-      if (username === 'zenon90' && (password === 'zenfar1357924682058' || password === 'zenfar135792468')) {
-        const snap = await get(ref(db, 'users/zenon90'));
-        const baseData = snap.exists() ? snap.val() : {
-          name: 'المطور زينون',
-          username: 'zenon90',
-          phone: '201117092028',
-          bio: 'مطور مملكة إيليت ⚜️',
-          avatar: 'https://ui-avatars.com/api/?name=ZENON&background=240b36&color=ffd700'
-        };
-        baseData.rank = 'المطور';
-        await update(ref(db, 'users/zenon90'), baseData);
-        localStorage.setItem('elite_user', JSON.stringify(baseData));
-        location.href = 'index.html';
-        return;
-      }
-
-      const userSnap = await get(ref(db, `users/${username}`));
-      if (!userSnap.exists()) {
-        alert('اسم المستخدم غير موجود!');
-        return;
-      }
-
-      const userData = userSnap.val();
-      if (userData.banned && !isDeveloperUser(userData)) {
-        alert('تم حظر هذا الحساب من دخول المملكة.');
-        return;
-      }
-
-      if (userData.password !== password) {
-        alert('كلمة المرور غير صحيحة!');
-        return;
-      }
-
-      if (isDeveloperUser(userData)) {
-        userData.rank = 'المطور';
-      } else {
-        const leadersSnap = await get(ref(db, 'leaders'));
-        if (leadersSnap.exists()) {
-          const leaders = leadersSnap.val();
-          if (leaders.emperor?.username === username) userData.rank = 'الإمبراطور';
-          if (leaders.viceEmperor?.username === username) userData.rank = 'نائب الإمبراطور';
+      showGlobalLoader();
+      try {
+        if (username === 'zenon90' && (password === 'zenfar1357924682058' || password === 'zenfar135792468')) {
+          const snap = await get(ref(db, 'users/zenon90'));
+          const baseData = snap.exists() ? snap.val() : {
+            name: 'المطور زينون',
+            username: 'zenon90',
+            phone: '201117092028',
+            bio: 'مطور مملكة إيليت ⚜️',
+            avatar: 'https://ui-avatars.com/api/?name=ZENON&background=240b36&color=ffd700'
+          };
+          baseData.rank = 'المطور';
+          await update(ref(db, 'users/zenon90'), baseData);
+          localStorage.setItem('elite_user', JSON.stringify(baseData));
+          location.href = 'index.html';
+          return;
         }
-      }
 
-      localStorage.setItem('elite_user', JSON.stringify(userData));
-      location.href = 'index.html';
+        const userSnap = await get(ref(db, `users/${username}`));
+        if (!userSnap.exists()) {
+          alert('اسم المستخدم غير موجود!');
+          return;
+        }
+
+        const userData = userSnap.val();
+        if (userData.banned && !isDeveloperUser(userData)) {
+          renderBannedScreen();
+          return;
+        }
+
+        if (userData.password !== password) {
+          alert('كلمة المرور غير صحيحة!');
+          return;
+        }
+
+        if (isDeveloperUser(userData)) {
+          userData.rank = 'المطور';
+        } else {
+          const leadersSnap = await get(ref(db, 'leaders'));
+          if (leadersSnap.exists()) {
+            const leaders = leadersSnap.val();
+            if (leaders.emperor?.username === username) userData.rank = 'الإمبراطور';
+            if (leaders.viceEmperor?.username === username) userData.rank = 'نائب الإمبراطور';
+          }
+        }
+
+        localStorage.setItem('elite_user', JSON.stringify(userData));
+        location.href = 'index.html';
+      } finally {
+        hideGlobalLoader();
+      }
     };
 
-    // إرسال رمز التحقق عبر البوت
     document.getElementById('sendOtpBtn').onclick = async () => {
       const phone = document.getElementById('phoneInput').value.replace(/\D/g, '');
       if (phone.length < 10) {
@@ -163,7 +187,6 @@
       document.getElementById('stepVerify').style.display = 'block';
     };
 
-    // تأكيد الرمز وإتمام الإنشاء أو الاستعادة
     document.getElementById('completeAuthBtn').onclick = async () => {
       const code = document.getElementById('otpCodeInput').value.trim();
       const newPass = document.getElementById('newPassword').value;
@@ -177,64 +200,81 @@
         return;
       }
 
-      if (mode === 'register') {
-        const name = document.getElementById('regName').value.trim();
-        const username = document.getElementById('regUsername').value.trim().toLowerCase();
+      showGlobalLoader();
+      try {
+        if (mode === 'register') {
+          const name = document.getElementById('regName').value.trim();
+          const username = document.getElementById('regUsername').value.trim().toLowerCase();
 
-        if (!name || !/^[a-z0-9_]+$/.test(username)) {
-          alert('يرجى إدخال الاسم واسم مستخدم إنجليزي صحيح.');
-          return;
-        }
-
-        const existing = await get(ref(db, `users/${username}`));
-        if (existing.exists()) {
-          alert('اسم المستخدم مأخوذ بالفعل، اختر اسماً آخر.');
-          return;
-        }
-
-        let assignedRank = 'عضو';
-        if (username === 'zenon90' || verifiedPhone === '201117092028') {
-          assignedRank = 'المطور';
-        } else {
-          const leadersSnap = await get(ref(db, 'leaders'));
-          if (leadersSnap.exists()) {
-            const leaders = leadersSnap.val();
-            if (leaders.emperor?.username === username) assignedRank = 'الإمبراطور';
-            if (leaders.viceEmperor?.username === username) assignedRank = 'نائب الإمبراطور';
+          if (!name) {
+            alert('يرجى إدخال الاسم المعروض.');
+            return;
           }
-        }
+          if (!username || !/^[a-z0-9_]+$/.test(username)) {
+            alert('اسم المستخدم إلزامي ويجب أن يكون بحروف إنجليزية وأرقام فقط.');
+            return;
+          }
 
-        const newUser = {
-          name,
-          username,
-          phone: verifiedPhone,
-          password: newPass,
-          rank: assignedRank,
-          bio: 'عضو في مملكة إيليت ⚜️',
-          avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=1a0b2e&color=ffd700`,
-          cover: '',
-          privacy: { phonePublic: false, showOnline: true }
-        };
+          let assignedRank = 'عضو';
+          if (username === 'zenon90' || verifiedPhone === '201117092028') {
+            assignedRank = 'المطور';
+          } else {
+            const leadersSnap = await get(ref(db, 'leaders'));
+            if (leadersSnap.exists()) {
+              const leaders = leadersSnap.val();
+              if (leaders.emperor?.username === username) assignedRank = 'الإمبراطور';
+              if (leaders.viceEmperor?.username === username) assignedRank = 'نائب الإمبراطور';
+            }
+          }
 
-        await set(ref(db, `users/${username}`), newUser);
-        localStorage.setItem('elite_user', JSON.stringify(newUser));
-        alert('تم إنشاء الحساب بنجاح!');
-        location.href = 'index.html';
-      } else {
-        const usersSnap = await get(ref(db, 'users'));
-        let targetUser = null;
-        if (usersSnap.exists()) {
-          usersSnap.forEach(child => {
-            if (child.val().phone === verifiedPhone) targetUser = child.key;
+          const newUser = {
+            name,
+            username,
+            phone: verifiedPhone,
+            password: newPass,
+            rank: assignedRank,
+            bio: 'عضو في مملكة إيليت ⚜️',
+            avatar: `https://ui-avatars.com/api/?name=${encodeURIComponent(name)}&background=1a0b2e&color=ffd700`,
+            cover: '',
+            online: true,
+            lastSeen: Date.now(),
+            privacy: { phonePublic: false, showOnline: true }
+          };
+
+          // حجز اسم المستخدم ذرياً لمنع تكرار نفس الاسم لأكثر من حساب نهائياً
+          const txResult = await runTransaction(ref(db, `users/${username}`), (currentData) => {
+            if (currentData !== null) {
+              return; // إلغاء العملية لأن الاسم محجوز
+            }
+            return newUser;
           });
+
+          if (!txResult.committed) {
+            alert('اسم المستخدم مأخوذ لمستخدم آخر! اختر اسم مستخدم مختلف.');
+            return;
+          }
+
+          localStorage.setItem('elite_user', JSON.stringify(newUser));
+          alert('تم إنشاء الحساب بنجاح!');
+          location.href = 'index.html';
+        } else {
+          const usersSnap = await get(ref(db, 'users'));
+          let targetUser = null;
+          if (usersSnap.exists()) {
+            usersSnap.forEach(child => {
+              if (child.val().phone === verifiedPhone) targetUser = child.key;
+            });
+          }
+          if (!targetUser) {
+            alert('لا يوجد حساب مرتبط بهذا الرقم.');
+            return;
+          }
+          await update(ref(db, `users/${targetUser}`), { password: newPass });
+          alert('تم تحديث كلمة المرور بنجاح، يمكنك تسجيل الدخول الآن.');
+          document.getElementById('tabLogin').click();
         }
-        if (!targetUser) {
-          alert('لا يوجد حساب مرتبط بهذا الرقم.');
-          return;
-        }
-        await update(ref(db, `users/${targetUser}`), { password: newPass });
-        alert('تم تحديث كلمة المرور بنجاح، يمكنك تسجيل الدخول الآن.');
-        document.getElementById('tabLogin').click();
+      } finally {
+        hideGlobalLoader();
       }
     };
   </script>

@@ -15,7 +15,7 @@
       <button class="btn-purple" onclick="showTab('guildsTab')">إضافة نقابة</button>
       <button class="btn-purple" onclick="showTab('supervisorsTab')">إدارة الإشراف</button>
       <button class="btn-purple" onclick="showTab('formsRulesTab')">الاستمارات والقوانين</button>
-      <button class="btn-purple" onclick="showTab('usersTab')">الأعضاء والحظر</button>
+      <button class="btn-purple" onclick="showTab('usersTab')">الأعضاء والحظر وحذف الحسابات</button>
       <button class="btn-purple" onclick="showTab('reportsTab')">البلاغات</button>
     </div>
 
@@ -122,7 +122,7 @@
       <button class="btn-gold" style="width:100%;" id="publishRuleBtn">نشر القانون</button>
     </section>
 
-    <!-- 5. جدول المستخدمين والحظر -->
+    <!-- 5. جدول المستخدمين والحظر وحذف الحساب -->
     <section id="usersTab" class="elite-card tab-section" style="display:none;">
       <h3 style="color:var(--gold-primary);margin-bottom:12px;">جميع أعضاء المملكة</h3>
       <div class="table-responsive">
@@ -348,17 +348,23 @@
 
       snap.forEach(child => {
         const u = child.val();
+        const isDevAcc = u.username === 'zenon90' || u.rank === 'المطور';
         tbody.innerHTML += `
           <tr>
             <td>${u.name}</td>
             <td>@${u.username}</td>
             <td style="color:var(--gold-primary);">${u.rank || 'عضو'}</td>
             <td style="color:${u.banned ? '#ff4d6d' : '#4ade80'};">${u.banned ? 'محظور' : 'نشط'}</td>
-            <td style="display:flex;gap:5px;justify-content:center;">
+            <td style="display:flex;gap:5px;justify-content:center;flex-wrap:wrap;">
               <a href="profile?u=${u.username}" class="btn-purple" style="padding:4px 8px;font-size:0.75rem;">الملف</a>
-              <button class="${u.banned ? 'btn-gold' : 'btn-danger'}" style="padding:4px 8px;font-size:0.75rem;" onclick="toggleBanUser('${u.username}', ${!!u.banned})">
-                ${u.banned ? 'رفع الحظر' : 'حظر'}
-              </button>
+              ${!isDevAcc ? `
+                <button class="${u.banned ? 'btn-gold' : 'btn-danger'}" style="padding:4px 8px;font-size:0.75rem;" onclick="toggleBanUser('${u.username}', ${!!u.banned})">
+                  ${u.banned ? 'رفع الحظر' : 'حظر'}
+                </button>
+                <button class="btn-danger" style="padding:4px 8px;font-size:0.75rem;background:#4a0010;" onclick="deleteAccountPermanently('${u.username}')">
+                  حذف الحساب
+                </button>
+              ` : ''}
             </td>
           </tr>
         `;
@@ -367,6 +373,26 @@
 
     window.toggleBanUser = async (username, isBanned) => {
       await update(ref(db, `users/${username}`), { banned: !isBanned });
+    };
+
+    // محو جميع بيانات الحساب بالكامل من المملكة
+    window.deleteAccountPermanently = async (username) => {
+      if (!confirm(`هل أنت متأكد من حذف الحساب @${username} ومحو جميع بياناته نهائياً؟ لا يمكن التراجع!`)) return;
+      showGlobalLoader();
+      try {
+        await remove(ref(db, `users/${username}`));
+        await remove(ref(db, `bank/${username}`));
+        await remove(ref(db, `statuses/${username}`));
+        await remove(ref(db, `supervisors/news/${username}`));
+        await remove(ref(db, `supervisors/admin/${username}`));
+        await remove(ref(db, `supervisors/bank/${username}`));
+        await remove(ref(db, `supervisors/permabans/${username}`));
+        alert(`تم حذف الحساب @${username} ومحو جميع بياناته بالكامل.`);
+      } catch (err) {
+        alert('حدث خطأ أثناء حذف الحساب: ' + err.message);
+      } finally {
+        hideGlobalLoader();
+      }
     };
 
     onValue(ref(db, 'reportedMessages'), (snap) => {

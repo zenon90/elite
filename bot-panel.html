@@ -10,151 +10,210 @@
   <main class="container" style="max-width:750px;">
     <h2 class="section-heading" id="botHeading"></h2>
 
-    <!-- 1. ربط البوت بكود 8 رموز -->
+    <!-- 1. ربط واتساب بكود 8 رموز -->
     <section class="elite-card">
-      <h3 style="color:var(--gold-primary);margin-bottom:12px;">ربط بوت واتساب (كود 8 رموز)</h3>
-      <input type="tel" id="botPhoneInput" class="elite-input" placeholder="رقم هاتف البوت مع رمز الدولة (مثال: 2011xxxxxxxx)">
-      <button class="btn-gold" style="width:100%;" id="requestPairCodeBtn">طلب كود الربط</button>
-      <div id="pairCodeDisplay" style="margin-top:14px;text-align:center;font-size:1.8rem;font-weight:900;color:var(--gold-primary);letter-spacing:4px;"></div>
-    </section>
-
-    <!-- 2. إدارة المؤبدات -->
-    <section class="elite-card">
-      <h3 style="color:var(--gold-primary);margin-bottom:12px;">قائمة المؤبدات (الطرد التلقائي الفوري)</h3>
-      <div style="display:flex;gap:8px;margin-bottom:12px;">
-        <input type="tel" id="permaPhoneInput" class="elite-input" style="margin:0;" placeholder="رقم المؤبد (مثال: 2010xxxxxxxx)">
-        <button class="btn-danger" id="addPermaBtn">إضافة مؤبد</button>
+      <h3 style="color:var(--gold-primary);margin-bottom:12px;">ربط بوت الواتساب (كود 8 رموز)</h3>
+      <div id="botConnectionStatus" style="margin-bottom:12px;font-weight:bold;color:var(--purple-light);"></div>
+      <input type="tel" id="botPhoneInput" class="elite-input" placeholder="رقم هاتف البوت مع رمز الدولة (مثال: 201117092028)">
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <button class="btn-gold" id="requestPairCodeBtn">طلب كود الربط (8 رموز)</button>
+        <button class="btn-danger" id="resetBotSessionBtn">إعادة ضبط جلسة البوت (عند تعليق الكود)</button>
       </div>
-      <div id="permaList"></div>
+      <div id="pairingCodeBox" style="margin-top:15px;padding:16px;background:rgba(36,11,54,0.85);border:1.5px dashed var(--gold-primary);border-radius:14px;text-align:center;display:none;">
+        <div style="font-size:0.9rem;color:var(--purple-light);">كود الربط الخاص بك:</div>
+        <div id="pairingCodeDisplay" style="font-size:2.1rem;font-weight:bold;color:var(--gold-primary);letter-spacing:5px;margin:8px 0;direction:ltr;"></div>
+        <button class="btn-purple" style="padding:6px 14px;font-size:0.85rem;" id="copyPairCodeBtn">نسخ الكود</button>
+      </div>
     </section>
 
-    <!-- 3. إعدادات الحسب اليومي -->
+    <!-- 2. إدارة المؤبدات (برقم الهاتف أو الـ JID) -->
     <section class="elite-card">
-      <h3 style="color:var(--gold-primary);margin-bottom:12px;">إعدادات الحسب اليومي (11:30 صباحاً بتوقيت مصر)</h3>
-      <label style="color:var(--purple-light);font-size:0.85rem;display:block;margin-bottom:6px;">معرّف جروب نشر الحسب (JID):</label>
-      <input type="text" id="publishGroupJid" class="elite-input" placeholder="مثال: 120363000000000000@g.us">
-      <button class="btn-purple" style="width:100%;margin-bottom:18px;" id="savePublishGroupBtn">حفظ جروب النشر</button>
+      <h3 style="color:var(--gold-primary);margin-bottom:12px;">قائمة المؤبدات (برقم الهاتف أو الـ JID)</h3>
+      <input type="text" id="permaTargetInput" class="elite-input" placeholder="رقم الهاتف (2010xxxxxxxx) أو JID (123456789@lid / @s.whatsapp.net)">
+      <input type="text" id="permaNoteInput" class="elite-input" placeholder="الاسم أو الملاحظة (اختياري)">
+      <button class="btn-gold" style="width:100%;margin-bottom:12px;" id="addPermaBanBtn">إضافة للمؤبدات</button>
+      <div id="permaBansList"></div>
+    </section>
 
-      <h4 style="color:var(--gold-primary);margin-bottom:10px;">إضافة جروب أساسي للحسب:</h4>
-      <input type="text" id="mainGroupJid" class="elite-input" placeholder="معرّف الجروب الأساسي (JID)">
-      <input type="text" id="mainGroupName" class="elite-input" placeholder="اسم الجروب (يظهر أعلى صورة الجدول)">
-      <textarea id="mainGroupMsg" class="elite-textarea" rows="2" placeholder="رسالة الحسبة (استخدم {number} لمجموع تفاعل اليوم)"></textarea>
-      <button class="btn-gold" style="width:100%;margin-bottom:14px;" id="addMainGroupBtn">إضافة الجروب الأساسي</button>
+    <!-- 3. إعدادات الحسب اليومي بتوقيت مصر (بالـ JID) -->
+    <section class="elite-card">
+      <h3 style="color:var(--gold-primary);margin-bottom:12px;">إعدادات الحسب اليومي (00:00 إلى 11:30 بتوقيت مصر)</h3>
+      <p style="font-size:0.82rem;color:var(--purple-light);margin-bottom:10px;">
+        اكتب داخل أي جروب في واتساب أمر <b>هلو جروب</b> لإحضار الـ JID الخاص به فوراً.
+      </p>
+      <label style="font-size:0.85rem;color:var(--gold-primary);">JID جروب نشر الحسب:</label>
+      <input type="text" id="publishGroupJidInput" class="elite-input" style="direction:ltr;text-align:left;" placeholder="120363xxxxxxxx@g.us">
+      <button class="btn-purple" style="width:100%;margin-bottom:16px;" id="savePublishGroupBtn">حفظ جروب النشر</button>
+
+      <hr style="border-color:rgba(255,215,0,0.2);margin-bottom:14px;">
+      <label style="font-size:0.85rem;color:var(--gold-primary);">إضافة جروب أساسي للحسب بالـ JID:</label>
+      <input type="text" id="mainGroupJidInput" class="elite-input" style="direction:ltr;text-align:left;" placeholder="JID الجروب (120363xxxxxxxx@g.us)">
+      <input type="text" id="mainGroupNameInput" class="elite-input" placeholder="اسم الجروب (يظهر أعلى الصورة)">
+      <textarea id="mainGroupMsgInput" class="elite-textarea" rows="3" placeholder="رسالة النشر (استخدم {number} لمجموع تفاعل الجروب)"></textarea>
+      <button class="btn-gold" style="width:100%;margin-bottom:12px;" id="addMainGroupBtn">إضافة الجروب الأساسي</button>
 
       <div id="mainGroupsList"></div>
     </section>
   </main>
 
   <script type="module">
-    import { initLayout, NeonIcons, db, githubStorage } from './app.js';
-    import { ref, get, set, remove, onValue } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+    import { initLayout, NeonIcons, db, isDeveloperUser, showGlobalLoader, hideGlobalLoader } from './app.js';
+    import { ref, set, remove, onValue } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
 
+    await initLayout('bot-panel');
     const currentUser = JSON.parse(localStorage.getItem('elite_user') || 'null');
-    if (!currentUser || currentUser.rank !== 'المطور') {
+    if (!currentUser || !isDeveloperUser(currentUser)) {
       alert('هذه اللوحة للمطور فقط!');
       location.href = 'index.html';
     }
 
-    initLayout('bot-panel');
     document.getElementById('botHeading').innerHTML = `${NeonIcons.bot} لوحة تحكم البوت`;
+
+    function toSafeKey(raw) {
+      return raw.trim().replace(/[.@]/g, '_');
+    }
+
+    // حالة اتصال البوت
+    onValue(ref(db, 'botControl/status'), (snap) => {
+      const el = document.getElementById('botConnectionStatus');
+      if (!snap.exists()) {
+        el.textContent = 'حالة السيرفر: بانتظار تشغيل البوت على الاستضافة...';
+        return;
+      }
+      const st = snap.val();
+      el.style.color = st.includes('متصل') ? '#4ade80' : '#ffd700';
+      el.textContent = `حالة البوت: ${st}`;
+    });
 
     // طلب كود الربط
     document.getElementById('requestPairCodeBtn').onclick = async () => {
       const phone = document.getElementById('botPhoneInput').value.replace(/\D/g, '');
-      if (phone.length < 10) return alert('أدخل رقم هاتف صحيح.');
-      document.getElementById('pairCodeDisplay').textContent = 'جاري توليد الكود...';
-      await set(ref(db, 'botControl/pairPhone'), phone);
+      if (phone.length < 10) return alert('أدخل رقم الهاتف مع رمز الدولة.');
+      showGlobalLoader();
+      try {
+        await remove(ref(db, 'botControl/pairingCode'));
+        await set(ref(db, 'botControl/pairRequest'), {
+          phone,
+          requestedAt: Date.now()
+        });
+        document.getElementById('pairingCodeBox').style.display = 'block';
+        document.getElementById('pairingCodeDisplay').textContent = 'جاري الجلب...';
+      } finally {
+        hideGlobalLoader();
+      }
+    };
+
+    document.getElementById('resetBotSessionBtn').onclick = async () => {
+      if (!confirm('سيتم مسح جلسة واتساب الحالية لإعادة الربط من جديد، هل أنت متأكد؟')) return;
+      showGlobalLoader();
+      try {
+        await remove(ref(db, 'botSession'));
+        await remove(ref(db, 'botControl/pairingCode'));
+        await set(ref(db, 'botControl/restartSignal'), Date.now());
+        alert('تم مسح الجلسة! يمكنك الآن إدخال الرقم وطلب كود جديد.');
+      } finally {
+        hideGlobalLoader();
+      }
     };
 
     onValue(ref(db, 'botControl/pairingCode'), (snap) => {
-      if (snap.exists()) {
-        document.getElementById('pairCodeDisplay').textContent = snap.val();
+      if (snap.exists() && snap.val()) {
+        document.getElementById('pairingCodeBox').style.display = 'block';
+        document.getElementById('pairingCodeDisplay').textContent = snap.val();
       }
     });
 
-    // إدارة المؤبدات (Firebase + GitHub)
-    document.getElementById('addPermaBtn').onclick = async () => {
-      const phone = document.getElementById('permaPhoneInput').value.replace(/\D/g, '');
-      if (phone.length < 10) return alert('أدخل رقماً صحيحاً.');
-      await set(ref(db, `permaBans/${phone}`), true);
+    document.getElementById('copyPairCodeBtn').onclick = () => {
+      const code = document.getElementById('pairingCodeDisplay').textContent;
+      navigator.clipboard.writeText(code);
+      alert('تم نسخ كود الربط!');
+    };
 
-      const gh = await githubStorage('get', 'permabans.json');
-      const list = gh?.data || [];
-      if (!list.includes(phone)) {
-        list.push(phone);
-        await githubStorage('save', 'permabans.json', list);
-      }
-      document.getElementById('permaPhoneInput').value = '';
+    // المؤبدات بالرقم أو الـ JID
+    document.getElementById('addPermaBanBtn').onclick = async () => {
+      const raw = document.getElementById('permaTargetInput').value.trim();
+      const note = document.getElementById('permaNoteInput').value.trim() || 'مؤبد';
+      if (!raw) return alert('أدخل رقم الهاتف أو الـ JID.');
+      const target = raw.includes('@') ? raw : raw.replace(/\D/g, '');
+      await set(ref(db, `permaBans/${toSafeKey(target)}`), {
+        target,
+        note,
+        addedAt: Date.now()
+      });
+      document.getElementById('permaTargetInput').value = '';
+      document.getElementById('permaNoteInput').value = '';
     };
 
     onValue(ref(db, 'permaBans'), (snap) => {
-      const box = document.getElementById('permaList');
-      if (!snap.exists()) {
-        box.innerHTML = '<p style="font-size:0.85rem;color:var(--text-muted);">لا يوجد مؤبدات مسجلون.</p>';
-        return;
-      }
+      const box = document.getElementById('permaBansList');
       box.innerHTML = '';
+      if (!snap.exists()) return;
       snap.forEach(child => {
+        const val = child.val();
+        const display = typeof val === 'object' ? (val.target || child.key) : child.key;
+        const note = typeof val === 'object' ? (val.note || 'مؤبد') : val;
         box.innerHTML += `
-          <div style="display:flex;justify-content:space-between;align-items:center;padding:8px;border-bottom:1px solid rgba(255,215,0,0.2);">
-            <span>+${child.key}</span>
-            <button class="btn-danger" style="padding:4px 10px;font-size:0.8rem;" onclick="removePerma('${child.key}')">إزالة</button>
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:10px;border-bottom:1px solid rgba(255,215,0,0.2);">
+            <div>
+              <div style="color:var(--gold-primary);font-weight:bold;direction:ltr;text-align:right;">${display}</div>
+              <div style="font-size:0.78rem;color:var(--purple-light);">${note}</div>
+            </div>
+            <button class="btn-danger" style="padding:4px 10px;font-size:0.8rem;" onclick="removePerma('${child.key}')">حذف</button>
           </div>
         `;
       });
     });
 
-    window.removePerma = async (phone) => {
-      await remove(ref(db, `permaBans/${phone}`));
-      const gh = await githubStorage('get', 'permabans.json');
-      if (gh?.data) {
-        await githubStorage('save', 'permabans.json', gh.data.filter(p => p !== phone));
-      }
+    window.removePerma = async (key) => {
+      await remove(ref(db, `permaBans/${key}`));
     };
 
-    // إعدادات الحسب
+    // إعدادات الحسب بالـ JID
     document.getElementById('savePublishGroupBtn').onclick = async () => {
-      const jid = document.getElementById('publishGroupJid').value.trim();
-      if (!jid) return;
+      const jid = document.getElementById('publishGroupJidInput').value.trim();
+      if (!jid) return alert('أدخل JID جروب النشر.');
       await set(ref(db, 'botConfig/statsPublishGroup'), jid);
       alert('تم حفظ جروب نشر الحسب!');
     };
 
     document.getElementById('addMainGroupBtn').onclick = async () => {
-      const jid = document.getElementById('mainGroupJid').value.trim();
-      const name = document.getElementById('mainGroupName').value.trim();
-      const message = document.getElementById('mainGroupMsg').value.trim();
-      if (!jid || !name) return alert('أدخل معرّف الجروب واسمه.');
+      const jid = document.getElementById('mainGroupJidInput').value.trim();
+      const name = document.getElementById('mainGroupNameInput').value.trim();
+      const message = document.getElementById('mainGroupMsgInput').value.trim();
+      if (!jid || !name) return alert('أدخل JID الجروب واسمه.');
 
-      const safeKey = jid.replace(/\./g, '_');
-      await set(ref(db, `botConfig/mainGroups/${jid}`), { name, message });
-      document.getElementById('mainGroupJid').value = '';
-      document.getElementById('mainGroupName').value = '';
-      document.getElementById('mainGroupMsg').value = '';
+      const safeKey = toSafeKey(jid);
+      await set(ref(db, `botConfig/mainGroups/${safeKey}`), { jid, name, message });
+      document.getElementById('mainGroupJidInput').value = '';
+      document.getElementById('mainGroupNameInput').value = '';
+      document.getElementById('mainGroupMsgInput').value = '';
+      alert('تمت إضافة الجروب الأساسي!');
     };
 
     onValue(ref(db, 'botConfig'), (snap) => {
-      const cfg = snap.val() || {};
-      if (cfg.statsPublishGroup) document.getElementById('publishGroupJid').value = cfg.statsPublishGroup;
+      if (!snap.exists()) return;
+      const cfg = snap.val();
+      if (cfg.statsPublishGroup) document.getElementById('publishGroupJidInput').value = cfg.statsPublishGroup;
+
       const list = document.getElementById('mainGroupsList');
       list.innerHTML = '';
       if (cfg.mainGroups) {
-        Object.entries(cfg.mainGroups).forEach(([jid, info]) => {
+        Object.entries(cfg.mainGroups).forEach(([key, g]) => {
+          const groupJid = g.jid || key.replace('_g_us', '@g.us');
           list.innerHTML += `
-            <div style="padding:10px;border:var(--border-purple);border-radius:10px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
-              <div>
-                <div style="color:var(--gold-primary);font-weight:700;">${info.name}</div>
-                <div style="font-size:0.75rem;color:var(--text-muted);">${jid}</div>
-              </div>
-              <button class="btn-danger" style="padding:4px 10px;font-size:0.8rem;" onclick="deleteMainGroup('${jid}')">حذف</button>
+            <div style="padding:10px;border:1px solid var(--border-gold);border-radius:10px;margin-top:8px;">
+              <div style="color:var(--gold-primary);font-weight:bold;">${g.name}</div>
+              <div style="font-size:0.78rem;color:var(--purple-light);direction:ltr;text-align:right;">${groupJid}</div>
+              <div style="font-size:0.8rem;margin:4px 0;">${g.message || ''}</div>
+              <button class="btn-danger" style="padding:4px 10px;font-size:0.75rem;" onclick="removeMainGroup('${key}')">إزالة</button>
             </div>
           `;
         });
       }
     });
 
-    window.deleteMainGroup = async (jid) => {
-      await remove(ref(db, `botConfig/mainGroups/${jid}`));
+    window.removeMainGroup = async (key) => {
+      await remove(ref(db, `botConfig/mainGroups/${key}`));
     };
   </script>
 </body>
