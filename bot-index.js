@@ -32,6 +32,7 @@ async function dbDelete(path) {
   } catch (e) {}
 }
 
+// حفظ الجلسة في Firebase لضمان الاستمرارية عند إعادة التشغيل
 async function useFirebaseAuthState() {
   const writeData = async (data, id) => {
     const safeId = id.replace(/[.#$\[\]/]/g, '_');
@@ -75,7 +76,7 @@ async function useFirebaseAuthState() {
   };
 }
 
-// توليد صورة جدول الحسب اليومي باستخدام Jimp v1 المتوافقة مع Baileys
+// توليد صورة جدول الحسب اليومي
 async function generateActivityImage(groupName, statsArray) {
   const rowHeight = 46;
   const headerHeight = 120;
@@ -86,7 +87,6 @@ async function generateActivityImage(groupName, statsArray) {
   const fontTitle = await loadFont(SANS_32_WHITE);
   const fontRow = await loadFont(SANS_16_WHITE);
 
-  // إطار ذهبي علوي وسفلي
   for (let x = 15; x < width - 15; x++) {
     for (let t = 0; t < 4; t++) {
       image.setPixelColor(0xffd700ff, x, 15 + t);
@@ -94,7 +94,6 @@ async function generateActivityImage(groupName, statsArray) {
     }
   }
 
-  // شريط رأس الجدول البنفسجي
   for (let y = 72; y < 112; y++) {
     for (let x = 25; x < width - 25; x++) {
       image.setPixelColor(0x6a0dadff, x, y);
@@ -124,6 +123,27 @@ async function generateActivityImage(groupName, statsArray) {
   return await image.getBuffer("image/png");
 }
 
+// استخراج المحتوى الفعلي للرسالة حتى لو كانت داخل ephemeralMessage أو viewOnceMessage
+function unwrapMessage(msgContent) {
+  if (!msgContent) return null;
+  if (msgContent.ephemeralMessage) return unwrapMessage(msgContent.ephemeralMessage.message);
+  if (msgContent.viewOnceMessage) return unwrapMessage(msgContent.viewOnceMessage.message);
+  if (msgContent.viewOnceMessageV2) return unwrapMessage(msgContent.viewOnceMessageV2.message);
+  if (msgContent.documentWithCaptionMessage) return unwrapMessage(msgContent.documentWithCaptionMessage.message);
+  return msgContent;
+}
+
+// كشف جميع أشكال جهات الاتصال في واتساب
+function containsContactCard(rawMsg) {
+  const m = unwrapMessage(rawMsg);
+  if (!m) return false;
+  if (m.contactMessage || m.contactsArrayMessage) return true;
+  if (m.extendedTextMessage?.text && m.extendedTextMessage.text.includes('BEGIN:VCARD')) return true;
+  if (m.conversation && m.conversation.includes('BEGIN:VCARD')) return true;
+  return false;
+}
+
+// فحص المؤبدات بالرقم أو الـ JID أو الـ LID
 function isParticipantPermaBanned(participantJid, permaBansObj) {
   if (!permaBansObj || !participantJid) return false;
   const cleanPhone = participantJid.split('@')[0].split(':')[0];
@@ -164,6 +184,7 @@ async function startEliteBot() {
 
   sock.ev.on('creds.update', saveCreds);
 
+  // طلب كود الربط (8 رموز)
   setInterval(async () => {
     try {
       const req = await dbGet('botControl/pairRequest');
@@ -178,7 +199,7 @@ async function startEliteBot() {
           await dbSet('botControl/status', 'تم إصدار كود الربط ✓ أدخله في واتساب');
         } else {
           lastPairTimestamp = req.requestedAt;
-          await dbSet('botControl/status', 'البوت متصل ومسجل بالفعل! اضغط إعادة ضبط الجلسة لتغيير الرقم.');
+          await dbSet('botControl/status', 'البوت متصل ومسجل بالفعل!');
         }
       }
     } catch (err) {
@@ -186,25 +207,46 @@ async function startEliteBot() {
     }
   }, 3000);
 
+  // 2. إرسال رموز التحقق عبر واتساب (مع التحقق من وجود الرقم على واتساب وإزالة الأصفار/الزوائد)
+  const processingOtps = new Set();
   setInterval(async () => {
-    if (!sock.authState.creds.registered) return;
+    if (!sock.user) return;
     const queue = await dbGet('verificationQueue');
-    if (!queue) return;
+    if (!queue || typeof queue !== 'object') return;
+
     for (const [id, req] of Object.entries(queue)) {
-      if (req && req.phone && req.code) {
+      if (!req || !req.phone || !req.code || processingOtps.has(id)) continue;
+      processingOtps.add(id);
+
+      try {
+        let cleanPhone = String(req.phone).replace(/\D/g, '');
+        if (cleanPhone.startsWith('00')) cleanPhone = cleanPhone.slice(2);
+        if (cleanPhone.startsWith('01') && cleanPhone.length === 11) cleanPhone = '2' + cleanPhone;
+
+        let targetJid = `${cleanPhone}@s.whatsapp.net`;
         try {
-          const jid = `${req.phone.replace(/\D/g, '')}@s.whatsapp.net`;
-          await sock.sendMessage(jid, {
-            text: `⚜️ *مملكة إيليت - ELITE EMPIRE* ⚜️\n\nرمز التحقق الخاص بك هو:\n*${req.code}*\n\nيرجى عدم مشاركة الرمز مع أي شخص.`
-          });
-          await dbDelete(`verificationQueue/${id}`);
+          const [exists] = await sock.onWhatsApp(cleanPhone);
+          if (exists && exists.jid) {
+            targetJid = exists.jid;
+          }
         } catch (e) {}
+
+        await sock.sendMessage(targetJid, {
+          text: `⚜️ *مملكة إيليت - ELITE EMPIRE* ⚜️\n\nرمز التحقق الخاص بك هو:\n*${req.code}*\n\nيرجى عدم مشاركة الرمز مع أي شخص.`
+        });
+        console.log(`✅ Sent OTP ${req.code} to ${targetJid}`);
+        await dbDelete(`verificationQueue/${id}`);
+      } catch (err) {
+        console.error(`❌ OTP send error for ${req.phone}:`, err.message);
+      } finally {
+        processingOtps.delete(id);
       }
     }
-  }, 3500);
+  }, 2000);
 
+  // فحص دوري للمؤبدات في كل الجروبات
   setInterval(async () => {
-    if (!sock.authState.creds.registered) return;
+    if (!sock.user) return;
     try {
       const permaBans = await dbGet('permaBans');
       if (!permaBans) return;
@@ -217,106 +259,143 @@ async function startEliteBot() {
         }
       }
     } catch (e) {}
-  }, 30000);
+  }, 25000);
 
+  // مراقبة الرسائل في الجروبات
   sock.ev.on('messages.upsert', async ({ messages }) => {
-    const msg = messages[0];
-    if (!msg.message) return;
+    for (const msg of messages) {
+      if (!msg.message) continue;
 
-    const chatId = msg.key.remoteJid;
-    const sender = msg.key.participant || msg.key.remoteJid;
-    const textBody = (
-      msg.message.conversation ||
-      msg.message.extendedTextMessage?.text ||
-      msg.message.imageMessage?.caption ||
-      msg.message.videoMessage?.caption ||
-      ''
-    ).trim();
+      const chatId = msg.key.remoteJid;
+      if (!chatId || !chatId.endsWith('@g.us')) continue;
 
-    if (chatId.endsWith('@g.us')) {
-      if (textBody === 'هلو جروب') {
-        await sock.sendMessage(chatId, {
-          text: `⚜️ *JID الجروب الحالي:*\n\n\`${chatId}\``
-        }, { quoted: msg });
-        return;
+      const sender = msg.key.participant || msg.participant || msg.key.remoteJid;
+      const unwrapped = unwrapMessage(msg.message);
+      const textBody = (
+        unwrapped?.conversation ||
+        unwrapped?.extendedTextMessage?.text ||
+        unwrapped?.imageMessage?.caption ||
+        unwrapped?.videoMessage?.caption ||
+        ''
+      ).trim();
+
+      // 1. الحماية الفورية فائقة السرعة (أقل من ثانية): حذف جهة الاتصال -> إغلاق الجروب -> طرد المرسل -> فتح الجروب
+      if (!msg.key.fromMe && containsContactCard(msg.message)) {
+        try {
+          await Promise.all([
+            sock.sendMessage(chatId, { delete: msg.key }).catch(() => {}),
+            sock.groupSettingUpdate(chatId, 'announcement').catch(() => {})
+          ]);
+          await sock.groupParticipantsUpdate(chatId, [sender], 'remove').catch(() => {});
+          await sock.groupSettingUpdate(chatId, 'not_announcement').catch(() => {});
+        } catch (err) {
+          console.error('Contact protection error:', err.message);
+        }
+        continue;
       }
 
-      if (textBody.startsWith('هلو ')) {
-        const query = textBody.slice(4).trim();
-        const mentioned = msg.message.extendedTextMessage?.contextInfo?.mentionedJid || [];
-        const quotedParticipant = msg.message.extendedTextMessage?.contextInfo?.participant;
+      // 4. أمر "هلو جروب" لإحضار JID الجروب الحالي
+      if (/^هلو\s+جروب$/i.test(textBody)) {
+        await sock.sendMessage(chatId, {
+          text: `⚜️ *JID الجروب الحالي:*\n\n${chatId}`
+        }, { quoted: msg });
+        continue;
+      }
+
+      // 4. أمر "هلو" لإحضار JID المستخدم (بالمنشن أو الرد أو الرقم أو الاسم)
+      if (/^هلو(?:\s+|$)/i.test(textBody)) {
+        const query = textBody.replace(/^هلو\s*/i, '').trim();
+        const contextInfo = unwrapped?.extendedTextMessage?.contextInfo || {};
+        const mentioned = contextInfo.mentionedJid || [];
+        const quotedParticipant = contextInfo.participant;
 
         if (mentioned.length > 0) {
           await sock.sendMessage(chatId, {
-            text: `⚜️ *JID المستخدم:*\n\`${mentioned[0]}\``
+            text: `⚜️ *JID المستخدم:*\n${mentioned[0]}`
           }, { quoted: msg });
-          return;
+          continue;
         }
 
         if (quotedParticipant) {
           await sock.sendMessage(chatId, {
-            text: `⚜️ *JID المستخدم:*\n\`${quotedParticipant}\``
+            text: `⚜️ *JID المستخدم:*\n${quotedParticipant}`
           }, { quoted: msg });
-          return;
+          continue;
         }
 
         const digits = query.replace(/\D/g, '');
-        if (digits.length >= 8) {
-          const targetJid = `${digits}@s.whatsapp.net`;
+        if (digits.length >= 7) {
+          let cleanDigits = digits;
+          if (cleanDigits.startsWith('01') && cleanDigits.length === 11) cleanDigits = '2' + cleanDigits;
+          let resolvedJid = `${cleanDigits}@s.whatsapp.net`;
+          try {
+            const [waCheck] = await sock.onWhatsApp(cleanDigits);
+            if (waCheck?.jid) resolvedJid = waCheck.jid;
+          } catch (e) {}
+
           await sock.sendMessage(chatId, {
-            text: `⚜️ *JID الرقم:*\n\`${targetJid}\``
+            text: `⚜️ *JID المستخدم:*\n${resolvedJid}`
           }, { quoted: msg });
-          return;
+          continue;
         }
 
-        try {
-          const meta = await sock.groupMetadata(chatId);
-          const found = meta.participants.find(p =>
-            p.id.toLowerCase().includes(query.toLowerCase()) ||
-            (p.notify && p.notify.toLowerCase().includes(query.toLowerCase()))
-          );
-          if (found) {
-            await sock.sendMessage(chatId, {
-              text: `⚜️ *JID العضو:*\n\`${found.id}\``
-            }, { quoted: msg });
-          } else {
-            await sock.sendMessage(chatId, {
-              text: `لم يتم العثور على عضو مطابق داخل الجروب، جرب عمل منشن له مع كلمة *هلو*.`
-            }, { quoted: msg });
-          }
-        } catch (e) {}
-        return;
+        if (query.length > 0) {
+          try {
+            const meta = await sock.groupMetadata(chatId);
+            const cleanQuery = query.replace('@', '').toLowerCase();
+            const found = meta.participants.find(p =>
+              p.id.toLowerCase().includes(cleanQuery) ||
+              (p.notify && p.notify.toLowerCase().includes(cleanQuery)) ||
+              (p.name && p.name.toLowerCase().includes(cleanQuery))
+            );
+            if (found) {
+              await sock.sendMessage(chatId, {
+                text: `⚜️ *JID العضو:*\n${found.id}`
+              }, { quoted: msg });
+            } else {
+              await sock.sendMessage(chatId, {
+                text: `لم يتم العثور على "${query}" بالاسم؛ اكتب *هلو* مع منشن @العضو أو رقمه أو بالرد على رسالته.`
+              }, { quoted: msg });
+            }
+          } catch (e) {}
+          continue;
+        }
       }
 
-      if (msg.key.fromMe) return;
+      if (msg.key.fromMe) continue;
 
-      const isContact = msg.message.contactMessage || msg.message.contactsArrayMessage;
-      if (isContact) {
-        await sock.sendMessage(chatId, { delete: msg.key }).catch(() => {});
-        await sock.groupParticipantsUpdate(chatId, [sender], 'remove').catch(() => {});
-        return;
-      }
-
+      // فحص المؤبدات عند إرسال أي رسالة
       const permaBans = await dbGet('permaBans');
       if (isParticipantPermaBanned(sender, permaBans)) {
         await sock.groupParticipantsUpdate(chatId, [sender], 'remove').catch(() => {});
-        return;
+        continue;
       }
 
+      // 3. تسجيل التفاعل اليومي (من 00:00 حتى 11:30 بتوقيت القاهرة) للجروبات الأساسية المحددة بالـ JID
       const cairoTime = new Date(new Date().toLocaleString("en-US", { timeZone: "Africa/Cairo" }));
       const hours = cairoTime.getHours();
       const minutes = cairoTime.getMinutes();
 
       if (hours < 11 || (hours === 11 && minutes <= 30)) {
-        const dateKey = cairoTime.toISOString().split('T')[0];
-        const safeGroupKey = chatId.replace(/[.@]/g, '_');
-        const phoneNum = sender.split('@')[0].split(':')[0];
-        const currentCount = (await dbGet(`dailyStats/${dateKey}/${safeGroupKey}/${phoneNum}`)) || 0;
-        await dbSet(`dailyStats/${dateKey}/${safeGroupKey}/${phoneNum}`, currentCount + 1);
+        const config = await dbGet('botConfig');
+        const mainGroups = config?.mainGroups || {};
+        const isTrackedGroup = Object.entries(mainGroups).some(([k, g]) => {
+          const gJid = (g.jid || k.replace('_g_us', '@g.us')).trim();
+          return gJid === chatId;
+        });
+
+        if (isTrackedGroup) {
+          const dateKey = cairoTime.toISOString().split('T')[0];
+          const safeGroupKey = chatId.replace(/[.@]/g, '_');
+          const senderId = sender.split('@')[0].split(':')[0];
+          const currentCount = (await dbGet(`dailyStats/${dateKey}/${safeGroupKey}/${senderId}`)) || 0;
+          await dbSet(`dailyStats/${dateKey}/${safeGroupKey}/${senderId}`, currentCount + 1);
+        }
       }
     }
   });
 
+  // كشف وطرد المؤبدات فور دخولهم الجروب
   sock.ev.on('group-participants.update', async ({ id, participants, action }) => {
     if (action === 'add') {
       const permaBans = await dbGet('permaBans');
@@ -328,6 +407,7 @@ async function startEliteBot() {
     }
   });
 
+  // 3. نشر الحسب اليومي الساعة 11:30 صباحاً بتوقيت مصر
   cron.schedule('30 11 * * *', async () => {
     const cairoTime = new Date(new Date().toLocaleString("en-US", { timeZone: "Africa/Cairo" }));
     const dateKey = cairoTime.toISOString().split('T')[0];
@@ -335,10 +415,10 @@ async function startEliteBot() {
     const config = await dbGet('botConfig');
     if (!config || !config.statsPublishGroup || !config.mainGroups) return;
 
-    const targetPublishGroup = config.statsPublishGroup;
+    const targetPublishGroup = config.statsPublishGroup.trim();
 
     for (const [safeKey, groupData] of Object.entries(config.mainGroups)) {
-      const groupJid = groupData.jid || safeKey.replace('_g_us', '@g.us');
+      const groupJid = (groupData.jid || safeKey.replace('_g_us', '@g.us')).trim();
       const dbGroupKey = groupJid.replace(/[.@]/g, '_');
       const statsObj = (await dbGet(`dailyStats/${dateKey}/${dbGroupKey}`)) || {};
 
@@ -357,7 +437,7 @@ async function startEliteBot() {
       await sock.sendMessage(targetPublishGroup, {
         image: imageBuffer,
         caption: finalCaption
-      });
+      }).catch(err => console.error('Publish stats error:', err.message));
     }
   }, { timezone: "Africa/Cairo" });
 
