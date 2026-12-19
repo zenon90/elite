@@ -1,489 +1,453 @@
-const { default: makeWASocket, DisconnectReason, fetchLatestBaileysVersion, Browsers, makeCacheableSignalKeyStore, useMultiFileAuthState } = require('@whiskeysockets/baileys');
-const fs = require('fs');
-const path = require('path');
+const {
+  default: makeWASocket,
+  DisconnectReason,
+  fetchLatestBaileysVersion,
+  useMultiFileAuthState,
+  makeCacheableSignalKeyStore
+} = require('@whiskeysockets/baileys');
 const pino = require('pino');
 const cron = require('node-cron');
-const { Jimp, loadFont } = require('jimp');
-
-process.on('uncaughtException', (err) => {
-  console.error('⚠️ Uncaught Exception:', err?.stack || err);
-});
-process.on('unhandledRejection', (reason) => {
-  console.error('⚠️ Unhandled Rejection:', reason?.stack || reason);
-});
+const fs = require('fs');
+const path = require('path');
 
 const DB_URL = "https://zenon90-20be5-default-rtdb.firebaseio.com";
 const AUTH_DIR = path.join(__dirname, 'elite_auth_session');
-const silentLogger = pino({ level: 'silent' });
+const logger = pino({ level: 'silent' });
 
-async function dbGet(pathUrl) {
+let sock = null;
+let isStarting = false;
+let pairingRequested = false;
+
+// ذاكرة سريعة للحماية والقوائم
+let cachedPermaBans = {};
+let cachedMainGroups = {};
+let cachedPublishGroup = '';
+
+// دوال التعامل المباشر والسريع مع Firebase
+async function fbGet(node) {
   try {
-    const res = await fetch(`${DB_URL}/${pathUrl}.json`);
+    const res = await fetch(`${DB_URL}/${node}.json?t=${Date.now()}`);
     if (!res.ok) return null;
     return await res.json();
-  } catch (e) {
+  } catch {
     return null;
   }
 }
 
-async function dbSet(pathUrl, data) {
+async function fbSet(node, data) {
   try {
-    await fetch(`${DB_URL}/${pathUrl}.json`, {
+    await fetch(`${DB_URL}/${node}.json`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data)
     });
-  } catch (e) {}
+  } catch {}
 }
 
-async function dbDelete(pathUrl) {
+async function fbDelete(node) {
   try {
-    await fetch(`${DB_URL}/${pathUrl}.json`, { method: 'DELETE' });
-  } catch (e) {}
+    await fetch(`${DB_URL}/${node}.json`, { method: 'DELETE' });
+  } catch {}
 }
 
-let cachedPermaBans = {};
-let cachedBotConfig = {};
-let cachedMainGroupJids = new Set();
-
-async function refreshMemoryCache() {
-  const [bans, cfg] = await Promise.all([
-    dbGet('permaBans'),
-    dbGet('botConfig')
-  ]);
-  if (bans && typeof bans === 'object') cachedPermaBans = bans;
-  if (cfg && typeof cfg === 'object') {
-    cachedBotConfig = cfg;
-    const newSet = new Set();
-    if (cfg.mainGroups) {
-      Object.entries(cfg.mainGroups).forEach(([k, g]) => {
-        const gJid = (g.jid || k.replace('_g_us', '@g.us')).trim();
-        if (gJid) newSet.add(gJid);
-      });
-    }
-    cachedMainGroupJids = newSet;
-  }
-}
-refreshMemoryCache();
-setInterval(refreshMemoryCache, 8000);
-
-async function generateActivityImage(groupName, statsArray) {
-  const rowHeight = 46;
-  const headerHeight = 120;
-  const width = 760;
-  const height = Math.max(240, headerHeight + (statsArray.length * rowHeight) + 50);
-
-  const image = new Jimp({ width, height, color: 0x090512ff });
-  const jimpFonts = require('jimp/fonts');
-  const fontTitle = await loadFont(jimpFonts.SANS_32_WHITE);
-  const fontRow = await loadFont(jimpFonts.SANS_16_WHITE);
-
-  for (let x = 15; x < width - 15; x++) {
-    for (let t = 0; t < 4; t++) {
-      image.setPixelColor(0xffd700ff, x, 15 + t);
-      image.setPixelColor(0xffd700ff, x, height - 19 + t);
-    }
-  }
-
-  for (let y = 72; y < 112; y++) {
-    for (let x = 25; x < width - 25; x++) {
-      image.setPixelColor(0x6a0dadff, x, y);
-    }
-  }
-
-  image.print({ font: fontTitle, x: 30, y: 26, text: `ELITE STATS - ${groupName}` });
-  image.print({ font: fontRow, x: 60, y: 83, text: 'PHONE / JID' });
-  image.print({ font: fontRow, x: 520, y: 83, text: 'DAILY MESSAGES' });
-
-  if (!statsArray.length) {
-    image.print({ font: fontRow, x: 250, y: 145, text: 'No activity recorded today.' });
-  } else {
-    statsArray.forEach((item, index) => {
-      const y = headerHeight + (index * rowHeight);
-      const rowBg = index % 2 === 0 ? 0x160d26ff : 0x10091cff;
-      for (let ry = y; ry < y + rowHeight - 4; ry++) {
-        for (let rx = 25; rx < width - 25; rx++) {
-          image.setPixelColor(rowBg, rx, ry);
-        }
-      }
-      image.print({ font: fontRow, x: 60, y: y + 12, text: item.phone });
-      image.print({ font: fontRow, x: 550, y: y + 12, text: String(item.count) });
-    });
-  }
-
-  return await image.getBuffer("image/png");
+function getCairoTime() {
+  return new Date(new Date().toLocaleString("en-US", { timeZone: "Africa/Cairo" }));
 }
 
-function unwrapMessage(msgContent) {
-  if (!msgContent) return null;
-  if (msgContent.ephemeralMessage) return unwrapMessage(msgContent.ephemeralMessage.message);
-  if (msgContent.viewOnceMessage) return unwrapMessage(msgContent.viewOnceMessage.message);
-  if (msgContent.viewOnceMessageV2) return unwrapMessage(msgContent.viewOnceMessageV2.message);
-  if (msgContent.viewOnceMessageV2Extension) return unwrapMessage(msgContent.viewOnceMessageV2Extension.message);
-  if (msgContent.documentWithCaptionMessage) return unwrapMessage(msgContent.documentWithCaptionMessage.message);
-  return msgContent;
+function formatDateKey(dateObj) {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+  const d = String(dateObj.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
 }
 
-function containsContactCard(rawMsg) {
-  const m = unwrapMessage(rawMsg);
+function unwrapMessage(m) {
+  if (!m) return null;
+  if (m.ephemeralMessage) return unwrapMessage(m.ephemeralMessage.message);
+  if (m.viewOnceMessage) return unwrapMessage(m.viewOnceMessage.message);
+  if (m.viewOnceMessageV2) return unwrapMessage(m.viewOnceMessageV2.message);
+  if (m.viewOnceMessageV2Extension) return unwrapMessage(m.viewOnceMessageV2Extension.message);
+  if (m.documentWithCaptionMessage) return unwrapMessage(m.documentWithCaptionMessage.message);
+  return m;
+}
+
+function extractText(m) {
+  if (!m) return '';
+  return (
+    m.conversation ||
+    m.extendedTextMessage?.text ||
+    m.imageMessage?.caption ||
+    m.videoMessage?.caption ||
+    m.documentMessage?.caption ||
+    ''
+  ).trim();
+}
+
+function hasContactPayload(m) {
   if (!m) return false;
   if (m.contactMessage || m.contactsArrayMessage) return true;
-  const rawStr = JSON.stringify(m);
-  if (rawStr.includes('"contactMessage"') || rawStr.includes('"contactsArrayMessage"') || rawStr.includes('BEGIN:VCARD')) {
-    return true;
+  if (m.documentMessage) {
+    const mime = (m.documentMessage.mimetype || '').toLowerCase();
+    const fname = (m.documentMessage.fileName || '').toLowerCase();
+    if (mime.includes('vcard') || fname.endsWith('.vcf')) return true;
   }
+  const txt = extractText(m);
+  if (txt.includes('BEGIN:VCARD') && txt.includes('END:VCARD')) return true;
   return false;
 }
 
-function isParticipantPermaBanned(participantJid) {
-  if (!cachedPermaBans || !participantJid) return false;
-  const cleanPhone = participantJid.split('@')[0].split(':')[0];
-  for (const [key, val] of Object.entries(cachedPermaBans)) {
-    const target = typeof val === 'object' ? (val.target || key) : key;
-    const cleanTarget = target.split('@')[0].split(':')[0];
-    if (
-      target === participantJid ||
-      cleanTarget === cleanPhone ||
-      key.replace(/_/g, '.') === participantJid
-    ) {
-      return true;
-    }
-  }
-  return false;
+function normalizePhone(raw) {
+  let digits = String(raw || '').replace(/\D/g, '');
+  if (digits.startsWith('00')) digits = digits.slice(2);
+  if (digits.startsWith('01') && digits.length === 11) digits = '2' + digits;
+  return digits;
 }
 
-let currentSock = null;
-let isSocketOpen = false;
-let lastPairTimestamp = 0;
-let lastRestartSignal = 0;
+// توليد صورة جدول الحسب اليومي
+async function generateStatsImage(groupName, rows) {
+  const { Jimp } = require('jimp');
+  const width = 760;
+  const rowH = 44;
+  const headerH = 120;
+  const height = Math.max(260, headerH + (rows.length * rowH) + 40);
+  const img = new Jimp({ width, height, color: 0x090512ff });
 
-setInterval(async () => {
-  const sig = await dbGet('botControl/restartSignal');
-  if (sig && sig > lastRestartSignal) {
-    lastRestartSignal = sig;
-    try {
-      fs.rmSync(AUTH_DIR, { recursive: true, force: true });
-    } catch (e) {}
-    process.exit(0);
-  }
-}, 3000);
-
-setInterval(() => {
-  if (isSocketOpen && currentSock?.user) {
-    dbSet('botControl/heartbeat', Date.now());
-  }
-}, 15000);
-
-const processingOtps = new Set();
-setInterval(async () => {
-  if (!isSocketOpen || !currentSock?.user) return;
-  const queue = await dbGet('verificationQueue');
-  if (!queue || typeof queue !== 'object') return;
-
-  for (const [id, req] of Object.entries(queue)) {
-    if (!req || !req.phone || !req.code || processingOtps.has(id)) continue;
-
-    if (req.timestamp && (Date.now() - req.timestamp) > 5 * 60 * 1000) {
-      await dbDelete(`verificationQueue/${id}`);
-      continue;
+  // إطار ذهبي خارجي
+  for (let x = 10; x < width - 10; x++) {
+    for (let t = 0; t < 4; t++) {
+      img.setPixelColor(0xffd700ff, x, 10 + t);
+      img.setPixelColor(0xffd700ff, x, height - 14 + t);
     }
+  }
+  for (let y = 10; y < height - 10; y++) {
+    for (let t = 0; t < 4; t++) {
+      img.setPixelColor(0xffd700ff, 10 + t, y);
+      img.setPixelColor(0xffd700ff, width - 14 + t, y);
+    }
+  }
 
-    processingOtps.add(id);
+  // شريط رأس الجدول
+  for (let y = 72; y < 112; y++) {
+    for (let x = 28; x < width - 28; x++) {
+      img.setPixelColor(0x3a0ca3ff, x, y);
+    }
+  }
+
+  try {
+    const jimpMod = require('jimp');
+    const fontLoader = jimpMod.loadFont || Jimp.loadFont;
+    const fontPath = jimpMod.FONT_SANS_32_WHITE || path.join(path.dirname(require.resolve('jimp')), '../fonts/open-sans/open-sans-32-white/open-sans-32-white.fnt');
+    if (fontLoader && fs.existsSync(fontPath)) {
+      const font = await fontLoader(fontPath);
+      img.print({ font, x: 40, y: 24, text: `ELITE STATS - ${groupName}` });
+      img.print({ font, x: 45, y: 76, text: `PHONE / JID` });
+      img.print({ font, x: 520, y: 76, text: `COUNT` });
+      rows.forEach((r, idx) => {
+        const yPos = headerH + 8 + (idx * rowH);
+        img.print({ font, x: 45, y: yPos, text: String(r.id) });
+        img.print({ font, x: 540, y: yPos, text: String(r.count) });
+      });
+    }
+  } catch {}
+
+  return await img.getBuffer('image/png');
+}
+
+// تحديث الذاكرة المؤقتة لقائمة المؤبدات والجروبات كل 8 ثوانٍ
+setInterval(async () => {
+  const bans = await fbGet('permaBans');
+  if (bans && typeof bans === 'object') cachedPermaBans = bans;
+
+  const cfg = await fbGet('botConfig');
+  if (cfg && typeof cfg === 'object') {
+    cachedMainGroups = cfg.mainGroups || {};
+    cachedPublishGroup = cfg.statsPublishGroup || '';
+  }
+}, 8000);
+
+// نبض استمرارية الاتصال وإعادة التشغيل التلقائي
+setInterval(async () => {
+  await fbSet('botControl/lastHeartbeat', Date.now());
+  if (!sock && !isStarting) {
+    startEliteBot();
+  }
+}, 20000);
+
+// مراقبة طلبات كود الربط (8 رموز) وإعادة الضبط وطابور رموز التحقق (OTP)
+setInterval(async () => {
+  if (!sock) return;
+
+  // 1. التحقق من طلب إعادة ضبط الجلسة
+  const resetReq = await fbGet('botControl/resetSession');
+  if (resetReq) {
+    await fbDelete('botControl/resetSession');
+    await fbDelete('botControl/pairingCode');
+    await fbDelete('botControl/pairPhone');
+    try { fs.rmSync(AUTH_DIR, { recursive: true, force: true }); } catch {}
+    pairingRequested = false;
+    try { sock.end(); } catch {}
+    sock = null;
+    setTimeout(startEliteBot, 1500);
+    return;
+  }
+
+  // 2. طلب كود ربط مكون من 8 رموز
+  const pairPhone = await fbGet('botControl/pairPhone');
+  if (pairPhone && !sock.authState.creds.registered && !pairingRequested) {
+    pairingRequested = true;
     try {
-      let cleanPhone = String(req.phone).replace(/\D/g, '');
-      if (cleanPhone.startsWith('00')) cleanPhone = cleanPhone.slice(2);
-      if (cleanPhone.startsWith('01') && cleanPhone.length === 11) cleanPhone = '2' + cleanPhone;
+      const cleanPhone = normalizePhone(pairPhone);
+      const code = await sock.requestPairingCode(cleanPhone);
+      await fbSet('botControl/pairingCode', code);
+    } catch (err) {
+      await fbSet('botControl/error', String(err?.message || err));
+      pairingRequested = false;
+    }
+  }
 
-      const otpText = `⚜️ *مملكة إيليت - ELITE EMPIRE* ⚜️\n\nرمز التحقق الخاص بك هو:\n*${req.code}*\n\nيرجى عدم مشاركة الرمز مع أي شخص.`;
+  // 3. إرسال رموز التحقق (OTP) عبر واتساب
+  if (sock.user) {
+    const queue = await fbGet('verificationQueue');
+    if (queue && typeof queue === 'object') {
+      for (const [key, item] of Object.entries(queue)) {
+        if (!item || !item.phone || !item.code) {
+          await fbDelete(`verificationQueue/${key}`);
+          continue;
+        }
+        const phoneDigits = normalizePhone(item.phone);
+        const otpText = `⚜️ *مملكة إيليت - ELITE EMPIRE* ⚜️\n\nرمز التحقق الخاص بك هو:\n*${item.code}*\n\nيرجى عدم مشاركة الرمز مع أي شخص.`;
+        let sent = false;
 
-      let matchedJid = null;
-      try {
-        const groups = await currentSock.groupFetchAllParticipating();
-        for (const meta of Object.values(groups)) {
-          const found = meta.participants.find(p =>
-            p.id.startsWith(cleanPhone) || (p.phoneNumber && p.phoneNumber.includes(cleanPhone))
-          );
-          if (found) {
-            matchedJid = found.id;
-            break;
+        // المحاولة الأولى: الفحص عبر onWhatsApp للحصول على الـ JID المعتمد
+        try {
+          const check = await sock.onWhatsApp(phoneDigits);
+          if (Array.isArray(check) && check[0]?.exists && check[0]?.jid) {
+            await sock.sendMessage(check[0].jid, { text: otpText });
+            sent = true;
+          }
+        } catch {}
+
+        // المحاولة الثانية: الإرسال المباشر بصيغة @s.whatsapp.net
+        if (!sent) {
+          try {
+            await sock.sendMessage(`${phoneDigits}@s.whatsapp.net`, { text: otpText });
+            sent = true;
+          } catch (err) {
+            await fbSet('botControl/lastOtpError', String(err?.message || err));
           }
         }
-      } catch (e) {}
 
-      const finalTarget = matchedJid || `${cleanPhone}@s.whatsapp.net`;
-      await currentSock.sendMessage(finalTarget, { text: otpText });
-      console.log(`✅ OTP ${req.code} sent to ${finalTarget}`);
-      await dbDelete(`verificationQueue/${id}`);
-    } catch (err) {
-      console.error(`❌ OTP send failed for ${req.phone}:`, err?.message || err);
-      await dbDelete(`verificationQueue/${id}`);
-    } finally {
-      processingOtps.delete(id);
-    }
-  }
-}, 2000);
-
-setInterval(async () => {
-  if (!isSocketOpen || !currentSock?.user) return;
-  try {
-    const groups = await currentSock.groupFetchAllParticipating();
-    for (const [groupJid, meta] of Object.entries(groups)) {
-      for (const p of meta.participants) {
-        if (isParticipantPermaBanned(p.id)) {
-          await currentSock.groupParticipantsUpdate(groupJid, [p.id], 'remove').catch(() => {});
+        // حذف الطلب من الطابور بعد الإرسال أو إذا مر عليه أكثر من 3 دقائق
+        if (sent || (item.timestamp && Date.now() - item.timestamp > 180000)) {
+          await fbDelete(`verificationQueue/${key}`);
         }
       }
     }
-  } catch (e) {}
-}, 20000);
+  }
+}, 2500);
 
+// جدولة نشر الحسب اليومي الساعة 11:30 صباحاً بتوقيت مصر (يجمع من 00:00 إلى 11:30)
 cron.schedule('30 11 * * *', async () => {
-  if (!isSocketOpen || !currentSock?.user) return;
-  const cairoTime = new Date(new Date().toLocaleString("en-US", { timeZone: "Africa/Cairo" }));
-  const dateKey = cairoTime.toISOString().split('T')[0];
+  if (!sock || !sock.user) return;
+  const cairoNow = getCairoTime();
+  const dateKey = formatDateKey(cairoNow);
 
-  const config = await dbGet('botConfig');
-  if (!config || !config.statsPublishGroup || !config.mainGroups) return;
+  const cfg = await fbGet('botConfig');
+  const publishJid = cfg?.statsPublishGroup || cachedPublishGroup;
+  const mainGroups = cfg?.mainGroups || cachedMainGroups || {};
+  if (!publishJid) return;
 
-  const targetPublishGroup = config.statsPublishGroup.trim();
-
-  for (const [safeKey, groupData] of Object.entries(config.mainGroups)) {
-    const groupJid = (groupData.jid || safeKey.replace('_g_us', '@g.us')).trim();
-    const dbGroupKey = groupJid.replace(/[.@]/g, '_');
-    const statsObj = (await dbGet(`dailyStats/${dateKey}/${dbGroupKey}`)) || {};
-
-    let totalGroupMsgs = 0;
-    const statsArray = Object.entries(statsObj)
-      .map(([phone, count]) => {
-        totalGroupMsgs += count;
-        return { phone: `+${phone}`, count };
+  for (const [groupJid, gInfo] of Object.entries(mainGroups)) {
+    const dayData = (await fbGet(`dailyStats/${dateKey}/${groupJid.replace(/[^a-zA-Z0-9_-]/g, '_')}`)) || {};
+    let totalCount = 0;
+    const rows = Object.entries(dayData)
+      .map(([id, count]) => {
+        const c = Number(count) || 0;
+        totalCount += c;
+        return { id, count: c };
       })
       .sort((a, b) => b.count - a.count);
 
-    const imageBuffer = await generateActivityImage(groupData.name || 'ELITE GROUP', statsArray);
-    const captionTemplate = groupData.message || '⚜️ إجمالي تفاعل اليوم: {number}';
-    const finalCaption = captionTemplate.replace('{number}', totalGroupMsgs.toString());
+    const imgBuf = await generateStatsImage(gInfo.name || groupJid, rows);
+    const msgTemplate = gInfo.message || '⚜️ حسبة تفاعل اليوم: {number}';
+    const caption = msgTemplate.replace(/\{number\}/g, String(totalCount));
 
-    await currentSock.sendMessage(targetPublishGroup, {
-      image: imageBuffer,
-      caption: finalCaption
-    }).catch(() => {});
+    try {
+      await sock.sendMessage(publishJid, { image: imgBuf, caption });
+    } catch {}
   }
 }, { timezone: "Africa/Cairo" });
 
 async function startEliteBot() {
+  if (isStarting) return;
+  isStarting = true;
+  console.log('🚀 Starting ELITE BOT...');
+
   try {
-    console.log('🚀 Starting ELITE BOT...');
-    await dbSet('botControl/status', 'جاري تهيئة الاتصال...');
     const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
     const { version } = await fetchLatestBaileysVersion();
 
-    const sock = makeWASocket({
+    sock = makeWASocket({
       version,
-      logger: silentLogger,
+      logger,
       auth: {
         creds: state.creds,
-        keys: makeCacheableSignalKeyStore(state.keys, silentLogger)
+        keys: makeCacheableSignalKeyStore(state.keys, logger)
       },
+      browser: ["Ubuntu", "Chrome", "20.0.04"],
       printQRInTerminal: false,
-      browser: Browsers.macOS('Desktop'),
+      markOnlineOnConnect: true,
+      syncFullHistory: false,
       connectTimeoutMs: 60000,
       defaultQueryTimeoutMs: 60000,
-      keepAliveIntervalMs: 15000,
-      syncFullHistory: false,
-      markOnlineOnConnect: true,
-      getMessage: async () => undefined
+      keepAliveIntervalMs: 25000
     });
 
-    currentSock = sock;
     sock.ev.on('creds.update', saveCreds);
-
-    const pairChecker = setInterval(async () => {
-      if (currentSock !== sock) {
-        clearInterval(pairChecker);
-        return;
-      }
-      try {
-        const req = await dbGet('botControl/pairRequest');
-        if (req && req.phone && req.requestedAt && req.requestedAt > lastPairTimestamp) {
-          if (!sock.authState.creds.registered) {
-            lastPairTimestamp = req.requestedAt;
-            const cleanNum = req.phone.replace(/\D/g, '');
-            await dbSet('botControl/status', `جاري طلب كود الربط للرقم ${cleanNum}...`);
-            const code = await sock.requestPairingCode(cleanNum);
-            const formattedCode = code?.match(/.{1,4}/g)?.join('-') || code;
-            await dbSet('botControl/pairingCode', formattedCode);
-            await dbSet('botControl/status', 'تم إصدار كود الربط ✓ أدخله في واتساب');
-          } else {
-            lastPairTimestamp = req.requestedAt;
-            await dbSet('botControl/status', 'البوت متصل ومسجل بالفعل!');
-          }
-        }
-      } catch (err) {
-        await dbSet('botControl/status', `خطأ في طلب الكود: ${err.message}`);
-      }
-    }, 2500);
-
-    const handledMessageIds = new Set();
-
-    sock.ev.on('messages.upsert', ({ messages }) => {
-      for (const msg of messages) {
-        const msgId = msg.key?.id;
-        if (msgId) {
-          if (handledMessageIds.has(msgId)) continue;
-          handledMessageIds.add(msgId);
-          if (handledMessageIds.size > 1000) {
-            const first = handledMessageIds.values().next().value;
-            handledMessageIds.delete(first);
-          }
-        }
-        handleIncomingMessage(sock, msg).catch(() => {});
-      }
-    });
-
-    async function handleIncomingMessage(sock, msg) {
-      if (!msg.message) return;
-
-      const chatId = msg.key.remoteJid;
-      if (!chatId || chatId === 'status@broadcast') return;
-
-      const isGroup = chatId.endsWith('@g.us');
-      const sender = isGroup ? (msg.key.participant || msg.participant || chatId) : chatId;
-      const unwrapped = unwrapMessage(msg.message);
-      const textBody = (
-        unwrapped?.conversation ||
-        unwrapped?.extendedTextMessage?.text ||
-        unwrapped?.imageMessage?.caption ||
-        unwrapped?.videoMessage?.caption ||
-        ''
-      ).trim();
-
-      if (textBody === '.بوت') {
-        await sock.sendMessage(chatId, { text: 'زنيتسو عمكم' }, { quoted: msg }).catch(() => {});
-        return;
-      }
-
-      if (!isGroup && /^هلو$/i.test(textBody)) {
-        const peerJid = msg.key.remoteJidAlt || chatId;
-        await sock.sendMessage(chatId, {
-          text: `⚜️ *JID المستخدم:*\n\n${peerJid}`
-        }, { quoted: msg }).catch(() => {});
-        return;
-      }
-
-      if (!isGroup) return;
-
-      if (!msg.key.fromMe && containsContactCard(msg.message)) {
-        await Promise.all([
-          sock.sendMessage(chatId, { delete: msg.key }).catch(() => {}),
-          sock.groupSettingUpdate(chatId, 'announcement').catch(() => {})
-        ]);
-        await sock.groupParticipantsUpdate(chatId, [sender], 'remove').catch(() => {});
-        await sock.groupSettingUpdate(chatId, 'not_announcement').catch(() => {});
-        return;
-      }
-
-      if (/^هلو\s+جروب$/i.test(textBody)) {
-        await sock.sendMessage(chatId, {
-          text: `⚜️ *JID الجروب الحالي:*\n\n${chatId}`
-        }, { quoted: msg }).catch(() => {});
-        return;
-      }
-
-      if (/^هلو(?:\s+|$)/i.test(textBody)) {
-        const query = textBody.replace(/^هلو\s*/i, '').trim();
-        const contextInfo = unwrapped?.extendedTextMessage?.contextInfo || {};
-        const mentioned = contextInfo.mentionedJid || [];
-        const quotedParticipant = contextInfo.participant;
-
-        if (mentioned.length > 0) {
-          await sock.sendMessage(chatId, { text: `⚜️ *JID المستخدم:*\n${mentioned[0]}` }, { quoted: msg }).catch(() => {});
-          return;
-        }
-        if (quotedParticipant) {
-          await sock.sendMessage(chatId, { text: `⚜️ *JID المستخدم:*\n${quotedParticipant}` }, { quoted: msg }).catch(() => {});
-          return;
-        }
-        const digits = query.replace(/\D/g, '');
-        if (digits.length >= 7) {
-          let cleanDigits = digits;
-          if (cleanDigits.startsWith('01') && cleanDigits.length === 11) cleanDigits = '2' + cleanDigits;
-          await sock.sendMessage(chatId, { text: `⚜️ *JID المستخدم:*\n${cleanDigits}@s.whatsapp.net` }, { quoted: msg }).catch(() => {});
-          return;
-        }
-        if (query.length > 0) {
-          const meta = await sock.groupMetadata(chatId).catch(() => null);
-          if (meta) {
-            const cleanQuery = query.replace('@', '').toLowerCase();
-            const found = meta.participants.find(p =>
-              p.id.toLowerCase().includes(cleanQuery) ||
-              (p.notify && p.notify.toLowerCase().includes(cleanQuery)) ||
-              (p.name && p.name.toLowerCase().includes(cleanQuery))
-            );
-            if (found) {
-              await sock.sendMessage(chatId, { text: `⚜️ *JID العضو:*\n${found.id}` }, { quoted: msg }).catch(() => {});
-              return;
-            }
-          }
-          await sock.sendMessage(chatId, { text: `اكتب *هلو* مع منشن @العضو أو رقمه لإحضار الـ JID.` }, { quoted: msg }).catch(() => {});
-          return;
-        }
-      }
-
-      if (msg.key.fromMe) return;
-
-      if (isParticipantPermaBanned(sender)) {
-        await sock.groupParticipantsUpdate(chatId, [sender], 'remove').catch(() => {});
-        return;
-      }
-
-      if (cachedMainGroupJids.has(chatId)) {
-        const cairoTime = new Date(new Date().toLocaleString("en-US", { timeZone: "Africa/Cairo" }));
-        const hours = cairoTime.getHours();
-        const minutes = cairoTime.getMinutes();
-
-        if (hours < 11 || (hours === 11 && minutes <= 30)) {
-          const dateKey = cairoTime.toISOString().split('T')[0];
-          const safeGroupKey = chatId.replace(/[.@]/g, '_');
-          const senderId = sender.split('@')[0].split(':')[0];
-          const currentCount = (await dbGet(`dailyStats/${dateKey}/${safeGroupKey}/${senderId}`)) || 0;
-          await dbSet(`dailyStats/${dateKey}/${safeGroupKey}/${senderId}`, currentCount + 1);
-        }
-      }
-    }
-
-    sock.ev.on('group-participants.update', async ({ id, participants, action }) => {
-      if (action === 'add') {
-        for (const participant of participants) {
-          if (isParticipantPermaBanned(participant)) {
-            await sock.groupParticipantsUpdate(id, [participant], 'remove').catch(() => {});
-          }
-        }
-      }
-    });
 
     sock.ev.on('connection.update', async (update) => {
       const { connection, lastDisconnect } = update;
       if (connection === 'open') {
-        isSocketOpen = true;
+        pairingRequested = false;
         console.log('⚜️ ELITE BOT CONNECTED ⚜️');
-        await dbSet('botControl/status', 'متصل بالواتساب ويعمل بنجاح ✓');
-        await dbDelete('botControl/pairingCode');
+        await fbSet('botControl/connected', true);
+        await fbDelete('botControl/pairingCode');
+        await fbDelete('botControl/error');
       } else if (connection === 'close') {
-        isSocketOpen = false;
-        clearInterval(pairChecker);
+        await fbSet('botControl/connected', false);
         const statusCode = lastDisconnect?.error?.output?.statusCode;
-        const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
-        await dbSet('botControl/status', shouldReconnect ? 'انقطع الاتصال، جاري إعادة المحاولة تلقائياً...' : 'تم تسجيل الخروج من واتساب');
-        if (shouldReconnect) {
-          setTimeout(startEliteBot, 2500);
+        sock = null;
+        isStarting = false;
+        if (statusCode !== DisconnectReason.loggedOut) {
+          setTimeout(startEliteBot, 3000);
+        } else {
+          try { fs.rmSync(AUTH_DIR, { recursive: true, force: true }); } catch {}
+          setTimeout(startEliteBot, 3000);
         }
       }
     });
+
+    // كشف وطرد المؤبدات فور دخولهم الجروب
+    sock.ev.on('group-participants.update', async ({ id, participants, action }) => {
+      if (action === 'add' && Array.isArray(participants)) {
+        for (const p of participants) {
+          const rawId = typeof p === 'string' ? p : (p?.id || '');
+          const phoneOnly = rawId.split('@')[0];
+          const safeKey = rawId.replace(/[^a-zA-Z0-9_-]/g, '_');
+          if (cachedPermaBans[rawId] || cachedPermaBans[phoneOnly] || cachedPermaBans[safeKey]) {
+            try {
+              await sock.groupParticipantsUpdate(id, [rawId], 'remove');
+            } catch {}
+          }
+        }
+      }
+    });
+
+    // استقبال الرسائل في الجروبات والخاص
+    sock.ev.on('messages.upsert', async ({ messages }) => {
+      for (const rawMsg of messages) {
+        try {
+          if (!rawMsg.message) continue;
+          const chatId = rawMsg.key.remoteJid;
+          if (!chatId || chatId === 'status@broadcast') continue;
+
+          const msg = unwrapMessage(rawMsg.message);
+          if (!msg) continue;
+
+          const isGroup = chatId.endsWith('@g.us');
+          const senderJid = isGroup ? (rawMsg.key.participant || rawMsg.key.remoteJid) : chatId;
+          const text = extractText(msg);
+
+          // 1. حماية الجروبات من جهات الاتصال في أقل من ثانية (حذف + قفل + طرد + فتح)
+          if (isGroup && !rawMsg.key.fromMe && hasContactPayload(msg)) {
+            await Promise.allSettled([
+              sock.sendMessage(chatId, { delete: rawMsg.key }),
+              sock.groupSettingUpdate(chatId, 'announcement')
+            ]);
+            await sock.groupParticipantsUpdate(chatId, [senderJid], 'remove').catch(() => {});
+            await sock.groupSettingUpdate(chatId, 'not_announcement').catch(() => {});
+            continue;
+          }
+
+          // 2. أمر .بوت للتأكد من أن البوت يعمل
+          if (text === '.بوت') {
+            await sock.sendMessage(chatId, { text: 'زنيتسو عمكم' }, { quoted: rawMsg });
+            continue;
+          }
+
+          // 3. أمر هلو في الخاص لإحضار JID المستخدم الذي تتحدث معه
+          if (!isGroup && (text === 'هلو' || text.startsWith('هلو '))) {
+            const targetUserJid = rawMsg.key.remoteJidAlt || chatId;
+            await sock.sendMessage(chatId, { text: `⚜️ JID المستخدم:
+${targetUserJid}` }, { quoted: rawMsg });
+            continue;
+          }
+
+          // 4. أوامر هلو في الجروبات
+          if (isGroup) {
+            if (text === 'هلو جروب') {
+              await sock.sendMessage(chatId, { text: `⚜️ JID الجروب:
+${chatId}` }, { quoted: rawMsg });
+              continue;
+            }
+
+            if (text === 'هلو' || text.startsWith('هلو ')) {
+              const ctxInfo = msg.extendedTextMessage?.contextInfo;
+              const mentioned = ctxInfo?.mentionedJid?.[0];
+              const quotedParticipant = ctxInfo?.participant;
+              const query = text.replace(/^هلو\s*/, '').trim();
+
+              let foundJid = mentioned || quotedParticipant || '';
+
+              if (!foundJid && query) {
+                const meta = await sock.groupMetadata(chatId).catch(() => null);
+                const participants = meta?.participants || [];
+                const cleanQ = normalizePhone(query);
+                const lowerQ = query.toLowerCase();
+
+                const matched = participants.find(p => {
+                  const pId = p.id || '';
+                  const pPhone = pId.split('@')[0];
+                  const pName = (p.notify || p.name || '').toLowerCase();
+                  return (cleanQ && pPhone.includes(cleanQ)) || (lowerQ && pName.includes(lowerQ));
+                });
+
+                if (matched) foundJid = matched.id;
+                else if (cleanQ.length >= 8) foundJid = `${cleanQ}@s.whatsapp.net`;
+              }
+
+              if (foundJid) {
+                await sock.sendMessage(chatId, { text: `⚜️ JID العضو:
+${foundJid}` }, { quoted: rawMsg });
+              }
+              continue;
+            }
+
+            // 5. تسجيل التفاعل اليومي للجروبات الأساسية من الساعة 00:00 حتى 11:30 بتوقيت مصر
+            if (!rawMsg.key.fromMe && cachedMainGroups[chatId]) {
+              const cairoNow = getCairoTime();
+              const h = cairoNow.getHours();
+              const m = cairoNow.getMinutes();
+              if (h < 11 || (h === 11 && m <= 30)) {
+                const dateKey = formatDateKey(cairoNow);
+                const safeGroup = chatId.replace(/[^a-zA-Z0-9_-]/g, '_');
+                const senderClean = senderJid.split('@')[0];
+                const cur = (await fbGet(`dailyStats/${dateKey}/${safeGroup}/${senderClean}`)) || 0;
+                await fbSet(`dailyStats/${dateKey}/${safeGroup}/${senderClean}`, Number(cur) + 1);
+              }
+            }
+          }
+        } catch {}
+      }
+    });
   } catch (err) {
-    console.error('Restarting bot after error:', err?.stack || err);
-    setTimeout(startEliteBot, 3000);
+    console.error('Start error:', err);
+  } finally {
+    isStarting = false;
   }
 }
+
+process.on('uncaughtException', (err) => console.error('Uncaught:', err?.message || err));
+process.on('unhandledRejection', (err) => console.error('Unhandled:', err?.message || err));
 
 startEliteBot();
