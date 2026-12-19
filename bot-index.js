@@ -1,9 +1,9 @@
 const { default: makeWASocket, DisconnectReason, fetchLatestBaileysVersion, BufferJSON, initAuthCreds, Browsers } = require('@whiskeysockets/baileys');
 const pino = require('pino');
 const cron = require('node-cron');
-const Jimp = require('jimp');
+const { Jimp, loadFont } = require('jimp');
+const { SANS_32_WHITE, SANS_16_WHITE } = require('jimp/fonts');
 
-// الاتصال المباشر بـ Firebase Realtime Database عبر REST API بدون الحاجة لملف مفاتيح خدمة معقد
 const DB_URL = "https://zenon90-20be5-default-rtdb.firebaseio.com";
 
 async function dbGet(path) {
@@ -32,7 +32,6 @@ async function dbDelete(path) {
   } catch (e) {}
 }
 
-// حفظ الجلسة في Firebase لضمان الاستمرارية عند إعادة التشغيل
 async function useFirebaseAuthState() {
   const writeData = async (data, id) => {
     const safeId = id.replace(/[.#$\[\]/]/g, '_');
@@ -76,56 +75,55 @@ async function useFirebaseAuthState() {
   };
 }
 
-// توليد صورة جدول الحسب اليومي باستخدام Jimp الخفيفة (تعمل 100% على OptikLink بدون مكتبات نظام)
+// توليد صورة جدول الحسب اليومي باستخدام Jimp v1 المتوافقة مع Baileys
 async function generateActivityImage(groupName, statsArray) {
   const rowHeight = 46;
   const headerHeight = 120;
   const width = 760;
   const height = Math.max(240, headerHeight + (statsArray.length * rowHeight) + 50);
 
-  const image = new Jimp(width, height, '#090512');
-  const fontTitle = await Jimp.loadFont(Jimp.FONT_SANS_32_WHITE);
-  const fontRow = await Jimp.loadFont(Jimp.FONT_SANS_16_WHITE);
+  const image = new Jimp({ width, height, color: 0x090512ff });
+  const fontTitle = await loadFont(SANS_32_WHITE);
+  const fontRow = await loadFont(SANS_16_WHITE);
 
   // إطار ذهبي علوي وسفلي
   for (let x = 15; x < width - 15; x++) {
     for (let t = 0; t < 4; t++) {
-      image.setPixelColor(Jimp.cssColorToHex('#ffd700'), x, 15 + t);
-      image.setPixelColor(Jimp.cssColorToHex('#ffd700'), x, height - 19 + t);
+      image.setPixelColor(0xffd700ff, x, 15 + t);
+      image.setPixelColor(0xffd700ff, x, height - 19 + t);
     }
   }
 
   // شريط رأس الجدول البنفسجي
   for (let y = 72; y < 112; y++) {
     for (let x = 25; x < width - 25; x++) {
-      image.setPixelColor(Jimp.cssColorToHex('#6a0dad'), x, y);
+      image.setPixelColor(0x6a0dadff, x, y);
     }
   }
 
-  image.print(fontTitle, 30, 26, `ELITE STATS - ${groupName}`);
-  image.print(fontRow, 60, 83, 'PHONE / JID');
-  image.print(fontRow, 520, 83, 'DAILY MESSAGES');
+  image.print({ font: fontTitle, x: 30, y: 26, text: `ELITE STATS - ${groupName}` });
+  image.print({ font: fontRow, x: 60, y: 83, text: 'PHONE / JID' });
+  image.print({ font: fontRow, x: 520, y: 83, text: 'DAILY MESSAGES' });
 
   if (!statsArray.length) {
-    image.print(fontRow, 250, 145, 'No activity recorded today.');
+    image.print({ font: fontRow, x: 250, y: 145, text: 'No activity recorded today.' });
   } else {
     statsArray.forEach((item, index) => {
       const y = headerHeight + (index * rowHeight);
-      const rowBg = index % 2 === 0 ? '#160d26' : '#10091c';
+      const rowBg = index % 2 === 0 ? 0x160d26ff : 0x10091cff;
       for (let ry = y; ry < y + rowHeight - 4; ry++) {
         for (let rx = 25; rx < width - 25; rx++) {
-          image.setPixelColor(Jimp.cssColorToHex(rowBg), rx, ry);
+          image.setPixelColor(rowBg, rx, ry);
         }
       }
-      image.print(fontRow, 60, y + 12, item.phone);
-      image.print(fontRow, 550, y + 12, String(item.count));
+      image.print({ font: fontRow, x: 60, y: y + 12, text: item.phone });
+      image.print({ font: fontRow, x: 550, y: y + 12, text: String(item.count) });
     });
   }
 
-  return await image.getBufferAsync(Jimp.MIME_PNG);
+  return await image.getBuffer("image/png");
 }
 
-// فحص هل العضو من المؤبدات (سواء بالرقم أو بالـ JID)
 function isParticipantPermaBanned(participantJid, permaBansObj) {
   if (!permaBansObj || !participantJid) return false;
   const cleanPhone = participantJid.split('@')[0].split(':')[0];
@@ -145,7 +143,6 @@ function isParticipantPermaBanned(participantJid, permaBansObj) {
   return false;
 }
 
-let activeSock = null;
 let lastPairTimestamp = 0;
 
 async function startEliteBot() {
@@ -165,10 +162,8 @@ async function startEliteBot() {
     syncFullHistory: false
   });
 
-  activeSock = sock;
   sock.ev.on('creds.update', saveCreds);
 
-  // مراقبة طلبات كود الربط (8 رموز) من لوحة التحكم لحظياً
   setInterval(async () => {
     try {
       const req = await dbGet('botControl/pairRequest');
@@ -191,7 +186,6 @@ async function startEliteBot() {
     }
   }, 3000);
 
-  // إرسال رموز التحقق عبر واتساب
   setInterval(async () => {
     if (!sock.authState.creds.registered) return;
     const queue = await dbGet('verificationQueue');
@@ -209,7 +203,6 @@ async function startEliteBot() {
     }
   }, 3500);
 
-  // فحص دوري للمؤبدات في كل الجروبات
   setInterval(async () => {
     if (!sock.authState.creds.registered) return;
     try {
@@ -226,7 +219,6 @@ async function startEliteBot() {
     } catch (e) {}
   }, 30000);
 
-  // مراقبة الرسائل والأوامر
   sock.ev.on('messages.upsert', async ({ messages }) => {
     const msg = messages[0];
     if (!msg.message) return;
@@ -242,7 +234,6 @@ async function startEliteBot() {
     ).trim();
 
     if (chatId.endsWith('@g.us')) {
-      // 1. أمر "هلو جروب" لإحضار JID الجروب الحالي
       if (textBody === 'هلو جروب') {
         await sock.sendMessage(chatId, {
           text: `⚜️ *JID الجروب الحالي:*\n\n\`${chatId}\``
@@ -250,7 +241,6 @@ async function startEliteBot() {
         return;
       }
 
-      // 2. أمر "هلو" متبوعاً برقم أو منشن أو اسم مستخدم لإحضار JID العضو
       if (textBody.startsWith('هلو ')) {
         const query = textBody.slice(4).trim();
         const mentioned = msg.message.extendedTextMessage?.contextInfo?.mentionedJid || [];
@@ -279,7 +269,6 @@ async function startEliteBot() {
           return;
         }
 
-        // البحث بالاسم أو المعرف داخل أعضاء الجروب
         try {
           const meta = await sock.groupMetadata(chatId);
           const found = meta.participants.find(p =>
@@ -301,7 +290,6 @@ async function startEliteBot() {
 
       if (msg.key.fromMe) return;
 
-      // 3. حذف أي جهة اتصال فوراً وطرد من أرسلها
       const isContact = msg.message.contactMessage || msg.message.contactsArrayMessage;
       if (isContact) {
         await sock.sendMessage(chatId, { delete: msg.key }).catch(() => {});
@@ -309,14 +297,12 @@ async function startEliteBot() {
         return;
       }
 
-      // 4. فحص المؤبدات عند إرسال أي رسالة
       const permaBans = await dbGet('permaBans');
       if (isParticipantPermaBanned(sender, permaBans)) {
         await sock.groupParticipantsUpdate(chatId, [sender], 'remove').catch(() => {});
         return;
       }
 
-      // 5. تسجيل التفاعل اليومي (من 00:00 حتى 11:30 بتوقيت القاهرة)
       const cairoTime = new Date(new Date().toLocaleString("en-US", { timeZone: "Africa/Cairo" }));
       const hours = cairoTime.getHours();
       const minutes = cairoTime.getMinutes();
@@ -331,7 +317,6 @@ async function startEliteBot() {
     }
   });
 
-  // كشف وطرد المؤبدات فور دخولهم الجروب
   sock.ev.on('group-participants.update', async ({ id, participants, action }) => {
     if (action === 'add') {
       const permaBans = await dbGet('permaBans');
@@ -343,7 +328,6 @@ async function startEliteBot() {
     }
   });
 
-  // جدولة نشر الحسب الساعة 11:30 صباحاً بتوقيت مصر
   cron.schedule('30 11 * * *', async () => {
     const cairoTime = new Date(new Date().toLocaleString("en-US", { timeZone: "Africa/Cairo" }));
     const dateKey = cairoTime.toISOString().split('T')[0];
